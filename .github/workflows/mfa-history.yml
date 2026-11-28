@@ -1,52 +1,88 @@
 name: MFA advisory history
+# Builds cache/mfa_history.json on the risk-data branch: monthly travel advisory levels
+# 2018-01..2025-12 of the US State Department (all countries) and the UK FCDO (a subset of
+# countries, more if time allows), rebuilt from Wayback Machine snapshots. See
+# docs/mfa-history.md. Run by hand (writes to risk-data). A push to the mfa-archive branch
+# builds the file without storing it, so the result can be reviewed in the log.
 on:
   workflow_dispatch:
+    inputs:
+      uk_minutes:
+        description: "Time limit for the UK part, minutes (countries beyond the subset only while time remains)"
+        default: "300"
   push:
     branches: [mfa-archive]
+    paths:
+      - src/geointel/risk/sources/mfa_history.py
+      - .github/workflows/mfa-history.yml
 permissions:
-  contents: read
+  contents: write
+env:
+  PYTHONUNBUFFERED: "1"
 jobs:
-  probe:
+  us:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
-      - name: Probe
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: python -m pip install -e .
+      - name: Build US history
         run: |
-          set +e
-          W=http://web.archive.org
-          c() { echo "=== $1"; curl -sS --max-time 90 "$1" | head -c 6000; echo; sleep 2; }
-          for ts in 20250701001619 20250901080607 20251201; do
-            echo "=== snapshot $ts"
-            U=https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html
-            [ "$ts" != 20250701001619 ] && U=https://travel.state.gov/en/international-travel/travel-advisories.html
-            curl -sSL -D /tmp/h.txt --max-time 90 "$W/web/${ts}id_/$U" -o /tmp/raw.bin
-            cat /tmp/h.txt | grep -i -E "^(content-|x-archive-orig-content)"; head -c 16 /tmp/raw.bin | xxd
-            curl -sSL --compressed --max-time 90 "$W/web/${ts}id_/$U" -o /tmp/p.html
-            ls -l /tmp/p.html; head -c 16 /tmp/p.html | xxd
-            pip install -q brotli >/dev/null 2>&1
-            python3 - <<'PY'
-          import re, gzip
-          raw = open('/tmp/raw.bin','rb').read()
-          for name, fn in (('gzip', gzip.decompress), ):
-              try:
-                  raw = fn(raw); print('decoded', name)
-              except Exception as e:
-                  print('not', name, e)
-          try:
-              import brotli
-              raw2 = brotli.decompress(open('/tmp/raw.bin','rb').read()); raw = raw2; print('decoded br')
-          except Exception as e:
-              print('not br', e)
-          t = raw.decode('utf-8', 'replace')
-          print('LEN', len(t))
-          i = t.find('<table')
-          print('TABLE AT', i, 'tr', t.count('<tr'), 'Level', [t.count(f'Level {k}') for k in range(1,5)])
-          print(t[i:i+2500] if i >= 0 else '')
-          print('URLS', sorted(set(re.findall(r'["\'](/[^"\' ]*(?:json|api|advis)[^"\' ]*)["\']', t, flags=re.I)))[:40])
-          k = t.lower().find('afghanistan')
-          print('AFG', t[max(0,k-2500):k+1500] if k>=0 else 'none')
-          j = t.rfind('Zimbabwe')
-          print('ZIM', t[j-600:j+800] if j>=0 else 'none')
-          PY
-            sleep 2
-          done
+          mkdir -p out
+          python -m geointel.risk.sources.mfa_history us out/us.json 60
+      - uses: actions/upload-artifact@v4
+        with: { name: mfa-us, path: out/us.json, retention-days: 30 }
+  uk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: python -m pip install -e .
+      - name: Build UK history
+        env:
+          UK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.uk_minutes || '80' }}
+        run: |
+          mkdir -p out
+          python -m geointel.risk.sources.mfa_history uk out/uk.json "$UK_MINUTES"
+      - uses: actions/upload-artifact@v4
+        with: { name: mfa-uk, path: out/uk.json, retention-days: 30 }
+  combine:
+    needs: [us, uk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # writes to risk-data only when run by hand, so only then share the daily pipeline's group
+    concurrency:
+      group: ${{ github.event_name == 'workflow_dispatch' && 'risk-snapshot-main' || format('mfa-history-{0}', github.run_id) }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: python -m pip install -e .
+      - uses: actions/download-artifact@v4
+        with: { pattern: mfa-*, path: parts, merge-multiple: true }
+      - name: Combine
+        run: |
+          mkdir -p out
+          python -m geointel.risk.sources.mfa_history combine parts/us.json parts/uk.json out/mfa_history.json
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: mfa-history, path: out/, retention-days: 30 }
+      - name: Store in risk-data
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -e
+          git config user.name "geointel-bot"
+          git config user.email "geointel-bot@users.noreply.github.com"
+          git fetch --depth=1 origin risk-data
+          git worktree add publish FETCH_HEAD
+          cd publish && git checkout -B risk-data
+          mkdir -p cache
+          cp ../out/mfa_history.json cache/mfa_history.json
+          git add cache/mfa_history.json
+          git commit -qm "MFA advisory history $(date -u +%Y-%m-%d)" || { echo "No changes"; exit 0; }
+          git push origin risk-data
