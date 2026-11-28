@@ -5,7 +5,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: risk-snapshot-main
+  cancel-in-progress: false
 
 jobs:
   send:
@@ -30,3 +33,15 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m geointel.risk notify --force
+      - name: Publish the digest for the "more information" button
+        run: |
+          [ -f data/site/digest.json ] || { echo "no digest"; exit 0; }
+          git config user.name "geointel-bot"
+          git config user.email "geointel-bot@users.noreply.github.com"
+          git fetch --depth=1 origin risk-data
+          git worktree add publish FETCH_HEAD
+          cd publish && git checkout -B risk-data
+          cp ../data/site/digest.json latest/digest.json
+          git add latest/digest.json
+          git commit -qm "Test digest $(date -u +%Y-%m-%d)" || exit 0
+          git push origin risk-data
