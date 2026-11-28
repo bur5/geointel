@@ -1,0 +1,88 @@
+name: MFA advisory history
+# Builds cache/mfa_history.json on the risk-data branch: monthly travel advisory levels
+# 2018-01..2025-12 of the US State Department (all countries) and the UK FCDO (a subset of
+# countries, more if time allows), rebuilt from Wayback Machine snapshots. See
+# docs/mfa-history.md. Run by hand (writes to risk-data). A push to the mfa-archive branch
+# builds the file without storing it, so the result can be reviewed in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      uk_minutes:
+        description: "Time limit for the UK part, minutes (countries beyond the subset only while time remains)"
+        default: "300"
+  push:
+    branches: [mfa-archive]
+    paths:
+      - src/geointel/risk/sources/mfa_history.py
+      - .github/workflows/mfa-history.yml
+permissions:
+  contents: write
+env:
+  PYTHONUNBUFFERED: "1"
+jobs:
+  us:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: python -m pip install -e . brotli
+      - name: Build US history
+        run: |
+          mkdir -p out
+          python -m geointel.risk.sources.mfa_history us out/us.json 60
+      - uses: actions/upload-artifact@v4
+        with: { name: mfa-us, path: out/us.json, retention-days: 30 }
+  uk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: python -m pip install -e . brotli
+      - name: Build UK history
+        env:
+          UK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.uk_minutes || '65' }}
+        run: |
+          mkdir -p out
+          python -m geointel.risk.sources.mfa_history uk out/uk.json "$UK_MINUTES"
+      - uses: actions/upload-artifact@v4
+        with: { name: mfa-uk, path: out/uk.json, retention-days: 30 }
+  combine:
+    needs: [us, uk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # writes to risk-data only when run by hand, so only then share the daily pipeline's group
+    concurrency:
+      group: ${{ github.event_name == 'workflow_dispatch' && 'risk-snapshot-main' || format('mfa-history-{0}', github.run_id) }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: python -m pip install -e . brotli
+      - uses: actions/download-artifact@v4
+        with: { pattern: mfa-*, path: parts, merge-multiple: true }
+      - name: Combine
+        run: |
+          mkdir -p out
+          python -m geointel.risk.sources.mfa_history combine parts/us.json parts/uk.json out/mfa_history.json
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: mfa-history, path: out/, retention-days: 30 }
+      - name: Store in risk-data
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -e
+          git config user.name "geointel-bot"
+          git config user.email "geointel-bot@users.noreply.github.com"
+          git fetch --depth=1 origin risk-data
+          git worktree add publish FETCH_HEAD
+          cd publish && git checkout -B risk-data
+          mkdir -p cache
+          cp ../out/mfa_history.json cache/mfa_history.json
+          git add cache/mfa_history.json
+          git commit -qm "MFA advisory history $(date -u +%Y-%m-%d)" || { echo "No changes"; exit 0; }
+          git push origin risk-data
