@@ -278,43 +278,35 @@ def test_elections_found_by_name_and_by_office():
             "role": {"value": "head_of_state"},
         }
     ]
-    bodies = [
-        {
-            "c": {"value": "http://www.wikidata.org/entity/Q1"},
-            "x": {"value": "http://www.wikidata.org/entity/PARL"},
-        },
-        {
-            "c": {"value": "http://www.wikidata.org/entity/Q1"},
-            "x": {"value": "http://www.wikidata.org/entity/MP"},
-        },
-    ]
-    qid_to_iso3 = {"Q1": "AUS", "Q2": "NZL", "EU": "EUU"}
-    filled = pc.national_offices(offices, bodies, qid_to_iso3)
+    qid_to_iso3 = {"Q1": "AUS", "Q2": "NZL"}
+    names = pc.country_names(
+        [
+            {"c": {"value": "http://www.wikidata.org/entity/Q1"}, "name": {"value": "Australia"}},
+            {"c": {"value": "http://www.wikidata.org/entity/Q1"}, "name": {"value": "Australian"}},
+        ],
+        qid_to_iso3,
+    )
     rows = [
-        # generic class, national name, jurisdiction = the parliament
-        _row("E1", "2013 Australian federal election", "T0", "2013-09-07", jur="PARL"),
-        # wrong jurisdiction in Wikidata, but it fills the country's member-of-parliament seat
-        _row("E2", "2024 Australian general election", "T0", "2024-11-30", jur="EU", office="MP"),
-        # a by-election for the same seat is not a national election
-        _row("E3", "2016 Wentworth by-election", "T0", "2016-10-20", office="MP"),
-        # sub-national jurisdiction without a national office stays out
-        _row("E4", "2015 Queensland legislative election", "T0", "2015-01-31", jur="QLD"),
-        # direct election of the head of state without "presidential" in the name
-        _row(
-            "E5",
-            "2019 election of the Head of State",
-            "T0",
-            "2019-05-01",
-            country=None,
-            office="OP",
-        ),
+        # national class, but the jurisdiction is the parliament: the name says it is national
+        _row("E1", "2013 Australian federal election", "T1", "2013-09-07", jur="PARL"),
+        # generic class, national name, no country (P17): the country of the office it fills
+        _row("E2", "2024 Australian presidential election", "T0", "2024-11-30", None, office="OP"),
+        # parts of an election, other bodies and sub-national votes are not national elections
+        _row("E3", "2022 Australian federal election in Tasmania", "T0", "2022-05-21"),
+        _row("E4", "2015 Queensland general election", "T0", "2015-01-31"),
+        _row("E5", "first round of the 2019 Australian presidential election", "T0", "2019-05-01"),
+        _row("E6", "2019 Australian vice-presidential election", "T0", "2019-05-01"),
+        # national class with a sub-national jurisdiction and no national name stays out
+        _row("E7", "2016 Wentworth general election", "T1", "2016-10-20", jur="QLD"),
     ]
-    found = pc.national_elections(rows, types, qid_to_iso3, filled)
+    filled = pc.national_offices(offices, qid_to_iso3)
+    found = pc.national_elections(rows, types, qid_to_iso3, filled, names)
     assert [(e["qid"], sorted(e["kinds"])) for e in found] == [
         ("E1", ["parliamentary"]),
-        ("E5", ["presidential"]),
-        ("E2", ["parliamentary"]),
+        ("E2", ["presidential"]),
     ]
+    assert pc.national_name("Australian general election, 2004", names["AUS"]) == "parliamentary"
+    assert pc.national_name("Australian general election", names["AUS"]) is None  # no year
 
 
 def test_sample_file_for_the_independent_check(tmp_path):

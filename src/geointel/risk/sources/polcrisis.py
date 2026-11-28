@@ -63,16 +63,13 @@ WHERE {
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
 """
-# Attempt 3: national legislatures (P194), their chambers (P527) and the member positions
-# that are part of them, so that elections can also be found by the office they fill (P541).
-BODIES_QUERY = """
-SELECT DISTINCT ?c ?x WHERE {
+# Attempt 3: English names, other names and demonyms (P1549) of each country, to recognise
+# the name of a national election ("2013 Australian federal election").
+COUNTRY_NAMES_QUERY = """
+SELECT ?c ?name WHERE {
   VALUES ?c { %s }
-  ?c wdt:P194 ?body .
-  { BIND(?body AS ?x) }
-  UNION { ?body wdt:P527 ?x }
-  UNION { ?x wdt:P361 ?body . ?x wdt:P279+ wd:Q486839 }
-  UNION { ?body wdt:P527 ?house . ?x wdt:P361 ?house . ?x wdt:P279+ wd:Q486839 }
+  { ?c rdfs:label ?name } UNION { ?c skos:altLabel ?name } UNION { ?c wdt:P1549 ?name }
+  FILTER(LANG(?name) = "en")
 }
 """
 ELECTIONS_BY_OFFICE_QUERY = """
@@ -425,16 +422,9 @@ def fetch(work: Path) -> None:
         time.sleep(1)
     (work / "wd_elections_label.json").write_text(json.dumps(by_label))
     print(f"[wikidata] elections found by name: {len(by_label)} rows")
-    # ... and by the office they fill (P541): head of state / government, national legislature
-    bodies: list[dict] = []
-    for batch in _batches(qids, 40):
-        try:
-            bodies += _sparql(client, BODIES_QUERY % " ".join(batch))
-        except RuntimeError as exc:
-            print(f"[wikidata] legislatures batch skipped: {exc}")
-    (work / "wd_bodies.json").write_text(json.dumps(bodies))
+    # ... and by the office they fill (P541): head of state or government
     qid_to_iso3 = country_items(countries, frozenset(codes))
-    filled = sorted("wd:" + qid for qid in national_offices(offices, bodies, qid_to_iso3))
+    filled = sorted("wd:" + qid for qid in national_offices(offices, qid_to_iso3))
     by_office: list[dict] = []
     for number, batch in enumerate(_batches(filled, 50)):
         try:
@@ -443,13 +433,21 @@ def fetch(work: Path) -> None:
             print(f"[wikidata] elections by office, batch {number} skipped: {exc}")
         time.sleep(1)
     (work / "wd_elections_office.json").write_text(json.dumps(by_office))
-    print(
-        f"[wikidata] legislature items: {len(bodies)}, offices filled by elections: "
-        f"{len(filled)}, elections found by office: {len(by_office)} rows"
-    )
+    print(f"[wikidata] offices: {len(filled)}, elections found by office: {len(by_office)} rows")
+    names: list[dict] = []
+    for batch in _batches(sorted("wd:" + q for q in qid_to_iso3), 60):
+        try:
+            names += _sparql(client, COUNTRY_NAMES_QUERY % " ".join(batch))
+        except RuntimeError as exc:
+            print(f"[wikidata] country names batch skipped: {exc}")
+    (work / "wd_country_names.json").write_text(json.dumps(names))
     all_rows = elections + by_label + by_office
     national = national_elections(
-        all_rows, types, qid_to_iso3, national_offices(offices, bodies, qid_to_iso3)
+        all_rows,
+        types,
+        qid_to_iso3,
+        national_offices(offices, qid_to_iso3),
+        country_names(names, qid_to_iso3),
     )
     titles = sorted(
         {e["article"] for e in national if e["article"] and 2000 <= e["date"].year <= 2025}
@@ -779,76 +777,87 @@ TERRITORY = (
 )
 
 
-def national_offices(offices: list[dict], bodies: list[dict], qid_to_iso3) -> dict[str, dict]:
-    """Offices that national elections fill: QID -> {"iso3": set, "head": bool}.
-
-    Heads of state / government (P1906, P1313) and the national legislature (P194), its
-    chambers and its member positions.
-    """
+def national_offices(offices: list[dict], qid_to_iso3) -> dict[str, dict]:
+    """Head of state / government offices (P1906, P1313): QID -> {"iso3": set, "roles": set}."""
     result: dict[str, dict] = {}
     for b in offices:
         iso3 = qid_to_iso3.get(_qid(_value(b, "c")))
         if iso3:
-            item = result.setdefault(
-                _qid(_value(b, "office")), {"iso3": set(), "head": False, "roles": set()}
-            )
+            item = result.setdefault(_qid(_value(b, "office")), {"iso3": set(), "roles": set()})
             item["iso3"].add(iso3)
-            item["head"] = True
             item["roles"].add(_value(b, "role"))
-    for b in bodies:
-        iso3 = qid_to_iso3.get(_qid(_value(b, "c")))
-        if iso3 and _value(b, "x"):
-            item = result.setdefault(
-                _qid(_value(b, "x")), {"iso3": set(), "head": False, "roles": set()}
-            )
-            item["iso3"].add(iso3)
     return result
 
 
-def national_elections(elections, types, qid_to_iso3, filled=None) -> list[dict]:
+def country_names(bindings: list[dict], qid_to_iso3) -> dict[str, set[str]]:
+    """ISO3 -> lower-case English names, other names and demonyms of the country."""
+    result: dict[str, set[str]] = {}
+    for b in bindings:
+        iso3 = qid_to_iso3.get(_qid(_value(b, "c")))
+        name = _value(b, "name").strip().lower()
+        if iso3 and name:
+            result.setdefault(iso3, set()).update({name, re.sub(r"^the\s+", "", name)})
+    return result
+
+
+NATIONAL_NAME = (
+    r"^\s*(?:(?:19|20)\d\d(?:[–-]\d{2,4})?\s+)?(?:the\s+)?(.+?)\s+"
+    r"(general|parliamentary|legislative|presidential|federal|national)\s+elections?"
+    r"(?:,?\s+(?:19|20)\d\d)?\s*$"
+)
+
+
+def national_name(label: str, names: set[str]) -> str | None:
+    """'presidential' / 'parliamentary' when an election's own name is that of a national
+    election of the country: a year, the country's name or demonym and the kind of election,
+    nothing else ("2013 Australian federal election"); else None."""
+    found = re.match(NATIONAL_NAME, label, flags=re.IGNORECASE)
+    if not found or not re.search(r"\b(19|20)\d\d\b", label):
+        return None
+    if found.group(1).strip().lower() not in names:
+        return None
+    return "presidential" if found.group(2).lower() == "presidential" else "parliamentary"
+
+
+def national_elections(elections, types, qid_to_iso3, filled=None, names=None) -> list[dict]:
     """National elections (one record per Wikidata item and country).
 
     Sub-national votes are dropped: the item label or class must look national (same rule as
     ``sources/elections.py``) and the jurisdiction (P1001), when given, must be the country.
-    Attempt 3: an election is also taken when its class is not a national one but its name
-    is, and a foreign or non-country jurisdiction is ignored when the election fills a
-    national office of the country (P541) or its jurisdiction is the national legislature.
-    ``filled`` is the result of ``national_offices``.
+    Attempt 3: an election of any class is also taken, and its jurisdiction (P1001) is
+    ignored, when its own English name is that of a national election of the country (year,
+    country name or demonym, kind; see ``national_name``). ``filled`` (``national_offices``)
+    gives the country of elections found by office that have no country (P17); ``names``
+    (``country_names``) the names of each country.
     """
     from geointel.risk.sources.elections import kind as election_kind
 
-    filled = filled or {}
+    filled, names = filled or {}, names or {}
     labels = {_qid(_value(b, "type")): _value(b, "typeLabel") for b in types}
     kinds = {_qid(_value(b, "type")): election_type_kind(b) for b in types}
     result: dict[tuple[str, str], dict] = {}
     owners: dict[str, set[str]] = {}
-    national_for: dict[str, set[str]] = {}  # election -> countries whose office it fills
-    head_for: dict[str, set[str]] = {}  # election -> countries whose head of state it elects
+    office_countries: dict[str, set[str]] = {}
     for b in elections:
         item = _qid(_value(b, "e"))
         if _value(b, "c"):
             owners.setdefault(item, set()).add(_qid(_value(b, "c")))
         office = filled.get(_qid(_value(b, "office"))) if _value(b, "office") else None
         if office:
-            national_for.setdefault(item, set()).update(office["iso3"])
-            if "head_of_state" in office["roles"]:
-                head_for.setdefault(item, set()).update(office["iso3"])
-    foreign_jurisdiction: set[tuple[str, str]] = set()
+            office_countries.setdefault(item, set()).update(office["iso3"])
+    foreign_jurisdiction: set[str] = set()
     for b in elections:
         iso3 = qid_to_iso3.get(_qid(_value(b, "c"))) if _value(b, "c") else None
         jur = _qid(_value(b, "jur")) if _value(b, "jur") else ""
         item = _qid(_value(b, "e"))
-        if not iso3 or not jur or qid_to_iso3.get(jur) == iso3 or jur in owners.get(item, ()):
-            continue
-        if iso3 in national_for.get(item, ()) or iso3 in filled.get(jur, {}).get("iso3", ()):
-            continue
-        foreign_jurisdiction.add((item, iso3))
+        if iso3 and jur and qid_to_iso3.get(jur) != iso3 and jur not in owners.get(item, ()):
+            foreign_jurisdiction.add(item)
     rows = []
     for b in elections:
         qid = _qid(_value(b, "e"))
         countries = {qid_to_iso3.get(_qid(_value(b, "c")))} if _value(b, "c") else set()
         if not countries - {None}:  # no country (P17): the country of the office it fills
-            countries = national_for.get(qid, set())
+            countries = office_countries.get(qid, set())
         rows += [(iso3, b) for iso3 in sorted(countries - {None})]
     for iso3, b in rows:
         type_id = _qid(_value(b, "type"))
@@ -858,23 +867,22 @@ def national_elections(elections, types, qid_to_iso3, filled=None) -> list[dict]
         label = _value(b, "eLabel")
         if when is None or _precision(b, "precision") < 10:
             continue
-        if (qid, iso3) in foreign_jurisdiction or re.search(TERRITORY, label, flags=re.IGNORECASE):
+        by_name = national_name(label, names.get(iso3, set()))
+        if type_kind is None and by_name is None:
+            continue
+        if qid in foreign_jurisdiction and by_name is None:
+            continue
+        if re.search(TERRITORY, label, flags=re.IGNORECASE):
             continue
         label_year = re.match(r"\s*(?:\w+\s+)?((?:19|20)\d\d)\b", label)
         if label_year and abs(int(label_year.group(1)) - when.year) > 1:
             continue  # the date in Wikidata contradicts the item's own name
         if type_kind == "snap":
-            if election_kind("", label.replace("snap", "general")) is None:
-                continue
             national = election_kind("", label.replace("snap", "general"))
         else:
-            national = _national_kind(labels.get(type_id, ""), label)
-            if national is None and iso3 in head_for.get(qid, ()):
-                # a direct election of the head of state named in another way
-                if election_kind("", f"presidential {label}") == "presidential":
-                    national = "presidential"
-            if national is None:
-                continue
+            national = _national_kind(labels.get(type_id, ""), label) or by_name
+        if national is None:
+            continue
         article = unquote(_value(b, "article").rsplit("/", 1)[-1]) if _value(b, "article") else ""
         item = result.setdefault(
             (iso3, qid),
@@ -1101,7 +1109,7 @@ def apply_infoboxes(terms: list[dict], offices: dict[str, dict], infoboxes: dict
     """Attempt 3: take the end date and the acting mark of each term from the infobox of the
     holder's English Wikipedia article when the office matches. Returns counts."""
     parsed: dict[str, list[dict]] = {}
-    stats = {"terms": 0, "matched": 0, "date_changed": 0, "acting": 0}
+    stats: dict = {"terms": 0, "matched": 0, "date_changed": 0, "acting": 0, "changes": []}
     for term in terms:
         if not term.get("article") or term["end"] is None:
             continue
@@ -1117,10 +1125,13 @@ def apply_infoboxes(terms: list[dict], offices: dict[str, dict], infoboxes: dict
         if entry is None:
             continue
         stats["matched"] += 1
+        change = f"{term['name']} ({offices[term['office']]['label']}) end {term['end']}"
         if entry["acting"]:
             term["acting_wikipedia"] = True
             stats["acting"] += 1
+            stats["changes"].append(change + ": acting in the infobox")
         if entry["end"] is not None and (entry["end"] != term["end"] or term["end_precision"] < 11):
+            stats["changes"].append(change + f" -> {entry['end']} (infobox)")
             term["end"], term["end_precision"] = entry["end"], 11
             term["date_source"] = "Wikipedia infobox"
             stats["date_changed"] += 1
@@ -1503,8 +1514,13 @@ def build(raw: dict, universe: frozenset[str], first_years: dict[str, int], reso
     cover = coverage(terms, offices, first_years)
     covered = sorted(iso3 for iso3, item in cover.items() if item["covered"])
     infobox_stats = apply_infoboxes(terms, offices, raw.get("infoboxes", {}))
-    filled = national_offices(raw["offices"], raw.get("bodies", []), qid_to_iso3)
-    elections = national_elections(raw["elections"], raw["election_types"], qid_to_iso3, filled)
+    elections = national_elections(
+        raw["elections"],
+        raw["election_types"],
+        qid_to_iso3,
+        national_offices(raw["offices"], qid_to_iso3),
+        country_names(raw.get("country_names", []), qid_to_iso3),
+    )
     coup_events, coup_unresolved = cline_events(raw["cline"], resolve)
     events = (
         leader_exits(terms, offices, elections)
@@ -1627,7 +1643,7 @@ def load_raw(work: Path, data_dir: Path) -> dict:
         "emergency_list": _csv(data_dir / "emergencies.csv"),
         "checks": _csv(data_dir / "sample_attempt3.csv")
         + _csv(data_dir / "sample_attempt3_narrow.csv"),
-        "bodies": _json(work / "wd_bodies.json"),
+        "country_names": _json(work / "wd_country_names.json"),
         "infoboxes": json.loads((work / "wp_infoboxes.json").read_text())
         if (work / "wp_infoboxes.json").exists()
         else {},
@@ -1682,7 +1698,10 @@ def build_files(work: Path, data_dir: Path, output: Path) -> dict:
         f"counts={result['counts']} unresolved={result['unresolved']}"
     )
     print(f"[build] quality={json.dumps(quality, ensure_ascii=False)[:4000]}")
-    print(f"[build] diagnostics={result['diagnostics']}")
+    infobox = result["diagnostics"]["infoboxes"]
+    print(f"[build] infoboxes: { {k: v for k, v in infobox.items() if k != 'changes'} }")
+    for line in infobox["changes"]:
+        print(f"[infobox] {line}")
     for name, item in result["quality"]["recall_vs_reference"].items():
         print(f"[build] recall {name}: {item['found']}/{item['reference']} = {item['recall']}")
     item = result["quality"]["narrow_fallback"]["recall_vs_archigos_2000_2015"]
@@ -1696,9 +1715,14 @@ def _diagnostics(raw: dict, work: Path, out: Path, universe, first_years) -> Non
     from geointel.risk.countries import resolve_country_name
 
     qid_to_iso3 = country_items(raw["countries"], universe)
-    filled = national_offices(raw["offices"], raw.get("bodies", []), qid_to_iso3)
     old = national_elections(_json(work / "wd_elections.json"), raw["election_types"], qid_to_iso3)
-    new = national_elections(raw["elections"], raw["election_types"], qid_to_iso3, filled)
+    new = national_elections(
+        raw["elections"],
+        raw["election_types"],
+        qid_to_iso3,
+        national_offices(raw["offices"], qid_to_iso3),
+        country_names(raw.get("country_names", []), qid_to_iso3),
+    )
     known = {(e["iso3"], e["qid"]) for e in old}
     added = [e for e in new if (e["iso3"], e["qid"]) not in known and e["date"].year >= 2000]
     lines = [f"{e['iso3']} {e['date']} {e['qid']} {e['label']}" for e in added]

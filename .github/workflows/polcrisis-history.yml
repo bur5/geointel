@@ -62,11 +62,6 @@ jobs:
           name: polcrisis-history
           path: out/
           retention-days: 30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: polcrisis-work
-          path: work/
-          retention-days: 30
       - name: Store in risk-data
         if: github.event_name == 'workflow_dispatch'
         run: |
