@@ -31,6 +31,7 @@ def test_us_table_2018_layout():
 def test_us_labels_with_typos_and_suffixes():
     assert mh.resolve_name("Houduras Travel Advisory ") == "HND"
     assert mh.resolve_name("Congo-Kinshasha (DRC)") == "COD"
+    assert mh.resolve_name("The Kyrgyz Republic Travel Advisory") == "KGZ"
     assert mh.resolve_name("Israel, The West Bank, and Gaza") == "ISR"
 
 
