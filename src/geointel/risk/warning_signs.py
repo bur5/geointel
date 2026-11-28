@@ -29,6 +29,10 @@ HUMANITARIAN = "humanitarian_crisis"
 COUP = "coup_attempt"
 
 AUTO_CAP = (1 / 3, 3.0)  # automated signals together
+# Until the forward check shows that signs help (first reading not before June 2027,
+# docs/forward-check.md), every sign moves the odds half as far in log terms (1.18.0, owner's
+# decision 2026-11-28): a ×4 factor becomes ×2.
+UNPROVEN_POWER = 0.5
 SIGN_CAP = 10.0  # no single sign (curated entry included) moves the odds more than ×10
 # The total factor is capped by the stage of preparation the signs show (model 1.4.0):
 # without signs of the last stages the odds cannot rise more than ×5 (stage 0–1), ×20 with
@@ -1053,6 +1057,31 @@ def adjust(p: float, factor: float) -> float:
     return odds / (1 + odds)
 
 
+HAZARD_RU = {
+    "EQ": ("Землетрясение", "Earthquake"),
+    "TC": ("Тропический циклон", "Tropical cyclone"),
+    "FL": ("Наводнение", "Flood"),
+    "VO": ("Извержение вулкана", "Volcanic eruption"),
+    "DR": ("Засуха", "Drought"),
+    "WF": ("Лесной пожар", "Wildfire"),
+    "TS": ("Цунами", "Tsunami"),
+}
+ALERT_RU = {"Red": "красная тревога", "Orange": "оранжевая тревога", "Green": "зелёная тревога"}
+
+
+def hazard_alert_text(alert: Mapping) -> tuple[str, str]:
+    """Russian and English text of a GDACS alert. Long multi-country names ("Drought in
+    Albania, Austria, …") are replaced by the hazard type; named storms keep their name."""
+    kind_ru, kind_en = HAZARD_RU.get(alert.get("hazard", ""), (alert.get("hazard", ""),) * 2)
+    name = str(alert.get("name") or "")
+    named = alert.get("hazard") == "TC" and name and len(name) < 40
+    level = ALERT_RU.get(alert.get("alert", ""), str(alert.get("alert", "")))
+    date = alert.get("date", "")
+    ru = f"{kind_ru}{f' {name}' if named else ''} ({level}, {date})"
+    en = f"{kind_en}{f' {name}' if named else ''} ({alert.get('alert', '')}, {date})"
+    return ru, en
+
+
 HORIZON_DAMPING = {"1m": 1.0, "1y": 1.0, "5y": 0.5, "10y": 0.33}
 
 
@@ -1234,16 +1263,14 @@ def automated_signs(
                 source="Caldara & Iacoviello",
             )
         )
+    seen_alerts: set[tuple] = set()
     for alert in hazard_alerts:
+        ru, en = hazard_alert_text(alert)
+        if (alert["hazard"], ru) in seen_alerts:
+            continue  # GDACS can list the same multi-country event twice
+        seen_alerts.add((alert["hazard"], ru))
         signs.append(
-            _sign(
-                "hazard_alert",
-                "active",
-                f"{alert['name'] or alert['hazard']} ({alert['alert']}, {alert['date']})",
-                f"{alert['name'] or alert['hazard']} ({alert['alert']}, {alert['date']})",
-                source="GDACS",
-                hazard=alert["hazard"],
-            )
+            _sign("hazard_alert", "active", ru, en, source="GDACS", hazard=alert["hazard"])
         )
     for site in satellite:
         signs.append(
@@ -1324,9 +1351,12 @@ def country_entry(country: Mapping, signs: list[dict]) -> dict:
         combined = combine(signs, risk)
         if not combined["signs"]:
             continue
-        item = {**combined}
+        # Evidence strength as combined; the factor applied is damped while signs are
+        # unproven (UNPROVEN_POWER, 1.18.0).
+        damped = round(combined["factor"] ** UNPROVEN_POWER, 3)
+        item = {**combined, "evidence_factor": combined["factor"], "factor": damped}
         if base and base.get("question") == "onset_within":
-            item["horizons"] = adjusted_horizons(base["horizons"], combined["factor"])
+            item["horizons"] = adjusted_horizons(base["horizons"], damped)
         adjusted[risk] = item
     active = [s for s in signs if s["status"] == "active" and s["key"] != "hazard_alert"]
     return {

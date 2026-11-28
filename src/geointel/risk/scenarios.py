@@ -1115,12 +1115,12 @@ def indicator_list(signs: list[dict], near: dict | None) -> list[dict]:
 
 
 def scenario_factor(signs: list[dict], polarity: int, risk: str = "interstate_conflict") -> dict:
-    from geointel.risk.warning_signs import combine
-
     # Automated signals are pooled over many countries here, so they count at half strength
     # (square root of the factor) and together at most × 2.
+    from geointel.risk.warning_signs import UNPROVEN_POWER, combine
+
     combined = combine(signs, risk, auto_power=0.5, auto_cap=2.0)
-    factor = combined["factor"]
+    factor = combined["factor"] ** UNPROVEN_POWER  # signs unproven until the forward check
     if polarity < 0:  # escalation makes a ceasefire less likely, and vice versa
         factor = min(max(1 / factor, 0.5), 2.0)
     return {**combined, "factor": round(factor, 3)}

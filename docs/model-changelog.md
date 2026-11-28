@@ -3,6 +3,19 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.18.0 — 2026-11-28 (owner's decisions; Fable round 5)
+- Warning signs move probabilities half as far as before (in log-odds: a ×4 becomes ×2)
+  until the forward check shows that they help (first reading not before June 2027). The
+  evidence strength is still published as `evidence_factor`.
+- Telegram digest: chapters by theme (war between states, internal conflicts, protests and
+  politics, economy, disasters), duplicates merged, GDACS alerts in Russian, a "more
+  information" button that explains each item (generated on request, cached per digest).
+- News classifier: personal stories, scams and crimes are not signs of a state's actions.
+- Daily source checks (volume drops, empty answers, values out of range) in the oddity list
+  and a weekly "source health" section in Telegram.
+- Site: the assistant and the signals page no longer quote numbers the site withholds; a
+  plain-language summary on top of the Accuracy page; hidden horizons shown as a quiet dash.
+
 ## 1.17.0 — 2026-11-28 (Fable round 5: honest measure, fewer false numbers)
 - Accuracy page: skill against a simple rule for the known state (onset among countries at
   peace, continuation among countries at war), intervals over countries and years, and the

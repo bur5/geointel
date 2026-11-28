@@ -5,6 +5,7 @@ something material changed (or on Mondays, as a weekly summary). The token is re
 environment and never printed or stored. Message text is built only from GeoIntel's own files.
 """
 
+import html
 import json
 import os
 from collections.abc import Mapping
@@ -68,11 +69,47 @@ def alert_changes(today: Mapping, previous: Mapping | None) -> list[str]:
     return lines
 
 
-def new_signs(
+# Chapters of the digest, by theme (owner's choice, 2026-11-28). A sign goes to the first
+# chapter whose event types it applies to.
+CHAPTERS = (
+    ("war", "Война между странами", {"interstate_conflict"}),
+    ("internal", "Внутренние конфликты", {"internal_armed_conflict"}),
+    ("politics", "Протесты и политика", {"mass_protest", "political_crisis", "coup_attempt"}),
+    ("economy", "Экономика", {"economic_crisis"}),
+    (
+        "hazards",
+        "Бедствия и гуманитарная ситуация",
+        {
+            "humanitarian_crisis",
+            "major_earthquake",
+            "tsunami",
+            "tropical_cyclone",
+            "flood",
+            "volcano",
+            "drought",
+            "wildfire",
+        },
+    ),
+    ("other", "Прочее", set()),
+)
+
+
+def _chapter(sign_key: str, catalogue: Mapping[str, Mapping]) -> str:
+    applies = set((catalogue.get(sign_key) or {}).get("applies") or [])
+    if sign_key == "hazard_alert":
+        return "hazards"
+    for key, _title, types in CHAPTERS:
+        if applies & types:
+            return key
+    return "other"
+
+
+def new_items(
     signals: Mapping, history: Mapping[str, list], catalogue: Mapping[str, Mapping]
-) -> list[str]:
-    """Signs active today in priority countries that were not active in the previous record."""
-    lines = []
+) -> list[dict]:
+    """Signs active today in priority countries that were not active in the previous record,
+    one item per distinct (sign, text) with the countries it concerns."""
+    merged: dict[tuple[str, str], dict] = {}
     for code in PRIORITY:
         entry = signals.get("countries", {}).get(code)
         if not entry:
@@ -87,11 +124,124 @@ def new_signs(
             if sign.get("status") != "active" or sign["key"] in before:
                 continue
             label = (catalogue.get(sign["key"]) or {}).get("label_ru", sign["key"])
-            value = sign.get("value_ru") or sign.get("summary_ru") or ""
-            lines.append(
-                f"• {NAMES_RU.get(code, code)}: {label}" + (f" — {value}" if value else "")
+            value = str(sign.get("value_ru") or sign.get("summary_ru") or "").strip()
+            item = merged.setdefault(
+                (sign["key"], value),
+                {
+                    "chapter": _chapter(sign["key"], catalogue),
+                    "sign": sign["key"],
+                    "label": label,
+                    "value": value,
+                    "countries": [],
+                },
             )
-    return lines
+            name = NAMES_RU.get(code, code)
+            if name not in item["countries"]:
+                item["countries"].append(name)
+    return list(merged.values())
+
+
+def new_signs(
+    signals: Mapping, history: Mapping[str, list], catalogue: Mapping[str, Mapping]
+) -> list[str]:
+    """Plain lines (kept for callers and tests): "• Country: label — value"."""
+    return [
+        f"• {', '.join(i['countries'])}: {i['label']}" + (f" — {i['value']}" if i["value"] else "")
+        for i in new_items(signals, history, catalogue)
+    ]
+
+
+def source_health(signals: Mapping) -> list[str]:
+    """Sources that failed today or have not answered for several days (weekly section)."""
+    lines = []
+    for key, item in sorted((signals.get("freshness") or {}).items()):
+        checks = (signals.get("source_checks") or {}).get(key) or {}
+        if item.get("status") != "ok":
+            lines.append(f"• {key}: не ответил сегодня ({item.get('status')})")
+        elif item.get("stale"):
+            lines.append(f"• {key}: данные старше {item.get('age_days', 0):.0f} дн.")
+        for problem in checks.get("problems", []):
+            lines.append(f"• {key}: {problem}")
+    return lines or ["Все источники ответили."]
+
+
+def _esc(text: str) -> str:
+    return html.escape(str(text), quote=False)
+
+
+def build(
+    scenarios: Mapping,
+    previous: Mapping | None,
+    signals: Mapping,
+    history: Mapping[str, list],
+    today: date,
+    force: bool = False,
+    health: list[str] | None = None,
+) -> dict | None:
+    """The digest as Telegram HTML text plus the structured items for "more information"."""
+    catalogue = {c["key"]: c for c in signals.get("catalogue", [])}
+    changes = alert_changes(scenarios, previous) + scenario_changes(scenarios, previous)
+    items = new_items(signals, history, catalogue)
+    weekly = today.weekday() == 0 or force
+    if not changes and not items and not weekly:
+        return None
+    parts = [
+        f"<b>GeoIntel, {today.strftime('%d.%m.%Y')}</b>" + (" — пробная отправка" if force else "")
+    ]
+    if changes:
+        parts.append(
+            "<b>Изменились уровни тревоги и вероятности</b>\n" + "\n".join(map(_esc, changes))
+        )
+    shown = 0
+    for key, title, _types in CHAPTERS:
+        chunk = [i for i in items if i["chapter"] == key]
+        if not chunk:
+            continue
+        lines = []
+        for i in chunk[:6]:
+            shown += 1
+            lines.append(
+                f"{shown}. <b>{_esc(', '.join(i['countries']))}</b>: {_esc(i['label'])}"
+                + (f" — {_esc(i['value'])}" if i["value"] else "")
+            )
+            i["number"] = shown
+        if len(chunk) > 6:
+            lines.append(f"…и ещё {len(chunk) - 6}")
+        parts.append(f"<b>{_esc(title)}</b>\n" + "\n".join(lines))
+    if weekly:
+        key = {s["key"]: s for s in scenarios.get("scenarios", [])}
+        top = [
+            f"{key[k]['title_ru']}: {_pct(key[k]['horizons']['1y']['p'])} за год "
+            "(экспертная оценка)"
+            for k in ("russia_nato", "russia_nato_war", "belarus_front", "ukraine_ceasefire")
+            if k in key
+        ]
+        if top:
+            parts.append("<b>Неделя — сценарии</b>\n" + "\n".join(map(_esc, top)))
+        if health:
+            parts.append("<b>Здоровье источников</b>\n" + "\n".join(map(_esc, health)))
+    odd = [
+        f"• {a.get('iso3', '')} {a['ru']}".replace("•  ", "• ")
+        for a in (signals.get("anomalies") or {}).get("items", [])
+        if a["kind"] in ("level_jump", "regime_inversion", "identical", "probability_jump")
+    ]
+    if odd:
+        parts.append(
+            "<b>Проверка странностей (возможные ошибки модели)</b>\n"
+            + "\n".join(map(_esc, odd[:8]))
+        )
+    if len(parts) == 1:
+        parts.append("Существенных изменений нет.")
+    parts.append(SITE_URL)
+    text = "\n\n".join(parts)
+    if len(text) > 4000:
+        text = text[:3990] + "…"
+    return {
+        "date": today.isoformat(),
+        "text": text,
+        "items": [i for i in items if "number" in i],
+        "changes": changes,
+    }
 
 
 def digest(
@@ -102,41 +252,11 @@ def digest(
     today: date,
     force: bool = False,
 ) -> str | None:
-    """``force`` builds the weekly-style message even when nothing changed (test runs)."""
-    catalogue = {c["key"]: c for c in signals.get("catalogue", [])}
-    changes = alert_changes(scenarios, previous) + scenario_changes(scenarios, previous)
-    signs = new_signs(signals, history, catalogue)
-    weekly = today.weekday() == 0 or force
-    if not changes and not signs and not weekly:
-        return None
-    parts = [f"GeoIntel, {today.strftime('%d.%m.%Y')}" + (" — пробная отправка" if force else "")]
-    if changes:
-        parts.append("Изменились уровни тревоги и вероятности:\n" + "\n".join(changes))
-    if signs:
-        parts.append("Новые признаки:\n" + "\n".join(signs[:15]))
-    if weekly:
-        key = {s["key"]: s for s in scenarios.get("scenarios", [])}
-        top = [
-            f"{key[k]['title_ru']}: {_pct(key[k]['horizons']['1y']['p'])} за год"
-            for k in ("russia_nato", "russia_nato_war", "belarus_front", "ukraine_ceasefire")
-            if k in key
-        ]
-        if top:
-            parts.append("Неделя — главное:\n" + "\n".join(top))
-    odd = [
-        f"• {a.get('iso3', '')} {a['ru']}".replace("•  ", "• ")
-        for a in (signals.get("anomalies") or {}).get("items", [])
-        if a["kind"] in ("level_jump", "regime_inversion", "identical", "probability_jump")
-    ]
-    if odd:
-        parts.append("Проверка странностей (возможные ошибки модели):\n" + "\n".join(odd[:8]))
-    if len(parts) == 1:
-        parts.append("Существенных изменений нет.")
-    parts.append(SITE_URL)
-    return "\n\n".join(parts)[:4000]
+    built = build(scenarios, previous, signals, history, today, force)
+    return None if built is None else built["text"]
 
 
-def send(text: str, client=None) -> bool:
+def send(text: str, client=None, more: str | None = None) -> bool:
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not token or not chat:
         print("[notify] not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID missing)")
@@ -146,7 +266,23 @@ def send(text: str, client=None) -> bool:
     http = client or httpx.Client(timeout=30)
     response = http.post(
         SEND_URL.format(token=token),
-        json={"chat_id": chat, "text": text, "disable_web_page_preview": True},
+        json={
+            "chat_id": chat,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+            **(
+                {
+                    "reply_markup": {
+                        "inline_keyboard": [
+                            [{"text": "Хочу доп. информацию", "callback_data": f"more:{more}"}]
+                        ]
+                    }
+                }
+                if more
+                else {}
+            ),
+        },
     )
     if response.status_code != 200:
         print(f"[notify] Telegram answered {response.status_code}")

@@ -190,7 +190,7 @@ const statusNote = () => (lang === 'ru'
 
 function value(risk: Risk, h: HorizonKey, size: 'lg' | 'sm' = 'sm') {
   if (risk.display?.mode === 'status') return `<div class="value value-${size}"><span class="muted-text small">${statusNote()}</span></div>`;
-  if (isHidden(risk, h)) return `<div class="value value-${size}"><span class="muted-text small">${hiddenNote()}</span></div>`;
+  if (isHidden(risk, h)) return `<div class="value value-${size}"><span class="muted-text" title="${hiddenNote()}" aria-label="${hiddenNote()}">—</span></div>`;
   if (risk.display?.mode === 'group' && risk.question === 'onset_within') return `<div class="value value-${size}"><span class="num">${groupText(risk)}</span><span class="muted-text small">${groupedNote()}</span></div>`;
   const v = risk.horizons[h];
   const cls = risk.question === 'active_at_end' ? 'active' : band(v.p);
@@ -744,11 +744,15 @@ function assistantContext() {
   for (const e of snapshot.event_types) {
     const r = country.risks[e.key];
     if (!r) continue;
-    risks[lang === 'ru' ? e.label_ru : e.label_en] = {
-      ongoing: r.active || undefined,
-      question: r.question,
-      ...Object.fromEntries(Object.entries(r.horizons).map(([h, v]) => [h, `${pct(v.p)} (${pct(v.low)}–${pct(v.high)})`])),
-    };
+    // Only what the site shows: no probability for status-only types, a group for grouped
+    // types, no hidden horizons (the assistant must not quote numbers the site withholds).
+    const shown = r.display?.mode === 'status' && r.question === 'onset_within'
+      ? { status: 'not going on; no per-country probability (no better than a simple rule)' }
+      : r.display?.mode === 'group' && r.question === 'onset_within'
+        ? { group: groupText(r) }
+        : Object.fromEntries(Object.entries(r.horizons).filter(([h]) => !isHidden(r, h as HorizonKey))
+          .map(([h, v]) => [h, `${pct(v.p)} (${pct(v.low)}–${pct(v.high)})`]));
+    risks[lang === 'ru' ? e.label_ru : e.label_en] = { ongoing: r.active || undefined, question: r.question, ...shown };
   }
   const scen = (scenariosData?.scenarios ?? []).filter((s) => s.affected.some((a) => a.iso3 === country.iso3)).slice(0, 6)
     .map((s) => ({ title: lang === 'ru' ? s.title_ru : s.title_en, role: s.affected.find((a) => a.iso3 === country.iso3)?.role,

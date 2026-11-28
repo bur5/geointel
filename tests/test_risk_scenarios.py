@@ -352,7 +352,7 @@ def test_telegram_digest():
     }
     history = {"EST": [["2026-11-24", 1.0, []], ["2026-11-25", 1.2, ["hybrid"]]]}
     text = notify.digest(scen(0.06), scen(0.04), signals, history, date(2026, 11, 25))
-    assert "4,0% → 6,0%" in text and "Эстония: Диверсии — x" in text
+    assert "4,0% → 6,0%" in text and "<b>Эстония</b>: Диверсии — x" in text
     quiet = notify.digest(scen(0.04), scen(0.04), {"countries": {}}, {}, date(2026, 11, 25))
     assert quiet is None  # Wednesday, nothing changed
     assert notify.send("x") is False  # no secrets in tests
@@ -419,3 +419,42 @@ def test_network_ignores_trade_with_powers_fighting_abroad():
     links = {"MEX": {"trade": {"exports_to": [{"iso3": "USA", "share": 0.8}]}}}
     net = {n["iso3"]: n for n in scenario_network(catalogue["us_iran"], links)}
     assert "MEX" not in net
+
+
+def test_digest_chapters_dedupe_and_russian_hazards():
+    from datetime import date
+
+    from geointel.risk import notify
+    from geointel.risk.warning_signs import hazard_alert_text
+
+    ru, _ = hazard_alert_text(
+        {
+            "hazard": "DR",
+            "name": "Drought in Albania, Austria, Belarus",
+            "alert": "Orange",
+            "date": "2026-11-20",
+        }
+    )
+    assert ru == "Засуха (оранжевая тревога, 2026-11-20)"
+    signals = {
+        "generated_at": "2026-11-25T05:00:00+00:00",
+        "catalogue": [
+            {"key": "posture", "label_ru": "Переброски", "applies": ["interstate_conflict"]},
+            {"key": "hazard_alert", "label_ru": "Тревога GDACS", "applies": []},
+        ],
+        "countries": {
+            "BLR": {
+                "signs": [
+                    {"key": "hazard_alert", "status": "active", "value_ru": ru},
+                    {"key": "posture", "status": "active", "value_ru": "y"},
+                ]
+            },
+            "UKR": {"signs": [{"key": "hazard_alert", "status": "active", "value_ru": ru}]},
+        },
+    }
+    history = {"BLR": [["2026-11-24", 1.0, []]], "UKR": [["2026-11-24", 1.0, []]]}
+    built = notify.build({}, None, signals, history, date(2026, 11, 25))
+    text = built["text"]
+    assert text.index("<b>Война между странами</b>") < text.index("<b>Бедствия")
+    assert text.count("Засуха") == 1 and "<b>Беларусь, Украина</b>" in text
+    assert [i["number"] for i in built["items"]] == [1, 2]
