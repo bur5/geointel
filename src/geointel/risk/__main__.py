@@ -758,19 +758,25 @@ def main(argv: list[str] | None = None) -> int:
         earlier = sorted(
             p for p in args.history_dir.glob("*-scenarios.json") if p.name[:10] < today.isoformat()
         )
-        text = notify.digest(
+        built = notify.build(
             notify.load(args.scenarios) or {},
             notify.load(earlier[-1]) if earlier else None,
             notify.load(args.signals) or {},
             (notify.load(args.signals_history) or {}).get("countries", {}),
             today,
             force=args.force,
+            health=notify.source_health(notify.load(args.signals) or {}),
         )
-        if text is None:
+        if built is None:
             print("[notify] nothing material changed")
             return 0
-        print(f"[notify] digest of {len(text)} characters")
-        return 0 if notify.send(text) or not args.force else 1
+        # Items for the "more information" button: the bot reads them from risk-data.
+        args.signals.parent.joinpath("digest.json").write_text(
+            json.dumps(built, ensure_ascii=False), encoding="utf-8"
+        )
+        print(f"[notify] digest of {len(built['text'])} characters, {len(built['items'])} items")
+        sent = notify.send(built["text"], more=built["date"] if built["items"] else None)
+        return 0 if sent or not args.force else 1
 
     if args.command == "backtest-real":
         return run_backtest_real(args.out, [c for c in args.cases.split(",") if c])
@@ -954,6 +960,22 @@ def main(argv: list[str] | None = None) -> int:
         json.loads(prev_signals_path.read_text()) if prev_signals_path.is_file() else None,
         extras.get("regimes"),
     )
+    from geointel.risk import source_checks
+
+    manifest_now = _load(args.raw_dir / "manifest.json")
+    manifest_before = _load(args.raw_dir.parent / "previous-manifest.json")
+    checks = source_checks.check(
+        snapshot,
+        manifest_now if isinstance(manifest_now, dict) else {},
+        manifest_before if isinstance(manifest_before, dict) else None,
+    )
+    signals["source_checks"] = checks
+    for key, item in checks.items():
+        for problem in item["problems"]:
+            findings.append(
+                {"kind": "source_failed", "ru": f"{key}: {problem}", "en": f"{key}: {problem}"}
+            )
+    print(f"[sources] checks: {checks or 'all fine'}")
     signals["anomalies"] = {
         "generated_at": now.isoformat(),
         "summary": anomalies.summary(findings),

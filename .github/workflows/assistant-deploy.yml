@@ -46,6 +46,22 @@ jobs:
         env:
           KEY: ${{ secrets.SITE_ASSISTANT_ANTHROPIC_KEY }}
         run: printf '%s' "$KEY" | npx -y wrangler@3 secret put ANTHROPIC_API_KEY
+      - name: Telegram button (webhook for "more information")
+        working-directory: worker
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then echo "Telegram not configured"; exit 0; fi
+          hook=$(openssl rand -hex 24)
+          printf '%s' "$TG_TOKEN" | npx -y wrangler@3 secret put TELEGRAM_BOT_TOKEN
+          printf '%s' "$TG_CHAT" | npx -y wrangler@3 secret put TELEGRAM_CHAT_ID
+          printf '%s' "$hook" | npx -y wrangler@3 secret put TG_WEBHOOK_SECRET
+          url="https://geointel-assistant.$SUBDOMAIN.workers.dev/telegram"
+          curl -s -X POST "https://api.telegram.org/bot$TG_TOKEN/setWebhook" \
+            --data-urlencode "url=$url" --data-urlencode "secret_token=$hook" \
+            --data-urlencode 'allowed_updates=["callback_query"]' \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print('webhook set:', d.get('ok'), d.get('description'))"
       - name: Check
         run: |
           url="https://geointel-assistant.$SUBDOMAIN.workers.dev"

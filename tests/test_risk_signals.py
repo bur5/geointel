@@ -148,7 +148,9 @@ def test_build_signals_for_a_country():
     news_sign = next(s for s in lva["signs"] if s["key"] == "posture" and s.get("reports"))
     assert news_sign["strength"] == 1.0 and news_sign["reports"] == 2
     adjusted = lva["adjusted"]["interstate_conflict"]
-    assert adjusted["factor"] > 3 and adjusted["horizons"]["1y"]["p"] > 0.03
+    assert adjusted["evidence_factor"] > 3
+    assert adjusted["factor"] == round(adjusted["evidence_factor"] ** 0.5, 3)  # unproven: halved
+    assert adjusted["horizons"]["1y"]["p"] > 0.015
 
 
 def test_news_signs_count_as_automated():

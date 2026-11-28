@@ -165,7 +165,9 @@ export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, 
   const risks = Object.entries(entry.adjusted).sort((a, b) => b[1].factor - a[1].factor).map(([risk, adj]) => {
     const base = country.risks[risk];
     const ongoing = base?.question === 'active_at_end';
-    const values = base && adj.horizons && !ongoing
+    // Types without a per-country probability on the site show no numbers here either.
+    const withheld = !!base?.display && !ongoing;
+    const values = base && adj.horizons && !ongoing && !withheld
       ? `<span class="adj-base">${d.base} ${ctx.pct(base.horizons['1y'].p)}</span> → <b class="${band(adj.horizons['1y'].p)}-text">${ctx.pct(adj.horizons['1y'].p)}</b> <span class="muted-text small">${d.perYear}</span>`
       : '';
     return `<li><span class="adj-name">${ctx.esc(d.risk[risk] ?? risk)}</span><span class="adj-factor ${factorClass(adj.factor)}">${d.factor(fx(adj.factor, ctx.lang))}</span>${values}${ongoing ? `<span class="muted-text small">${d.ongoing}</span>` : ''}</li>`;

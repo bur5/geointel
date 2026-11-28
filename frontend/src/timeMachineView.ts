@@ -50,11 +50,30 @@ export function timeMachineSection(file: TimeMachineFile | undefined, lang: Lang
     const ref = state === 'all' ? '—' : cell(s.bss_vs_world);
     return `<tr><th scope="row">${esc(name)}${st ? ` <small>(${esc(st)})</small>` : ''}</th><td class="numcell">${s.events} / ${s.n}</td><td class="numcell">${cell(primary(s))}</td><td class="numcell">${h ? cell(primary(h)) : '—'}</td><td class="numcell muted-text">${ref}</td></tr>`;
   })).join('');
+  // Plain-language summary on top (Fable round 5): which events the model forecasts better
+  // than a simple rule on 2016–2020, and which not.
+  const verdict = (b: Skill) => (!b ? 'none' : b[1] > 0 && b[0] >= 0.2 ? 'good' : b[1] > 0 ? 'some' : 'no');
+  const groups: Record<string, string[]> = { good: [], some: [], no: [] };
+  for (const [key, t] of Object.entries(file.types)) {
+    for (const [state, s] of Object.entries(t.periods[period] ?? {})) {
+      const v = verdict(primary(s));
+      if (v === 'none') continue;
+      const name = (NAMES[key] ?? [key, key])[ru ? 0 : 1];
+      const st = (STATES[state] ?? ['', ''])[ru ? 0 : 1];
+      groups[v].push(st ? `${name} (${st})` : name);
+    }
+  }
+  const summary = `<div class="tm-summary"><p><b>${ru ? 'Коротко.' : 'In short.'}</b> ${ru ? 'Сравниваем прогнозы модели с простым правилом на годах, которые она не видела.' : 'We compare the model with a simple rule on years it did not see.'}</p><ul class="plain">
+    ${groups.good.length ? `<li><b>${ru ? 'Заметно лучше простого правила' : 'Clearly better than a simple rule'}:</b> ${esc(groups.good.join(', '))}</li>` : ''}
+    ${groups.some.length ? `<li><b>${ru ? 'Немного лучше' : 'Somewhat better'}:</b> ${esc(groups.some.join(', '))}</li>` : ''}
+    ${groups.no.length ? `<li><b>${ru ? 'Не лучше простого правила (поэтому часть таких цифр на сайте не показываем)' : 'No better than a simple rule (so some of these numbers are not shown on the site)'}:</b> ${esc(groups.no.join(', '))}</li>` : ''}
+  </ul></div>`;
   const d = file.danger[period];
   const levels = d ? Object.entries(d.levels).map(([l, v]) => `${ru ? 'уровень' : 'level'} ${l}: ${pct(v.rate)} <small>(n=${v.n})</small>`).join(' · ') : '';
   const band = d?.band_level3;
   return `<section class="section"><div class="section-head"><h2>${ru ? '«Машина времени»: проверка базовой модели на прошлом' : 'Time machine: the base model tested on the past'}</h2>
     <p>${ru ? `Для каждого года модель видит только данные, опубликованные к 1 января этого года, и прогнозирует события этого года. Правила записаны заранее (docs/backtest-rules.md). Ниже — период проверки ${lo}–${hi}; отложенный период 2021–2025 ${file.holdout_opened ? 'открыт' : 'ещё не открывался'}.` : `For every year the model sees only data published by 1 January of that year and forecasts that year's events. Rules were written in advance (docs/backtest-rules.md). Below: the validation period ${lo}–${hi}; the 2021–2025 holdout ${file.holdout_opened ? 'has been opened' : 'has not been opened yet'}.`}</p></div>
+    ${summary}
     <div class="table-wrap"><table class="table"><thead><tr><th>${ru ? 'Тип события' : 'Event type'}</th><th>${ru ? 'Событий / прогнозов' : 'Events / forecasts'}</th><th>${ru ? `Лучше простого правила, ${lo}–${hi}` : `Better than a simple rule, ${lo}–${hi}`}</th><th>${ru ? 'То же, контроль 2021–2025' : 'Same, control 2021–2025'}</th><th>${ru ? 'Против средней по миру (справочно)' : 'Against the world average (reference)'}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="muted-text small">${ru ? 'Выигрыш в точности (Brier skill score) с 95% интервалом по странам и годам: больше нуля — модель лучше простого правила, меньше нуля — хуже. Простое правило: для начала конфликта — как часто конфликты начинаются среди мирных стран; для продолжения — как часто продолжаются среди воюющих; для остальных событий — средняя частота по миру. До 28.11.2026 мы сравнивали начало и продолжение со средней по миру, и это завышало выигрыш; та цифра оставлена справочно. Отрицательные результаты показаны как есть.' : 'Accuracy gain (Brier skill score) with a 95% interval over countries and years: above zero the model beats a simple rule, below zero it is worse. The simple rule: for onset, how often conflicts start among countries at peace; for continuation, how often they go on among countries at war; for other events, the world frequency. Until 28 Nov 2026 onset and continuation were compared with the world average, which overstated the gain; that number is kept for reference. Negative results are shown as they are.'}</p>
     ${holdout ? `<p class="muted-text small">${ru ? `Контрольный период 2021–2025 открыт 28.11.2026; просмотров: ${holdout.holdout_views ?? 1}. По нему варианты модели не выбирают: новая версия не должна быть на нём хуже прежней.` : `The 2021–2025 control period was opened on 28 Nov 2026; views: ${holdout.holdout_views ?? 1}. Model variants are not chosen on it: a new version must not be worse on it than the previous one.`}</p>` : ''}

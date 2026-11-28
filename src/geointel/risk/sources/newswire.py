@@ -142,6 +142,11 @@ true only if that country (or its capital or leader) is named in the headline, a
 "happened" (it took place), "announced" (officially decided or ordered), "discussed" (talked
 about, demanded, threatened, possible) or "denied".
 Skip opinion, analysis of the past, fiction, sport, games and anything uncertain.
+Skip stories about private individuals (scams, crimes, personal fates, celebrities) unless
+they report an action of a state or its forces, officials or armed groups; a person joining
+or being recruited for a war is not "mobilization" of a state. The sign must describe what
+the event is (mobilization = a state calls up or registers people for its forces; posture =
+forces moved or deployed; deescalation = talks, ceasefire or withdrawal actually agreed).
 Sign keys:
 """
 

@@ -44,6 +44,7 @@ jobs:
           if git fetch --depth=1 origin risk-data 2>/dev/null; then
             git show FETCH_HEAD:latest/risk.json > data/previous.json 2>/dev/null || rm -f data/previous.json
             git show FETCH_HEAD:latest/signals.json > data/previous-signals.json 2>/dev/null || rm -f data/previous-signals.json
+            git show FETCH_HEAD:latest/manifest.json > data/previous-manifest.json 2>/dev/null || rm -f data/previous-manifest.json
             git show FETCH_HEAD:models/trained.json > data/trained.json 2>/dev/null || rm -f data/trained.json
             mkdir -p data/cache
             for f in $(git ls-tree --name-only FETCH_HEAD cache/ 2>/dev/null); do
@@ -141,6 +142,7 @@ jobs:
           [ -f ../data/raw/elections.json ] && cp ../data/raw/elections.json cache/elections.json
           cp ../data/cache-out/*.json cache/ 2>/dev/null || true
           cp ../data/site/signals.json latest/signals.json
+          [ -f ../data/site/digest.json ] && cp ../data/site/digest.json latest/digest.json
           cp ../data/site/backtest.json latest/backtest.json
           cp ../data/site/accuracy.json latest/accuracy.json
           cp ../data/site/risk.json latest/risk.json
