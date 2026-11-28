@@ -3,6 +3,13 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.18.2 — 2026-11-28 (1-month horizon checked month by month)
+- The monthly time machine scored 1-month chances against what happened each month.
+  Earthquakes and conflict onsets were right with an even split of the yearly chance.
+  Tsunami months were 1.5× more frequent (tsunamis come in bursts after one earthquake): the
+  1-month tsunami chance now uses the past number of event-months per event-year.
+- News signs: low-relevance items (single incidents, human-interest stories) are dropped.
+
 ## 1.18.1 — 2026-11-28 (silent data error: country-level events in one region)
 - UCDP GED events located only to a country (precision 6–7) carry the coordinates of the
   country's centre. They were placed in whichever region holds that point: in Ukraine all

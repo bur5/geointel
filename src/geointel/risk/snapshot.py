@@ -1,6 +1,6 @@
 """Assemble the public risk snapshot JSON and the changes since the previous snapshot."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
 from geointel.risk.countries import universe
@@ -109,6 +109,42 @@ def mark_status(snapshot: dict, keys: tuple[str, ...] = STATUS_ONLY) -> None:
             if r and r.get("question") == "onset_within":
                 r["display"] = {"mode": "status"}
                 r["hidden_horizons"] = ["1m", "1y", "5y", "10y"]
+
+
+# Event types whose 1-month chance is split from the yearly one with a cluster factor
+# (event-months per event-year): the monthly time machine found tsunami months 1.5× more
+# frequent than an even split gives; the clustered split passed (docs/backtest-rules.md).
+CLUSTERED_MONTHS = ("tsunami",)
+
+
+def cluster_factor(events: Iterable[Mapping], hazard: str, sources: tuple[str, ...]) -> float:
+    months: dict[str, set] = {}
+    for e in events:
+        if e.get("hazard") != hazard or e.get("source") not in sources:
+            continue
+        if not e.get("year") or not e.get("month"):
+            continue
+        for iso3 in e.get("countries") or []:
+            months.setdefault(iso3, set()).add((int(e["year"]), int(e["month"])))
+    ev_months = sum(len(v) for v in months.values())
+    ev_years = sum(len({y for y, _ in v}) for v in months.values())
+    return ev_months / ev_years if ev_years else 1.0
+
+
+def apply_cluster(snapshot: dict, key: str, k: float) -> int:
+    """1-month chance = 1 − (1 − yearly chance)^(k/12), for p and its range."""
+    changed = 0
+    for c in snapshot["countries"]:
+        r = c["risks"].get(key)
+        if not r or "1y" not in r.get("horizons", {}):
+            continue
+        year = r["horizons"]["1y"]
+        r["horizons"]["1m"] = {
+            f: _round(1 - (1 - year[f]) ** (k / 12)) for f in ("p", "low", "high")
+        }
+        r["month_cluster"] = round(k, 2)
+        changed += 1
+    return changed
 
 
 def build_snapshot(

@@ -816,6 +816,13 @@ def main(argv: list[str] | None = None) -> int:
     snapshot = build_snapshot(
         histories, sources, generated_at=now, previous=previous, extras=extras
     )
+    from geointel.risk.snapshot import apply_cluster, cluster_factor
+
+    k_tsunami = cluster_factor(hazard_events, "TS", ("ncei",))
+    print(
+        f"[monthly] tsunami cluster factor {k_tsunami:.2f}, "
+        f"{apply_cluster(snapshot, 'tsunami', k_tsunami)} countries"
+    )
     available = sum(1 for t in snapshot["event_types"] if t["available"])
     _print_summary(snapshot)
     from geointel.risk import MODEL_VERSION
