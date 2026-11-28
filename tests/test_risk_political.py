@@ -133,3 +133,21 @@ def test_discussed_status_is_dropped():
         '"country_in_text": true, "status": "discussed"}]'
     )
     assert newswire.parse_reply(reply, batch) == []
+
+
+def test_low_relevance_items_are_dropped():
+    from geointel.risk.sources import newswire
+
+    batch = [
+        {
+            "title": "Brazilian scammed out of savings to fight for Russia",
+            "date": "2026-11-27",
+            "url": "u",
+            "domain": "d",
+        }
+    ]
+    reply = (
+        '[{"i": 0, "country": "RUS", "sign": "mobilization", "quote": "fight for Russia", '
+        '"country_in_text": true, "status": "happened", "relevance": "low"}]'
+    )
+    assert newswire.parse_reply(reply, batch) == []
