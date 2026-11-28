@@ -220,3 +220,49 @@ def country_year(text: str, min_year: int = 1989) -> dict[str, dict[int, tuple[f
             continue
         acc[code][year][0 if kind == STATE_BASED else 1] += deaths
     return {c: {y: (v[0], v[1]) for y, v in years.items()} for c, years in acc.items()}
+
+
+def country_month_state(text: str, min_year: int = 1989) -> dict[str, dict[tuple[int, int], float]]:
+    """ISO3 -> (year, month) -> deaths in state-based fighting (GED type 1), by start date.
+    Used by the monthly time machine to date the month a conflict year reached 25 deaths."""
+    acc: dict[str, dict[tuple[int, int], float]] = defaultdict(lambda: defaultdict(float))
+    for row in csv.DictReader(io.StringIO(text)):
+        try:
+            if int(row.get("type_of_violence") or STATE_BASED) != STATE_BASED:
+                continue
+            start = str(row.get("date_start") or "")
+            year, month = int(start[:4]), int(start[5:7])
+            deaths = float(row.get("best") or 0)
+        except (TypeError, ValueError):
+            continue
+        if year < min_year:
+            continue
+        code = resolve_country_name(str(row.get("country") or ""))
+        if code:
+            acc[code][(year, month)] += deaths
+    return {c: dict(v) for c, v in acc.items()}
+
+
+def onset_months(
+    monthly: dict[str, dict[tuple[int, int], float]], onset_years: dict[str, set[int]]
+) -> dict[str, set[tuple[int, int]]]:
+    """For each onset year (a UCDP conflict year after a year without one), the month in
+    which GED state-based deaths of that year reached 25; if they never did, the first month
+    with any such deaths; if none, the year is left out."""
+    out: dict[str, set[tuple[int, int]]] = {}
+    for iso3, years in onset_years.items():
+        deaths = monthly.get(iso3, {})
+        for year in years:
+            total, first_any, hit = 0.0, None, None
+            for month in range(1, 13):
+                d = deaths.get((year, month), 0.0)
+                if d > 0 and first_any is None:
+                    first_any = month
+                total += d
+                if total >= 25:
+                    hit = month
+                    break
+            month = hit or first_any
+            if month:
+                out.setdefault(iso3, set()).add((year, month))
+    return out

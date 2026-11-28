@@ -149,3 +149,28 @@ def parse_any(text: str, reference_year: int) -> TypeHistory:
     if "coup_id" in head or ("year" in head and "," in head.splitlines()[0]):
         return parse_cline(text, reference_year)
     return parse(text, reference_year)
+
+
+def cline_months(text: str, start_year: int = 1990) -> dict[str, set[tuple[int, int]]]:
+    """ISO3 -> {(year, month)} of realised and attempted coups (Cline Center CSV; rows
+    without a month are left out). Used by the monthly time machine."""
+    import csv
+    import io
+
+    out: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    for row in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
+        row = {str(k).strip().lower(): str(v or "").strip() for k, v in row.items()}
+        try:
+            year = int(float(row.get("year", "")))
+            month = int(float(row.get("month", "")))
+        except ValueError:
+            continue
+        kind = row.get("event_type", "").lower()
+        if row.get("conspiracy") == "1" or kind.startswith("consp") or year < start_year:
+            continue
+        if not 1 <= month <= 12:
+            continue
+        code = resolve_country_name(row.get("country", ""))
+        if code:
+            out[code].add((year, month))
+    return dict(out)

@@ -138,6 +138,29 @@ rule written here beforehand. Planned:
   rate, scenarios labelled as expert judgement), and the subject is not reopened until
   monthly data exist.
 
+**Monthly check, regional check, ministry rule (written 2026-11-28, before the runs).**
+- *Monthly (1-month horizon).* The yearly forecast is split into months with a constant rate,
+  1 − (1 − p)^(1/12), and each month is scored against the event in that month: earthquakes
+  and tsunami (dated catalogues), coups (Cline Center months), and internal conflict onset
+  (the month a new conflict year reached 25 GED state-based deaths; countries at peace only;
+  months after the onset are left out). Reported: observed / expected events (calibration;
+  1.0 is perfect) and skill against the reference split the same way. Judgement: the monthly
+  numbers are kept as they are if observed / expected lies within 0.67–1.5 on tuning and
+  validation; outside that range the split is wrong and a seasonal or clustered split is
+  tried next (one run).
+- *Regional.* Each region-year gets the level the live rules give from that year's GED events;
+  the share of regions with 25+ deaths (any type) next year is reported by level for the
+  current rules (1.13.0) and the absolute-only rules before them. Judgement: the order rule
+  (no non-overlapping inversion between neighbouring levels). If the current rules break the
+  order and the absolute ones do not, the per-capita thresholds are revisited.
+- *Ministries (when the archive exists).* For each country-month with a US State Department
+  level, the GeoIntel danger level from the base model alone (class-A probability and
+  ongoing wars, as in the danger check) is compared with the level after the rule "the
+  ministry median may raise the level by at most one step". Outcome: a class-A conflict in
+  the next 12 months. Judgement: the rule is kept if the order of levels with it is not worse
+  than without it and the share of conflicts at levels 3–4 rises; otherwise the ministry
+  advice is shown next to the level without changing it.
+
 **Site-like check and the setup for experiments (written 2026-11-28, before the run).** For
 UCDP-based types (internal and interstate conflict) a second setup uses data up to the year
 before the target year (lag 1 instead of 2). This is how the site works: the annual UCDP
