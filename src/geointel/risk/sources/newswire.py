@@ -147,6 +147,12 @@ they report an action of a state or its forces, officials or armed groups; a per
 or being recruited for a war is not "mobilization" of a state. The sign must describe what
 the event is (mobilization = a state calls up or registers people for its forces; posture =
 forces moved or deployed; deescalation = talks, ceasefire or withdrawal actually agreed).
+Add "relevance": "high" if the event itself changes the chance of war, armed conflict, unrest,
+a coup or a political or economic crisis in that country (forces moved or called up, attacks,
+emergency rule, mass protests, a leader's exit, sanctions, a default); "medium" if it is a
+clear but indirect step (official threats, new laws on the armed forces, arrests of opposition
+leaders); "low" for single incidents, human-interest stories, punishments of individuals,
+technology firsts and commentary. Low-relevance items are dropped.
 Sign keys:
 """
 
@@ -266,6 +272,10 @@ def parse_reply(text: str, batch: list[dict]) -> list[dict]:
             continue
         # Only events that happened or were officially announced count (Fable round 4, 3.7).
         if str(item.get("status") or "happened").lower() in ("discussed", "denied"):
+            continue
+        # Owner's review of the digest (2026-11-28): single incidents and human-interest
+        # stories with no strategic effect are not signs.
+        if str(item.get("relevance") or "medium").lower() == "low":
             continue
         if rejected_by_rules(sign, batch[i]["title"]) or rejected_by_rules(
             sign, str(item.get("quote") or "")
