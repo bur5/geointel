@@ -304,3 +304,9 @@ current" not below zero). Group definitions:
   21%, 62%, 81%, 95%; validation: 0.7%, 16%, 65%, 94%, 100%. Absolute-only rules: tuning
   0.8%, 21%, 59%, 80%, 96%; validation 0.7%, 16%, 61%, 92%, 100%. No order violations
   under either; the current rules are kept.
+- 2026-11-28, **clustered monthly split** (run 46180409054, one run by the rule).
+  Observed / expected, tuning / validation: tsunami 1.20 / 0.99 (passes; adopted for
+  tsunami in 1.18.2); earthquakes 0.68 / 0.52 (worse than the even split, which stays);
+  coups 0.63 / 0.48 (worse; the coup miss comes from the yearly level in 2016–2020, not from
+  the split; coups are shown as a group without a percentage anyway); internal conflict onset
+  unchanged.
