@@ -109,6 +109,21 @@ def _months(
     return months
 
 
+def _mfa_history() -> dict:
+    """Archived ministry levels (cache/mfa_history.json on risk-data); empty if missing."""
+    import httpx
+
+    url = "https://raw.githubusercontent.com/bur5/geointel/risk-data/cache/mfa_history.json"
+    try:
+        payload = httpx.get(url, timeout=120, follow_redirects=True).json()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[backtest] ministry archive not available: {type(exc).__name__}")
+        return {}
+    out = {k: payload.get(k) or {} for k in ("us", "uk") if payload.get(k)}
+    print(f"[backtest] ministry archive: { {k: len(v) for k, v in out.items()} }")
+    return out
+
+
 def run(out: Path, raw_dir: Path) -> int:
     from geointel.risk import MODEL_VERSION, backtest_base
     from geointel.risk.__main__ import load_histories
@@ -139,6 +154,7 @@ def run(out: Path, raw_dir: Path) -> int:
         print(f"[backtest] conflict endings: {len(termination)} countries, {term.get('version')}")
     violence, rivals, ged_monthly, ged_cells = _experiment_data(raw_dir)
     months = _months(raw_dir, manifest, wanted, hazard_events, ged_monthly)
+    mfa = _mfa_history()
     result = backtest_base.run(
         wanted,
         first_years,
@@ -149,6 +165,7 @@ def run(out: Path, raw_dir: Path) -> int:
         violence,
         rivals,
         months,
+        mfa,
     )
     try:
         commit = subprocess.run(
@@ -237,6 +254,8 @@ def run(out: Path, raw_dir: Path) -> int:
                     for lvl, v in item["levels"].items()
                 )
             )
+    if result.get("mfa_rule"):
+        print(f"[backtest] ministry rule: {result['mfa_rule']}")
     for period, d in result["danger"].items():
         print(
             f"[backtest] danger {period}: levels={d['levels']} violations="
