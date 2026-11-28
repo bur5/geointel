@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: python -m pip install -e .
+      - run: python -m pip install -e . brotli
       - name: Build US history
         run: |
           mkdir -p out
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: python -m pip install -e .
+      - run: python -m pip install -e . brotli
       - name: Build UK history
         env:
           UK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.uk_minutes || '80' }}
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: python -m pip install -e .
+      - run: python -m pip install -e . brotli
       - uses: actions/download-artifact@v4
         with: { pattern: mfa-*, path: parts, merge-multiple: true }
       - name: Combine

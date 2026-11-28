@@ -123,6 +123,7 @@ _BLOCK_TAGS = re.compile(
     re.IGNORECASE,
 )
 _TAGS = re.compile(r"<[^>]+>")
+OTHER = 0  # US table level "Other": regional levels only; kept apart from levels 1-4
 _US_LEVEL = re.compile(r"(?:level\s*)?([1-4])\s*:\s*(?:exercise|reconsider|do\s+not)", re.I)
 
 
@@ -189,6 +190,7 @@ def resolve_name(name: str) -> str | None:
 def parse_us_table(page: str) -> tuple[dict[str, tuple[int, date | None]], list[str]]:
     """Rows of the State Department summary table: {ISO3: (level, date issued)} and the labels
     that could not be mapped to a country. Works for the 2018, 2019–2025 and late-2025 layouts.
+    A row whose level is "Other" (advice by region only, e.g. Mexico 2023–2025) gets OTHER (0).
     When several rows map to one country (e.g. a territory), the highest level is kept."""
     result: dict[str, tuple[int, date | None]] = {}
     unresolved: list[str] = []
@@ -198,9 +200,12 @@ def parse_us_table(page: str) -> tuple[dict[str, tuple[int, date | None]], list[
             continue
         texts = [_plain(c) for c in cells]
         match = _US_LEVEL.search(texts[1])
-        if not match:
+        if match:
+            level = int(match.group(1))
+        elif texts[1].strip().casefold() == "other":
+            level = OTHER  # sub-national advice only, no single country level
+        else:
             continue
-        level = int(match.group(1))
         issued = None
         for text in reversed(texts[2:]):
             issued = parse_date(text)
@@ -257,17 +262,39 @@ def us_monthly(
     return result, counts
 
 
+def split_other(
+    series: dict[str, dict[str, int]],
+) -> tuple[dict[str, dict[str, int]], dict[str, list[str]]]:
+    """Separate months whose US level is "Other" from months with a level 1-4."""
+    levels: dict[str, dict[str, int]] = {}
+    other: dict[str, list[str]] = {}
+    for code, months in series.items():
+        kept = {m: v for m, v in months.items() if v != OTHER}
+        if kept:
+            levels[code] = kept
+        marked = sorted(m for m, v in months.items() if v == OTHER)
+        if marked:
+            other[code] = marked
+    return levels, other
+
+
 # ---------------------------------------------------------------- UK pages
 
 
+_LIST_ITEM = re.compile(r"<li\b[^>]*>", re.I)
+
+
 def _text_lines(page: str) -> list[str]:
+    """Plain-text lines of the page's main content; list items start with '• '."""
     body = re.sub(r"<(script|style|noscript)\b.*?</\1>", " ", page, flags=re.I | re.S)
     main = re.search(r"<main\b.*?</main>", body, flags=re.I | re.S)
     if main:
         body = main.group(0)
+    body = _LIST_ITEM.sub("\n• ", body)
     body = _BLOCK_TAGS.sub("\n", body)
-    text = html.unescape(_TAGS.sub("", body)).replace(" ", " ").replace("’", "'")
-    return [re.sub(r"\s+", " ", line).strip() for line in text.split("\n") if line.strip()]
+    text = html.unescape(_TAGS.sub("", body)).replace("\u00a0", " ").replace("’", "'")
+    lines = (re.sub(r"\s+", " ", line).strip() for line in text.split("\n"))
+    return [line for line in lines if line and line != "•"]
 
 
 def uk_page_title(page: str) -> str | None:
@@ -284,13 +311,7 @@ _UK_PARTS = re.compile(
     r"advis\w*\s+against\s+(?:all\s+)?(?:but\s+essential\s+)?travel\s+to\s+parts\b", re.I
 )
 _WHOLE_PREFIX = re.compile(
-    r"^(?:the\s+whole\s+of\s+|the\s+whole\s+|all\s+of\s+|all\s+parts\s+of\s+|all\s+areas\s+of\s+|"
-    r"the\s+rest\s+of\s+|the\s+remainder\s+of\s+|all\s+remaining\s+areas\s+of\s+)",
-    re.I,
-)
-_WHOLE_PHRASES = re.compile(
-    r"^(?:the\s+(?:whole|rest\s+of\s+the|remainder\s+of\s+the)\s+country|the\s+country|"
-    r"all\s+other\s+(?:regions|areas|parts|provinces|states)|the\s+rest\s+of\s+the\s+country)\b",
+    r"^(?:the\s+whole\s+of\s+|the\s+whole\s+|all\s+of\s+|all\s+parts\s+of\s+|all\s+areas\s+of\s+)",
     re.I,
 )
 _CUT = re.compile(
@@ -299,59 +320,99 @@ _CUT = re.compile(
     r"\bat\s+this\s+time\b|\bat\s+present\b|\bas\s+a\s+result\b)",
     re.I,
 )
+_EXCEPT = re.compile(r"\b(?:except|excluding|apart\s+from|with\s+the\s+exception)\b", re.I)
 _NEGATED = re.compile(
     r"(?:no\s+longer|not|lifted|removed|withdrawn|ended)\W+(?:\w+\W+){0,3}$", re.I
 )
 _COVID = re.compile(r"covid|coronavirus|pandemic", re.I)
+_AREAS = r"(?:regions|areas|parts|provinces|states|oblasts|districts|counties)"
 
 
-def _is_whole_country(target: str, code: str, names: Iterable[str]) -> bool:
-    target = target.strip()
-    if _WHOLE_PHRASES.match(target):
-        return True
-    stripped = _WHOLE_PREFIX.sub("", target).strip()
-    if _WHOLE_PHRASES.match(stripped):
-        return True
+def _name_forms(names: Iterable[str]) -> list[str]:
+    forms = []
+    for name in names:
+        folded = re.sub(r"^the\s+", "", (name or "").casefold().replace("’", "'")).strip()
+        if folded:
+            forms.append(folded)
+    return forms
+
+
+def advice_scope(target: str, code: str, names: Iterable[str]) -> str:
+    """Where a piece of advice applies: 'whole' (the country), 'rest' (the rest of the
+    country, beyond areas named elsewhere, or the country except some areas) or 'part'."""
+    text = target.strip().lstrip("•").strip().replace("’", "'")
+    if not text:
+        return "part"
+    forms = _name_forms(names)
+    alternatives = "|".join(["country", *(re.escape(f) for f in forms)])
+    country = rf"(?:the\s+)?(?:{alternatives})"
+    if re.search(rf"\b(?:rest|remainder)\s+of\s+{country}\b", text, re.I) or re.search(
+        rf"^(?:all\s+)?(?:the\s+)?(?:other|remaining)\s+{_AREAS}(?:\s+of\s+{country})?\s*(?:[.,;]|$)",
+        text,
+        re.I,
+    ):
+        return "rest"
+    stripped = _WHOLE_PREFIX.sub("", text).strip()
     head = _CUT.split(stripped, maxsplit=1)[0].strip()
     head = re.sub(r"^the\s+", "", head, flags=re.I).strip()
     if not head:
-        return False
-    folded = head.casefold()
-    for name in names:
-        name_folded = re.sub(r"^the\s+", "", (name or "").casefold()).strip()
-        if name_folded and folded == name_folded:
-            return True
-    return resolve_name(head) == code
+        return "part"
+    if head.casefold() in {"country", "whole country", *forms} or resolve_name(head) == code:
+        return "rest" if _EXCEPT.search(stripped) else "whole"
+    return "part"
+
+
+def _combined_level(statements: list[tuple[int, str]]) -> int:
+    """Country level from (severity, scope) statements; severity 4 = all travel, 3 = all but
+    essential travel. 'The rest of' advice covers the whole country only at the lowest
+    severity found anywhere on the page."""
+    partial = [severity for severity, scope in statements if scope == "part"]
+    candidates = [severity for severity, scope in statements if scope == "whole"]
+    candidates += [min([severity, *partial]) for severity, scope in statements if scope == "rest"]
+    if candidates:
+        return max(candidates)
+    return 2 if partial else 1
 
 
 def uk_level(page: str, code: str, names: Iterable[str] = ()) -> dict | None:
     """Level derived from one FCDO travel advice page, or None if this is not such a page.
 
-    Returns {"level": 1..4, "covid": bool}; covid is True when the whole-country part of the
-    level rests only on advice that mentions COVID-19.
+    Returns {"level": 1..4, "covid": bool, "evidence": [...]}; covid is True when the level
+    is higher than it would be without advice that mentions COVID-19.
     """
     title = uk_page_title(page)
     if not title or "foreign travel advice" not in page.lower():
         return None
     names = [title, *names]
-    level, level_without_covid = 1, 1
-    for line in _text_lines(page):
+    lines = _text_lines(page)
+    statements: list[tuple[int, str, bool, str]] = []
+    for i, line in enumerate(lines):
         parts = _UK_PARTS.search(line)
         if parts and not _NEGATED.search(line[: parts.start()]):
-            level, level_without_covid = max(level, 2), max(level_without_covid, 2)
+            statements.append((3, "part", False, line))
         for match in _UK_ADVICE.finditer(line):
             if _NEGATED.search(line[: match.start()]):
                 continue
-            severe = not match.group(1).lower().startswith("all but")
-            target = match.group(2)
-            if _is_whole_country(target, code, names):
-                found = 4 if severe else 3
-            else:
-                found = 2
-            level = max(level, found)
-            if not (found >= 3 and _COVID.search(line)):
-                level_without_covid = max(level_without_covid, found)
-    return {"level": level, "covid": level_without_covid < level}
+            severity = 3 if match.group(1).lower().startswith("all but") else 4
+            target = match.group(2).strip()
+            targets = [target] if target else []
+            if not target:
+                j = i + 1
+                while j < len(lines) and lines[j].startswith("•") and len(targets) < 25:
+                    targets.append(lines[j][1:].strip())
+                    j += 1
+            for item in targets or [""]:
+                covid = bool(_COVID.search(line) or _COVID.search(item))
+                scope = advice_scope(item, code, names)
+                statements.append((severity, scope, covid, item or line))
+    level = _combined_level([(s, scope) for s, scope, _c, _t in statements])
+    without = _combined_level([(s, scope) for s, scope, c, _t in statements if not c])
+    evidence = [
+        f"{'all' if s == 4 else 'essential'}/{scope}: {text[:90]}"
+        for s, scope, _c, text in statements
+        if scope != "part" or len(statements) <= 4
+    ]
+    return {"level": level, "covid": without < level, "evidence": evidence[:6]}
 
 
 def resolve_series(
@@ -497,6 +558,7 @@ def combine(us_part: dict, uk_part: dict, built: date) -> dict:
         "version": 1,
         "built": built.isoformat(),
         "us": us_part.get("us", {}),
+        "us_other": us_part.get("us_other", {}),
         "uk": uk_part.get("uk", {}),
         "uk_covid": uk_part.get("uk_covid", {}),
         "coverage": {"us": us_part.get("coverage", {}), "uk": uk_part.get("coverage", {})},
@@ -605,9 +667,11 @@ def build_us(fetcher: Fetcher) -> dict:
                 break
             print(f"[us] {month} {ts}: table not found ({len(rows)} rows)")
     series, counts = us_monthly(observations, months)
+    series, other = split_other(series)
     missing = [m for m in months if not any(m in s for s in series.values())]
     return {
         "us": series,
+        "us_other": other,
         "coverage": {
             "source": "travel.state.gov travel advisories summary table via Wayback Machine",
             "snapshots": used,
@@ -618,11 +682,14 @@ def build_us(fetcher: Fetcher) -> dict:
             "direct": counts["direct"],
             "bridged": counts["bridged"],
             "levels": level_counts(series),
+            "other_country_months": sum(len(v) for v in other.values()),
             "unresolved_labels": sorted(unresolved),
         },
         "notes": [
             "US: the four-level system started on 2018-01-10, so 2018-01 has no US level.",
             "US: levels are as published, including COVID-19-driven levels (2020-2022).",
+            "US: us_other lists months where the table gave 'Other' (advice by region only, "
+            "no country level); those months are absent from us.",
         ],
     }
 
@@ -691,6 +758,13 @@ def build_uk(fetcher: Fetcher) -> dict:
         if fetcher.expired():
             print(f"[uk] {code}: time limit reached, country dropped")
             break
+        previous = None
+        for d, state in zip(dates, states, strict=True):
+            if state is None or state["inferred"]:
+                continue
+            if state["level"] != previous:
+                print(f"    {code} {d} {previous}->{state['level']}: {state.get('evidence')}")
+            previous = state["level"]
         dated = [(d, s) for d, s in zip(dates, states, strict=True) if s is not None]
         monthly, covid_months = uk_monthly(dated, months)
         if monthly:
@@ -747,6 +821,20 @@ def _summary(result: dict) -> None:
         for code in ("AFG", "UKR", "RUS", "ISR", "MLI", "MEX", "VEN", "FRA", "SDN", "MMR"):
             if code in series:
                 print(f"  {key} {code}: {change_points(series[code])}")
+        gaps: dict[str, int] = {}
+        for code, values in series.items():
+            missing = [m for m in month_list(months[0], months[-1]) if m not in values]
+            if missing:
+                gaps[code] = len(missing)
+        print(
+            f"  {key} countries with gaps: {len(gaps)}; largest: "
+            f"{sorted(gaps.items(), key=lambda kv: -kv[1])[:15]}"
+        )
+    for code, values in sorted(result.get("us_other", {}).items()):
+        print(f"  us_other {code}: {values[0]}..{values[-1]} ({len(values)} months)")
+    unresolved = (result.get("coverage") or {}).get("unresolved_labels")
+    if unresolved is not None:
+        print(f"  unresolved labels: {unresolved}")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -33,8 +33,9 @@ def test_us_table_2021_layout_skips_rows_without_a_level():
     assert rows["MMR"] == (4, date(2021, 2, 14))
     assert rows["AFG"] == (4, date(2021, 1, 25))
     assert rows["MLI"] == (4, date(2020, 9, 3))
+    assert rows["CHN"] == (mh.OTHER, date(2023, 11, 30))  # regional advice only
     assert "Worldwide Caution" not in unresolved  # no level, so not a country row
-    assert len(rows) == 3
+    assert len(rows) == 4
 
 
 def test_us_table_2025_layout():
@@ -70,35 +71,67 @@ def test_us_monthly_uses_issue_dates_and_bridges_only_equal_levels():
     assert counts["bridged"] == 3  # AFG 2018-04, 2018-05, 2018-06
 
 
+def test_other_months_are_kept_apart_from_levels():
+    levels, other = mh.split_other({"MEX": {"2023-01": 3, "2023-02": 0}, "CHN": {"2024-01": 0}})
+    assert levels == {"MEX": {"2023-01": 3}}
+    assert other == {"MEX": ["2023-02"], "CHN": ["2024-01"]}
+
+
+def _uk(name: str, code: str) -> dict:
+    result = mh.uk_level(_read(name), code)
+    return {"level": result["level"], "covid": result["covid"]}
+
+
 def test_uk_partial_and_rest_of_country():
-    result = mh.uk_level(_read("mfa_uk_mali_2018.html"), "MLI")
     # all travel to some provinces, all but essential travel to "the rest of Mali"
-    assert result == {"level": 3, "covid": False}
+    assert _uk("mfa_uk_mali_2018.html", "MLI") == {"level": 3, "covid": False}
+
+
+def test_uk_lists_after_a_colon():
+    # all but essential travel to: the capital; all travel to: the rest of Burkina Faso.
+    # The whole country is covered only at "all but essential" level.
+    assert _uk("mfa_uk_burkina_2020.html", "BFA") == {"level": 3, "covid": False}
+    evidence = mh.uk_level(_read("mfa_uk_burkina_2020.html"), "BFA")["evidence"]
+    assert any("rest of Burkina Faso" in line for line in evidence)
 
 
 def test_uk_whole_country_banner_and_script_ignored():
-    assert mh.uk_level(_read("mfa_uk_mali_2025.html"), "MLI") == {"level": 4, "covid": False}
+    assert _uk("mfa_uk_mali_2025.html", "MLI") == {"level": 4, "covid": False}
 
 
 def test_uk_covid_wording_is_flagged_and_lifted_advice_ignored():
-    result = mh.uk_level(_read("mfa_uk_covid_2020.html"), "MLI")
-    assert result == {"level": 3, "covid": True}
+    assert _uk("mfa_uk_covid_2020.html", "MLI") == {"level": 3, "covid": True}
 
 
 def test_uk_page_without_warnings_is_level_one_and_other_pages_are_unknown():
-    assert mh.uk_level(_read("mfa_uk_quiet.html"), "FRA") == {"level": 1, "covid": False}
+    assert _uk("mfa_uk_quiet.html", "FRA") == {"level": 1, "covid": False}
     assert mh.uk_level("<html><body>Service unavailable</body></html>", "FRA") is None
 
 
-def test_uk_whole_country_detection():
+def test_uk_advice_scope():
     names = ["Ukraine"]
-    assert mh._is_whole_country("Ukraine.", "UKR", names)
-    assert mh._is_whole_country("the whole of Ukraine due to fighting", "UKR", names)
-    assert mh._is_whole_country("all other regions of Ukraine", "UKR", names)
-    assert mh._is_whole_country("the rest of the country", "UKR", names)
-    assert not mh._is_whole_country("Crimea", "UKR", names)
-    assert not mh._is_whole_country("within 10km of the border with Russia", "UKR", names)
-    assert not mh._is_whole_country("", "UKR", names)
+    assert mh.advice_scope("Ukraine.", "UKR", names) == "whole"
+    assert mh.advice_scope("the whole of Ukraine due to fighting", "UKR", names) == "whole"
+    assert mh.advice_scope("Ukraine, except Lviv", "UKR", names) == "rest"
+    assert mh.advice_scope("all other regions of Ukraine", "UKR", names) == "rest"
+    assert mh.advice_scope("all other areas.", "UKR", names) == "rest"
+    assert mh.advice_scope("the rest of the country", "UKR", names) == "rest"
+    assert (
+        mh.advice_scope("all other areas of Kyiv and the rest of Ukraine", "UKR", names) == "rest"
+    )
+    assert mh.advice_scope("all other areas of Kyiv", "UKR", names) == "part"
+    assert mh.advice_scope("Crimea", "UKR", names) == "part"
+    assert mh.advice_scope("within 10km of the border with Russia", "UKR", names) == "part"
+    assert mh.advice_scope("", "UKR", names) == "part"
+
+
+def test_combined_level_rules():
+    assert mh._combined_level([]) == 1
+    assert mh._combined_level([(4, "part")]) == 2
+    assert mh._combined_level([(3, "whole"), (4, "part")]) == 3
+    assert mh._combined_level([(4, "whole")]) == 4
+    assert mh._combined_level([(4, "part"), (4, "rest")]) == 4
+    assert mh._combined_level([(3, "part"), (4, "rest")]) == 3
 
 
 def test_resolve_series_fetches_sparsely_and_bisects_changes():
