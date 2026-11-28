@@ -11,7 +11,7 @@ from pathlib import Path
 SOURCES = "ucdp_acd,ucdp_term,coups,protests,usgs,tsunami,worldbank,fts,regimes"
 
 
-def _experiment_data(raw_dir: Path) -> tuple[dict, dict]:
+def _experiment_data(raw_dir: Path) -> tuple[dict, dict, dict, list]:
     """GED country-year deaths (experiment B) and strategic rivalries (experiment C).
     Failures leave the experiment out; they never stop the run."""
     import httpx
@@ -20,11 +20,15 @@ def _experiment_data(raw_dir: Path) -> tuple[dict, dict]:
 
     violence: dict = {}
     rivals: dict = {}
+    monthly: dict = {}
+    cells: list = []
     with httpx.Client(timeout=120, follow_redirects=True) as client:
         try:
             urls = ucdp_ged.links(client.get(ucdp_ged.DOWNLOADS).text)
             text = ucdp_ged.read_zip_csv(client.get(urls["ged"]).content)
             violence = ucdp_ged.country_year(text)
+            monthly = ucdp_ged.country_month_state(text)
+            cells = ucdp_ged.cells(text, 1989)
             print(f"[backtest] GED country-years: {len(violence)} countries from {urls['ged']}")
         except Exception as exc:  # noqa: BLE001
             print(f"[backtest] GED for experiment B failed: {type(exc).__name__} {exc}")
@@ -35,7 +39,74 @@ def _experiment_data(raw_dir: Path) -> tuple[dict, dict]:
             print(f"[backtest] rivalries: {len(rivals)} countries")
         except Exception as exc:  # noqa: BLE001
             print(f"[backtest] rivalries for experiment C failed: {type(exc).__name__} {exc}")
-    return violence, rivals
+    return violence, rivals, monthly, cells
+
+
+def _regional(cells: list, periods: dict) -> dict:
+    """Regional check (backtest_regional): Natural Earth regions and the GHSL population
+    grid from the published cache. Failures leave the check out."""
+    import httpx
+
+    from geointel.risk import backtest_regional
+    from geointel.risk.popgrid import PopGrid
+    from geointel.risk.regions import URL, RegionIndex, region_list
+
+    grid_url = "https://raw.githubusercontent.com/bur5/geointel/risk-data/cache/popgrid.json"
+    try:
+        with httpx.Client(timeout=180, follow_redirects=True) as client:
+            index = RegionIndex.from_bytes(client.get(URL).content)
+            grid = PopGrid(client.get(grid_url).json())
+        regions = {iso3: [r["code"] for r in region_list(index, iso3)] for iso3 in index.by_country}
+        deaths = backtest_regional.region_years(cells, index.locate, range(1989, 2026))
+        print(
+            f"[backtest] regional: {len(regions)} countries, {len(deaths)} region-years with deaths"
+        )
+        return backtest_regional.check(deaths, regions, grid.regions, periods)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[backtest] regional check failed: {type(exc).__name__} {exc}")
+        return {}
+
+
+def _months(
+    raw_dir: Path, manifest: dict, histories: dict, events: list, ged_monthly: dict
+) -> dict:
+    """Event months per type for the monthly check: quakes and tsunami from the dated
+    catalogues, coups from the Cline Center file, conflict onset months from GED."""
+    from geointel.risk.sources import coups, ucdp_ged
+    from geointel.risk.taxonomy import EventType
+
+    months: dict = {}
+    for code, key in (("EQ", EventType.MAJOR_EARTHQUAKE), ("TS", EventType.TSUNAMI)):
+        by: dict = {}
+        for e in events:
+            if (
+                e.get("hazard") == code
+                and e.get("source") in ("usgs", "ncei")
+                and e.get("year")
+                and e.get("month")
+            ):
+                for iso3 in e.get("countries") or []:
+                    by.setdefault(iso3, set()).add((int(e["year"]), int(e["month"])))
+        if by:
+            months[key] = by
+    info = manifest.get("coups") or {}
+    if info.get("status") == "ok":
+        text = (raw_dir / info["file"]).read_bytes().decode("utf-8", errors="replace")
+        by = coups.cline_months(text)
+        if by:
+            months[EventType.COUP_ATTEMPT] = by
+    internal = histories.get(EventType.INTERNAL_ARMED_CONFLICT)
+    if internal is not None and ged_monthly:
+        onset_years = {
+            iso3: {y for y in ys if (y - 1) not in ys}
+            for iso3, ys in internal.years_with_event.items()
+        }
+        months[EventType.INTERNAL_ARMED_CONFLICT] = ucdp_ged.onset_months(ged_monthly, onset_years)
+    print(
+        "[backtest] monthly event sets:",
+        {k.value: sum(map(len, v.values())) for k, v in months.items()},
+    )
+    return months
 
 
 def run(out: Path, raw_dir: Path) -> int:
@@ -50,7 +121,7 @@ def run(out: Path, raw_dir: Path) -> int:
     manifest = fetch_all(raw_dir)
     print("[backtest] fetched:", {k: v["status"] for k, v in manifest.items()})
     year = datetime.now(UTC).year
-    histories, _sources, _events = load_histories(raw_dir, year, {})
+    histories, _sources, hazard_events = load_histories(raw_dir, year, {})
     wanted = {k: h for k, h in histories.items() if k in backtest_base.LAG and h is not None}
     regime_series = {}
     regimes = manifest.get("regimes") or {}
@@ -66,9 +137,18 @@ def run(out: Path, raw_dir: Path) -> int:
 
         termination = ucdp_term.episodes((raw_dir / term["file"]).read_text("utf-8-sig"))
         print(f"[backtest] conflict endings: {len(termination)} countries, {term.get('version')}")
-    violence, rivals = _experiment_data(raw_dir)
+    violence, rivals, ged_monthly, ged_cells = _experiment_data(raw_dir)
+    months = _months(raw_dir, manifest, wanted, hazard_events, ged_monthly)
     result = backtest_base.run(
-        wanted, first_years, persistent, regime_series, holdout, termination, violence, rivals
+        wanted,
+        first_years,
+        persistent,
+        regime_series,
+        holdout,
+        termination,
+        violence,
+        rivals,
+        months,
     )
     try:
         commit = subprocess.run(
@@ -76,6 +156,9 @@ def run(out: Path, raw_dir: Path) -> int:
         ).stdout.strip()
     except OSError:
         commit = ""
+    result["regional"] = _regional(
+        ged_cells, {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
+    )
     result.update(
         {
             "schema": "geointel-backtest-base-v1",
@@ -136,6 +219,22 @@ def run(out: Path, raw_dir: Path) -> int:
                 f"vs ref={r['current'].get('bss_vs_base')}; variant brier={r['variant']['brier']} "
                 f"vs ref={r['variant'].get('bss_vs_base')}; variant vs current="
                 f"{r['variant_vs_current']}"
+            )
+    for key, periods in (result.get("monthly") or {}).items():
+        for period, m in periods.items():
+            print(
+                f"[backtest] monthly {key} {period}: months={m['months']} events={m['events']} "
+                f"expected={m['expected']} obs/exp={m['observed_to_expected']} "
+                f"BSS vs reference={m['bss_vs_base']}"
+            )
+    for period, r in (result.get("regional") or {}).items():
+        for rules, item in r.items():
+            print(
+                f"[backtest] regional {period} {rules}: violations={item['order_violations']} "
+                + "; ".join(
+                    f"L{lvl} {v['events']}/{v['n']}={v['rate']}"
+                    for lvl, v in item["levels"].items()
+                )
             )
     for period, d in result["danger"].items():
         print(

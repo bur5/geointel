@@ -564,6 +564,7 @@ def run(
     termination: Mapping[str, list[tuple[int, int]]] | None = None,
     violence: Mapping[str, Mapping[int, tuple[float, float]]] | None = None,
     rivals: Mapping[str, set[int]] | None = None,
+    months: Mapping[EventType, Mapping[str, set[tuple[int, int]]]] | None = None,
 ) -> dict:
     periods = {k: v for k, v in PERIODS.items() if include_holdout or k != "holdout"}
     years = [y for lo, hi in periods.values() for y in range(lo, hi + 1)]
@@ -589,6 +590,8 @@ def run(
         out["danger"][name] = danger_check(chunk)
     out["onset_lists"] = onset_lists(all_records, periods)
     out["experiments"] = experiments(histories, first_years, years, periods, violence, rivals)
+    if months:
+        out["monthly"] = monthly_check(histories, first_years, years, periods, months)
     # Conflict onset variants (Fable round 4, #5): plain transitions vs a one-year lull counted
     # as continuing.
     out["conflict_variants"] = {}
@@ -760,6 +763,64 @@ def experiments(
             state_rows(site[EventType.INTERSTATE_CONFLICT], "onset"),
             periods,
         )
+    return out
+
+
+def monthly_check(
+    histories: Mapping[EventType, TypeHistory | None],
+    first_years: Mapping[str, int | None],
+    years: list[int],
+    periods: Mapping[str, tuple[int, int]],
+    months: Mapping[EventType, Mapping[str, set[tuple[int, int]]]],
+) -> dict:
+    """The 1-month horizon (docs/backtest-rules.md, monthly check): the yearly forecast for
+    year Y is split into twelve months with a constant monthly rate, 1 - (1 - p)^(1/12), and
+    each month is scored against whether the event happened in that month. For conflict
+    onset only countries at peace are scored, and months after the onset month are left out
+    (by then the site would show the conflict as going on). The reference is the yearly
+    reference split the same way."""
+    out: dict = {}
+    for key, by_country in months.items():
+        history = histories.get(key)
+        if history is None or not by_country:
+            continue
+        persistent = key in CLASS_A
+        variant = {"lag": SITE_LAG} if persistent else None
+        records = run_type(key, history, first_years, persistent, years, None, variant)
+        rows = []
+        for r in records:
+            if persistent and r["state"] != "onset":
+                continue
+            hits = sorted(m for (y, m) in by_country.get(r["iso3"], set()) if y == r["year"])
+            stop = hits[0] if persistent and hits else 12
+            pm = 1 - (1 - r["p"]) ** (1 / 12)
+            bm = 1 - (1 - r["base"]) ** (1 / 12)
+            for m in range(1, stop + 1):
+                rows.append(
+                    {
+                        "iso3": r["iso3"],
+                        "year": r["year"],
+                        "p": pm,
+                        "base": bm,
+                        "y": int(m in hits),
+                    }
+                )
+        out[key.value] = {}
+        for name, (lo, hi) in periods.items():
+            chunk = [r for r in rows if lo <= r["year"] <= hi]
+            if not chunk:
+                continue
+            expected = sum(r["p"] for r in chunk)
+            observed = sum(r["y"] for r in chunk)
+            out[key.value][name] = {
+                "months": len(chunk),
+                "events": observed,
+                "expected": round(expected, 1),
+                "observed_to_expected": round(observed / expected, 2) if expected else None,
+                "brier": round(brier([(r["p"], r["y"]) for r in chunk]), 6),
+                "bss_vs_base": list(skill_interval(chunk, "base", samples=300) or []),
+                "calibration": calibration([(r["p"], r["y"]) for r in chunk], bins=5),
+            }
     return out
 
 

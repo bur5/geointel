@@ -185,3 +185,31 @@ def test_pooled_onset_group_gives_one_rate_per_group():
     fc = bt.forecasts(interstate, COUNTRIES, True, 2019, 1, experiment=exp)
     others = {round(v["p"], 8) for c, v in fc.items() if c not in ("DDD", "EEE")}
     assert len(others) == 1
+
+
+def test_monthly_check_counts_months_and_stops_after_onset():
+    conflict = _history({"AAA": {2017}, "BBB": set()}, key=EventType.INTERNAL_ARMED_CONFLICT)
+    months = {EventType.INTERNAL_ARMED_CONFLICT: {"AAA": {(2017, 4)}}}
+    out = bt.monthly_check(
+        {EventType.INTERNAL_ARMED_CONFLICT: conflict},
+        COUNTRIES,
+        [2017],
+        {"validation": (2016, 2020)},
+        months,
+    )["internal_armed_conflict"]["validation"]
+    assert out["events"] == 1
+    # AAA scored January–April, the other countries all twelve months
+    assert out["months"] == 4 + 12 * (len(COUNTRIES) - 1)
+
+
+def test_regional_check_orders_levels():
+    from geointel.risk import backtest_regional as br
+
+    deaths = {
+        ("AAA", "R1", y): {"s12": 300.0, "s90": 260.0, "o12": 0.0, "o90": 0.0}
+        for y in range(1999, 2016)
+    }
+    out = br.check(deaths, {"AAA": ["R1", "R2"]}, None, {"tuning": (2000, 2015)})
+    levels = out["tuning"]["current"]["levels"]
+    assert levels[5]["rate"] == 1.0 and levels[1]["rate"] == 0.0
+    assert out["tuning"]["current"]["order_violations"] == []
