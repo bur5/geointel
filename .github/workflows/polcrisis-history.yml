@@ -4,12 +4,14 @@ name: Political crisis history
 # Wikidata (CC0), English Wikipedia leads (only an "early election" flag is derived), the
 # Cline Center coup data (CC BY 4.0) and hand-made lists with sources. Archigos 4.1 and NELDA
 # are downloaded only to measure completeness. See docs/polcrisis-history.md.
-# Run by hand (writes to risk-data). A push to the polcrisis-history branch builds the file
-# without storing it, so the result can be reviewed in the log.
+# Run by hand (writes to risk-data). A push to the polcrisis-history or polcrisis-attempt3
+# branch builds the file without storing it, so the result can be reviewed in the log.
+# Attempt 3 also reads Wikipedia infoboxes of leaders (term dates, "acting" mark) and prints
+# the 200-event sample for the independent check (seed 20261212).
 on:
   workflow_dispatch:
   push:
-    branches: [polcrisis-history]
+    branches: [polcrisis-history, polcrisis-attempt3]
     paths:
       - src/geointel/risk/sources/polcrisis.py
       - data/polcrisis/**
@@ -53,7 +55,8 @@ jobs:
           mkdir -p out
           python -m geointel.risk.sources.polcrisis build work out/polcrisis_history.json
           ls -l out
-          echo "SAMPLEBEGIN"; cat out/polcrisis_sample.csv; echo "SAMPLEEND"
+          echo "SAMPLEBEGIN"; cat out/sample_attempt3.csv; echo "SAMPLEEND"
+          echo "NARROWSAMPLEBEGIN"; cat out/sample_attempt3_narrow.csv; echo "NARROWSAMPLEEND"
       - uses: actions/upload-artifact@v4
         with:
           name: polcrisis-history
