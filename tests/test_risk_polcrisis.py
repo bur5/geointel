@@ -212,6 +212,13 @@ def test_infobox_terms_dates_and_acting():
     assert (
         pc.match_infobox_term("Prime Minister of Ruritania", None, date(2016, 1, 1), terms) is None
     )
+    # Wikidata splits the term (new cabinet): the infobox term that started earlier is another
+    assert (
+        pc.match_infobox_term(
+            "Prime Minister of Ruritania", date(2012, 1, 1), date(2013, 9, 1), terms
+        )
+        is None
+    )
 
 
 def test_infobox_date_and_acting_mark_change_exits():

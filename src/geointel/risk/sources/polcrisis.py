@@ -972,6 +972,7 @@ OFFICE_STOP = frozenset(
     "republic acting interim caretaker provisional".split()
 )
 INFOBOX_MATCH_DAYS = 400  # an infobox term is the Wikidata term if its end is this close
+INFOBOX_START_DAYS = 60  # ... and its start (when both are known) this close
 
 
 def infobox_templates(wikitext: str) -> list[str]:
@@ -1084,7 +1085,8 @@ def infobox_terms(infobox: str) -> list[dict]:
 
 def match_infobox_term(label: str, start, end, entries: list[dict]) -> dict | None:
     """The infobox entry for a Wikidata term: same office words (Jaccard at least 0.5, no
-    "vice" / "deputy" on one side only) and an end (or start) date within 400 days."""
+    "vice" / "deputy" on one side only), an end (or start) date within 400 days and, when
+    both sources give the start, a start within 60 days."""
     words = _office_words(label)
     best, best_key = None, None
     for entry in entries:
@@ -1103,6 +1105,9 @@ def match_infobox_term(label: str, start, end, entries: list[dict]) -> dict | No
             continue
         if gap > INFOBOX_MATCH_DAYS:
             continue
+        if start is not None and entry["start"] is not None:
+            if abs((entry["start"] - start).days) > INFOBOX_START_DAYS:
+                continue  # another term: one of the two sources splits or joins terms
         key = (-overlap, gap)
         if best_key is None or key < best_key:
             best, best_key = entry, key
