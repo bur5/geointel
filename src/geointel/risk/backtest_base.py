@@ -592,6 +592,9 @@ def run(
     out["experiments"] = experiments(histories, first_years, years, periods, violence, rivals)
     if months:
         out["monthly"] = monthly_check(histories, first_years, years, periods, months)
+        out["monthly_clustered"] = monthly_check(
+            histories, first_years, years, periods, months, clustered=True
+        )
     # Conflict onset variants (Fable round 4, #5): plain transitions vs a one-year lull counted
     # as continuing.
     out["conflict_variants"] = {}
@@ -772,6 +775,7 @@ def monthly_check(
     years: list[int],
     periods: Mapping[str, tuple[int, int]],
     months: Mapping[EventType, Mapping[str, set[tuple[int, int]]]],
+    clustered: bool = False,
 ) -> dict:
     """The 1-month horizon (docs/backtest-rules.md, monthly check): the yearly forecast for
     year Y is split into twelve months with a constant monthly rate, 1 - (1 - p)^(1/12), and
@@ -787,14 +791,29 @@ def monthly_check(
         persistent = key in CLASS_A
         variant = {"lag": SITE_LAG} if persistent else None
         records = run_type(key, history, first_years, persistent, years, None, variant)
+        lag = SITE_LAG if persistent else LAG.get(key, 2)
+
+        def cluster(issue_year: int, lag: int = lag, by_country=by_country) -> float:
+            """Event-months per event-year in the past (as of the data cut-off): events that
+            come in bursts within a year (tsunami after one earthquake) make the monthly
+            chance higher than an even split of the yearly chance."""
+            if not clustered:
+                return 1.0
+            cut = issue_year - lag
+            ev_months = sum(1 for ms in by_country.values() for (y, _m) in ms if y <= cut)
+            ev_years = sum(len({y for (y, _m) in ms if y <= cut}) for ms in by_country.values())
+            return ev_months / ev_years if ev_years else 1.0
+
+        factors = {y: cluster(y) for y in years}
         rows = []
         for r in records:
             if persistent and r["state"] != "onset":
                 continue
             hits = sorted(m for (y, m) in by_country.get(r["iso3"], set()) if y == r["year"])
             stop = hits[0] if persistent and hits else 12
-            pm = 1 - (1 - r["p"]) ** (1 / 12)
-            bm = 1 - (1 - r["base"]) ** (1 / 12)
+            k = factors[r["year"]]
+            pm = 1 - (1 - r["p"]) ** (k / 12)
+            bm = 1 - (1 - r["base"]) ** (k / 12)
             for m in range(1, stop + 1):
                 rows.append(
                     {

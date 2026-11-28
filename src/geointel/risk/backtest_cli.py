@@ -220,13 +220,14 @@ def run(out: Path, raw_dir: Path) -> int:
                 f"vs ref={r['variant'].get('bss_vs_base')}; variant vs current="
                 f"{r['variant_vs_current']}"
             )
-    for key, periods in (result.get("monthly") or {}).items():
-        for period, m in periods.items():
-            print(
-                f"[backtest] monthly {key} {period}: months={m['months']} events={m['events']} "
-                f"expected={m['expected']} obs/exp={m['observed_to_expected']} "
-                f"BSS vs reference={m['bss_vs_base']}"
-            )
+    for label in ("monthly", "monthly_clustered"):
+        for key, periods in (result.get(label) or {}).items():
+            for period, m in periods.items():
+                print(
+                    f"[backtest] {label} {key} {period}: months={m['months']} events={m['events']} "
+                    f"expected={m['expected']} obs/exp={m['observed_to_expected']} "
+                    f"BSS vs reference={m['bss_vs_base']}"
+                )
     for period, r in (result.get("regional") or {}).items():
         for rules, item in r.items():
             print(
