@@ -1057,14 +1057,18 @@ def infobox_terms(infobox: str) -> list[dict]:
     terms = []
     for template in infobox_templates(infobox) or [infobox]:
         params = _template_params(template)
-        slots: dict[str, dict[str, str]] = {}
+        # "office", "office1", "office2"... are separate slots; a slot with dates but no
+        # office is a further term in the office of the slot before it
+        slots: dict[int, dict[str, str]] = {}
         for name, value in params.items():
             found = re.fullmatch(r"(office|status|termstart|termend)(\d*)", name)
             if found:
-                slots.setdefault(found[2] or "1", {})[found[1]] = value
-        for slot in slots.values():
-            office = slot.get("office", "")
-            if not office:
+                slots.setdefault(int(found[2] or -1), {})[found[1]] = value
+        office = ""
+        for number in sorted(slots):
+            slot = slots[number]
+            office = slot.get("office", "") or office
+            if not office or not (slot.get("termstart") or slot.get("termend")):
                 continue
             marks = f"{office} {slot.get('status', '')}".lower()
             terms.append(
@@ -1689,6 +1693,14 @@ def build_files(work: Path, data_dir: Path, output: Path) -> dict:
             f"{len(result['events'])} events): not written"
         )
     output.write_text(json.dumps(result, ensure_ascii=False, indent=1))
+    keys = {_key(e) for e in result["events"]}
+    for name in ("sample_attempt3.csv", "sample_attempt3_narrow.csv"):
+        committed = _csv(data_dir / name)
+        if committed:  # live sources change: how much of the committed sample still matches
+            same = sum(
+                (r["iso3"], r["date"], r["component"], r["detail"]) in keys for r in committed
+            )
+            print(f"[build] committed {name}: {same} of {len(committed)} events in this build")
     write_sample(sample(result["events"]), output.parent / "sample_attempt3.csv")
     narrow = [e for e in result["events"] if e["component"] in NARROW]
     write_sample(sample(narrow), output.parent / "sample_attempt3_narrow.csv")

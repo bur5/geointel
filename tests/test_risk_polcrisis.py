@@ -191,6 +191,19 @@ def test_infobox_terms_dates_and_acting():
         (date(2010, 3, 4), True),
         (date(2012, 9, 18), False),
     ]
+    # "office" and "office1" are different slots; a slot without an office continues the
+    # office before it, and the status belongs to its own slot only
+    current = pc.infobox_terms(
+        "{{Infobox officeholder\n| office = [[Prime Minister of Ruritania]]\n"
+        "| term_start = 29 December 2022\n| status = [[Caretaker government|Caretaker]]\n"
+        "| term_start1 = 31 March 2009\n| term_end1 = 13 June 2021\n"
+        "| office2 = Minister of Finance\n| term_end2 = 2 December 2014\n}}"
+    )
+    assert [(sorted(t["words"]), t["end"], t["acting"]) for t in current] == [
+        (["minister", "prime", "ruritania"], None, True),
+        (["minister", "prime", "ruritania"], date(2021, 6, 13), False),
+        (["finance", "minister"], date(2014, 12, 2), False),
+    ]
     assert pc.wiki_date("1 Jan 2020") == date(2020, 1, 1)
     assert pc.wiki_date("2001") is None
     # same office words and a close date; "deputy" on one side only never matches
