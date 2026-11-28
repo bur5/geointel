@@ -39,11 +39,12 @@ def test_war_is_a_fact_and_abroad_is_lower():
     assert country_danger(_country("IND", minor_internal), intensity={"internal": 1})["level"] == 2
 
 
-def test_ministries_raise_one_step_only_and_never_lower():
+def test_ministries_are_shown_not_added_and_never_lower():
     calm = _country(us=4, uk=4)
     d = country_danger(calm)
-    assert d["model_level"] == 1 and d["level"] == 2 and d["raised_by_ministries"]
-    assert d["divergence"] == 3
+    # 1.19.0: the ministry rule did not help on the archive, so advice no longer raises.
+    assert d["model_level"] == 1 and d["level"] == 1 and not d["raised_by_ministries"]
+    assert d["ministry_median"] == 4 and d["divergence"] == 3
     war = _country("RUS", {"interstate_conflict": {"active": True}}, us=1, uk=1)
     assert country_danger(war, intensity={"interstate": 2})["level"] == 4
 
@@ -75,7 +76,7 @@ def test_apply_danger_histogram():
     snapshot = {"countries": [_country("AAA"), _country("BBB", us=4, uk=4)]}
     signals = {"countries": {}}
     hist = apply_danger(snapshot, signals)
-    assert hist[1] == 1 and hist[2] == 1
+    assert hist[1] == 2
     assert signals["danger_scale"]["hazard_cap"] == 1
 
 
