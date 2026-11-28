@@ -38,7 +38,12 @@ def links(html: str) -> dict[str, str | None]:
     }
 
 
-CELLS_VERSION = 2  # cells carry the UCDP type of violence (1.10.0)
+CELLS_VERSION = 3  # 3: events located only to the country centroid are left out (1.18.1)
+# GED where_prec: 1 exact place … 4 first-level region, 5 estimated region, 6 country,
+# 7 international waters or air space. Events of precision 6–7 carry the coordinates of the
+# country's centre, which piled every unlocated death in Ukraine into Cherkasy (72,885 in 12
+# months); they are not placed in any region.
+MAX_PRECISION = 5
 STATE_BASED = 1  # 1 state-based, 2 non-state (e.g. cartels fighting each other), 3 one-sided
 
 
@@ -56,6 +61,11 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
             continue
         if year < min_year:
             continue
+        try:
+            if int(row.get("where_prec") or 1) > MAX_PRECISION:
+                continue
+        except ValueError:
+            pass
         event_id = str(row.get("id") or "").strip()
         if seen is not None and event_id:
             if event_id in seen:
