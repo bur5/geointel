@@ -3,6 +3,14 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.18.1 — 2026-11-28 (silent data error: country-level events in one region)
+- UCDP GED events located only to a country (precision 6–7) carry the coordinates of the
+  country's centre. They were placed in whichever region holds that point: in Ukraine all
+  such deaths (72,885 in 12 months) landed in Cherkasy, which showed level 5. They are no
+  longer placed in any region (they still count for the country). Found by the design
+  review of the country pages.
+- "Background" groups show their ratio to the world average and the 2× bar for "elevated".
+
 ## 1.18.0 — 2026-11-28 (owner's decisions; Fable round 5)
 - Warning signs move probabilities half as far as before (in log-odds: a ×4 becomes ×2)
   until the forward check shows that they help (first reading not before June 2027). The

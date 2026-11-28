@@ -17,3 +17,13 @@ def test_ged_country_year_splits_state_and_other():
         "2019,Mexico,2,30\n2019,Mexico,1,4\n2019,Mexico,3,5\n1985,Mexico,1,9\n"
     )
     assert ucdp_ged.country_year(text) == {"MEX": {2019: (4.0, 35.0)}}
+
+
+def test_country_level_events_are_not_placed_in_regions():
+    text = (
+        "id,year,latitude,longitude,best,country,date_start,type_of_violence,where_prec\n"
+        "1,2026,49.0,32.0,500,Ukraine,2026-10-01,1,6\n"
+        "2,2026,48.0,37.8,30,Ukraine,2026-10-02,1,1\n"
+    )
+    cells = ucdp_ged.cells(text, 2025)
+    assert len(cells) == 1 and cells[0]["deaths"] == 30

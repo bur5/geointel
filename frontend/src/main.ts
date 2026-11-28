@@ -180,7 +180,7 @@ const groupText = (risk: Risk) => {
   const ratio = (d.ratio ?? 1).toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
   return d.group === 'elevated'
     ? (lang === 'ru' ? `повышенный (в ${ratio} раза выше среднего по миру)` : `elevated (${ratio}× the world average)`)
-    : (lang === 'ru' ? 'фоновый (около среднего по миру или ниже)' : 'background (about the world average or lower)');
+    : (lang === 'ru' ? `фоновый (${ratio} от среднего по миру; повышенный — от 2 раз)` : `background (${ratio}× the world average; elevated from 2×)`);
 };
 const groupedNote = () => (lang === 'ru' ? 'процент не показываем: на прошлом он не точнее средней по миру' : 'no percentage: on past data it is no better than the world average');
 
