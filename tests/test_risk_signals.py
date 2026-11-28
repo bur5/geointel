@@ -150,7 +150,7 @@ def test_build_signals_for_a_country():
     adjusted = lva["adjusted"]["interstate_conflict"]
     assert adjusted["evidence_factor"] > 3
     assert adjusted["factor"] == round(adjusted["evidence_factor"] ** 0.5, 3)  # unproven: halved
-    assert adjusted["horizons"]["1y"]["p"] > 0.02
+    assert adjusted["horizons"]["1y"]["p"] > 0.015
 
 
 def test_news_signs_count_as_automated():

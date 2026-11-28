@@ -239,7 +239,7 @@ def build(
     return {
         "date": today.isoformat(),
         "text": text,
-        "items": [i for i in items if "number" in i],
+        "items": sorted((i for i in items if "number" in i), key=lambda i: i["number"]),
         "changes": changes,
     }
 
