@@ -28,6 +28,12 @@ def test_us_table_2018_layout():
     assert "Hong Kong" in unresolved  # a territory outside the country universe
 
 
+def test_us_labels_with_typos_and_suffixes():
+    assert mh.resolve_name("Houduras Travel Advisory ") == "HND"
+    assert mh.resolve_name("Congo-Kinshasha (DRC)") == "COD"
+    assert mh.resolve_name("Israel, The West Bank, and Gaza") == "ISR"
+
+
 def test_us_table_2021_layout_skips_rows_without_a_level():
     rows, unresolved = mh.parse_us_table(_read("mfa_us_2021.html"))
     assert rows["MMR"] == (4, date(2021, 2, 14))
@@ -123,6 +129,81 @@ def test_uk_advice_scope():
     assert mh.advice_scope("Crimea", "UKR", names) == "part"
     assert mh.advice_scope("within 10km of the border with Russia", "UKR", names) == "part"
     assert mh.advice_scope("", "UKR", names) == "part"
+
+
+def _page(title: str, body: str) -> str:
+    return (
+        f"<html><body><main><span>Foreign travel advice</span><h1>{title}</h1>"
+        f'<div class="govspeak">{body}</div></main></body></html>'
+    )
+
+
+def test_uk_statements_seen_in_archived_pages():
+    def level(title: str, code: str, body: str) -> int:
+        return mh.uk_level(_page(title, body), code)["level"]
+
+    # several statements in one paragraph; "the rest of" only with the milder advice
+    assert (
+        level(
+            "Ukraine",
+            "UKR",
+            "<p>The FCDO advises against all travel to Donetsk oblast, Luhansk oblast and Crimea. "
+            "The FCDO advises against all but essential travel to the rest of Ukraine.</p>",
+        )
+        == 3
+    )
+    assert (
+        level(
+            "Ukraine",
+            "UKR",
+            "<p>FCDO advises against all travel to Crimea.</p><p>FCDO advises against all travel "
+            "to all other regions of Ukraine (with the exception of some Western regions; see "
+            "below).</p><p>FCDO advises against all but essential travel to the following regions "
+            "in western Ukraine:</p><ul><li>Lviv</li><li>Volyn</li></ul>",
+        )
+        == 3
+    )
+    # "all British nationals" as subject; advice for dual nationals only does not count
+    assert (
+        level(
+            "Iran",
+            "IRN",
+            "<p>The FCO advise all British nationals against all travel to:</p>"
+            "<ul><li>within 100km of the Iran/Afghanistan border</li></ul>"
+            "<p>Additionally, the FCO advise British-Iranian dual nationals against all travel "
+            "to Iran.</p>",
+        )
+        == 2
+    )
+    # the global COVID-19 advice names no country
+    assert (
+        level(
+            "Togo",
+            "TGO",
+            "<p>FCDO advises against all but essential travel to many countries and territories "
+            "on the basis of COVID risks.</p>",
+        )
+        == 1
+    )
+    assert (
+        level(
+            "Afghanistan",
+            "AFG",
+            "<p>The FCO advise against all travel to:</p><ul><li>Helmand province</li></ul>"
+            "<p>The FCO advise against all but essential travel to:</p>"
+            "<ul><li>all other provinces and districts of Afghanistan.</li></ul>",
+        )
+        == 3
+    )
+    assert (
+        level(
+            "Yemen",
+            "YEM",
+            "<p>The FCO has advised against all travel to Yemen and for UK nationals to leave "
+            "Yemen since March 2011.</p>",
+        )
+        == 4
+    )
 
 
 def test_combined_level_rules():

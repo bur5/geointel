@@ -50,6 +50,15 @@ UK_RANDOM_SEED = 2025
 US_ALIASES = {
     "israel, the west bank and gaza": "ISR",
     "israel, west bank and gaza": "ISR",
+    "israel, the west bank, and gaza": "ISR",
+    "congo-kinshasha": "COD",
+    "congo-kinshasha (drc)": "COD",
+    "congo-brazzaville": "COG",
+    "sao tome & principe": "STP",
+    # misspellings found in archived tables
+    "domincan republic": "DOM",
+    "houduras": "HND",
+    "phillippines": "PHL",
     "mainland china, hong kong & macau": "CHN",
     "mainland china, hong kong and macau": "CHN",
     "mainland china": "CHN",
@@ -303,10 +312,12 @@ def uk_page_title(page: str) -> str | None:
 
 
 _UK_ADVICE = re.compile(
-    r"advis\w*\s+(?:british\s+nationals\s+)?against\s+(all\s+but\s+essential|all)\s+"
-    r"travel\s+to\b\s*:?\s*(.*)",
+    r"advis\w*\s+((?:all\s+)?(?:british[\w-]*\s+)?(?:dual\s+)?(?:nationals\s+)?)?against\s+"
+    r"(all\s+but\s+essential|all)\s+travel\s+to\b\s*:?\s*(.*?)(?=\badvis\w*\s+(?:\w+\s+){0,4}against\b|$)",
     re.I,
 )
+_SENTENCE_END = re.compile(r"(?<=[a-z0-9)'\]][.!?])\s+(?=[A-Z‘'(])")
+_NOT_A_PLACE = re.compile(r"\bcountries\b|\binternational\b|\bterritories\s+on\b", re.I)
 _UK_PARTS = re.compile(
     r"advis\w*\s+against\s+(?:all\s+)?(?:but\s+essential\s+)?travel\s+to\s+parts\b", re.I
 )
@@ -346,8 +357,13 @@ def advice_scope(target: str, code: str, names: Iterable[str]) -> str:
     forms = _name_forms(names)
     alternatives = "|".join(["country", *(re.escape(f) for f in forms)])
     country = rf"(?:the\s+)?(?:{alternatives})"
-    if re.search(rf"\b(?:rest|remainder)\s+of\s+{country}\b", text, re.I) or re.search(
-        rf"^(?:all\s+)?(?:the\s+)?(?:other|remaining)\s+{_AREAS}(?:\s+of\s+{country})?\s*(?:[.,;]|$)",
+    mentions_country = re.search(rf"\b{country}\b", text, re.I)
+    if re.search(r"\b(?:rest|remainder)\s+of\b", text, re.I) and mentions_country:
+        return "rest"
+    if re.search(
+        rf"^(?:all\s+)?(?:the\s+)?(?:other|remaining)\s+{_AREAS}(?:\s+(?:and|or)\s+{_AREAS})?"
+        rf"(?:\s+(?:of|in)\s+{country})?\s*(?:[.,;:(]|$|\bincluding\b|\bexcept\b|\bwith\b|"
+        r"\bbased\b|\bdue\b)",
         text,
         re.I,
     ):
@@ -357,7 +373,11 @@ def advice_scope(target: str, code: str, names: Iterable[str]) -> str:
     head = re.sub(r"^the\s+", "", head, flags=re.I).strip()
     if not head:
         return "part"
-    if head.casefold() in {"country", "whole country", *forms} or resolve_name(head) == code:
+    folded = head.casefold().replace("’", "'")
+    named = folded in {"country", "whole country", *forms} or any(
+        folded.startswith(f"{form} and ") for form in forms
+    )
+    if named or resolve_name(head) == code:
         return "rest" if _EXCEPT.search(stripped) else "whole"
     return "part"
 
@@ -389,12 +409,17 @@ def uk_level(page: str, code: str, names: Iterable[str] = ()) -> dict | None:
     for i, line in enumerate(lines):
         parts = _UK_PARTS.search(line)
         if parts and not _NEGATED.search(line[: parts.start()]):
-            statements.append((3, "part", False, line))
+            # severity 4 so that it never lowers 'the rest of' advice (see _combined_level)
+            statements.append((4, "part", False, line))
         for match in _UK_ADVICE.finditer(line):
             if _NEGATED.search(line[: match.start()]):
                 continue
-            severity = 3 if match.group(1).lower().startswith("all but") else 4
-            target = match.group(2).strip()
+            if "dual" in (match.group(1) or "").lower():
+                continue  # advice for dual nationals only
+            severity = 3 if match.group(2).lower().startswith("all but") else 4
+            target = _SENTENCE_END.split(match.group(3).strip(), maxsplit=1)[0].strip()
+            if target and _NOT_A_PLACE.search(target):
+                continue
             targets = [target] if target else []
             if not target:
                 j = i + 1

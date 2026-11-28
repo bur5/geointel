@@ -44,7 +44,7 @@ jobs:
       - run: python -m pip install -e . brotli
       - name: Build UK history
         env:
-          UK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.uk_minutes || '80' }}
+          UK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.uk_minutes || '65' }}
         run: |
           mkdir -p out
           python -m geointel.risk.sources.mfa_history uk out/uk.json "$UK_MINUTES"

@@ -98,7 +98,7 @@ captures on both sides agree (no more than 200 days apart).
 
 Countries are processed in this order: those at UK level ≥ 3 on the build date (live GOV.UK
 content API), then 30 others chosen at random with a fixed seed (2025), then all remaining
-countries while the time limit allows (80 minutes for a push run, 300 minutes by default
+countries while the time limit allows (65 minutes for a push run, 300 minutes by default
 for a manual run). `coverage.uk.subset`, `countries_done` and `subset_done` record what was
 covered. The renamed pages of North Macedonia (`macedonia`) and Eswatini (`swaziland`) are
 merged with their current addresses.
