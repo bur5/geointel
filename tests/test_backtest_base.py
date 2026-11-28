@@ -213,3 +213,18 @@ def test_regional_check_orders_levels():
     levels = out["tuning"]["current"]["levels"]
     assert levels[5]["rate"] == 1.0 and levels[1]["rate"] == 0.0
     assert out["tuning"]["current"]["order_violations"] == []
+
+
+def test_mfa_rule_check_raises_at_most_one_step():
+    records = {
+        EventType.INTERNAL_ARMED_CONFLICT: [
+            {"iso3": "AAA", "year": 2019, "state": "onset", "p": 0.001, "y": 1},
+            {"iso3": "BBB", "year": 2019, "state": "continuation", "p": 0.9, "y": 1},
+            {"iso3": "CCC", "year": 2019, "state": "onset", "p": 0.001, "y": 0},
+        ]
+    }
+    mfa = {"us": {"AAA": {"2019-01": 4}, "BBB": {"2019-01": 4}, "CCC": {"2019-01": 2}}}
+    out = bt.mfa_check(records, mfa, (2018, 2020))
+    assert out["country_years"] == 3 and out["raised"] == 2
+    assert out["with_rule"][2]["n"] == 2  # AAA 1→2 (one step), CCC 1→2
+    assert out["conflicts_at_3_4_without"] == 0.5 and out["conflicts_at_3_4_with"] == 0.5

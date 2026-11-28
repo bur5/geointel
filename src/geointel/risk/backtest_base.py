@@ -565,6 +565,7 @@ def run(
     violence: Mapping[str, Mapping[int, tuple[float, float]]] | None = None,
     rivals: Mapping[str, set[int]] | None = None,
     months: Mapping[EventType, Mapping[str, set[tuple[int, int]]]] | None = None,
+    mfa: Mapping[str, Mapping[str, Mapping[str, int]]] | None = None,
 ) -> dict:
     periods = {k: v for k, v in PERIODS.items() if include_holdout or k != "holdout"}
     years = [y for lo, hi in periods.values() for y in range(lo, hi + 1)]
@@ -590,6 +591,16 @@ def run(
         out["danger"][name] = danger_check(chunk)
     out["onset_lists"] = onset_lists(all_records, periods)
     out["experiments"] = experiments(histories, first_years, years, periods, violence, rivals)
+    if mfa:
+        # 2018 (first archived year) to 2020: the control period is not used to decide.
+        site_records = {
+            key: run_type(
+                key, h, first_years, True, list(range(2018, 2021)), None, {"lag": SITE_LAG}
+            )
+            for key, h in histories.items()
+            if key in CLASS_A and h is not None
+        }
+        out["mfa_rule"] = mfa_check(site_records, mfa, (2018, 2020))
     if months:
         out["monthly"] = monthly_check(histories, first_years, years, periods, months)
         out["monthly_clustered"] = monthly_check(
@@ -841,6 +852,72 @@ def monthly_check(
                 "calibration": calibration([(r["p"], r["y"]) for r in chunk], bins=5),
             }
     return out
+
+
+def mfa_check(
+    records_by_type: Mapping[EventType, list[dict]],
+    mfa: Mapping[str, Mapping[str, Mapping[str, int]]],
+    years: tuple[int, int],
+) -> dict:
+    """The ministry rule on the past (docs/backtest-rules.md): for each country-year with a
+    ministry level on 1 January, the class-A level alone versus the level after "the ministry
+    median may raise it by at most one step". Outcome: a class-A conflict that year."""
+    from geointel.risk.danger import ONSET_CAP, THRESHOLDS
+
+    lows = THRESHOLDS["A"]
+    cells: dict[tuple[str, int], dict] = {}
+    for key in CLASS_A:
+        for r in records_by_type.get(key, []):
+            if not years[0] <= r["year"] <= years[1]:
+                continue
+            cell = cells.setdefault((r["iso3"], r["year"]), {"level": 1, "y": 0})
+            if r["state"] == "continuation":
+                cell["level"] = max(cell["level"], 4)
+            elif key != EventType.INTERSTATE_CONFLICT:
+                level = min(1 + sum(1 for x in lows if r["p"] >= x), ONSET_CAP)
+                cell["level"] = max(cell["level"], level)
+            cell["y"] = max(cell["y"], r["y"])
+
+    def median_low(values: list[int]) -> int:
+        ordered = sorted(values)
+        return ordered[(len(ordered) - 1) // 2]
+
+    rows = []
+    for (iso3, year), cell in cells.items():
+        month = f"{year}-01"
+        levels = [
+            int(src[iso3][month])
+            for src in mfa.values()
+            if isinstance(src, Mapping) and iso3 in src and month in src[iso3]
+        ]
+        if not levels:
+            continue
+        ministry = median_low(levels)
+        with_rule = max(cell["level"], min(ministry, cell["level"] + 1))
+        rows.append((cell["level"], with_rule, cell["y"], ministry))
+
+    def table(index: int) -> dict:
+        by: dict[int, list[int]] = {}
+        for row in rows:
+            by.setdefault(row[index], []).append(row[2])
+        return {
+            lvl: {"n": len(ys), "events": sum(ys), "rate": round(sum(ys) / len(ys), 4)}
+            for lvl, ys in sorted(by.items())
+        }
+
+    def share_high(index: int) -> float | None:
+        events = [r for r in rows if r[2]]
+        return round(sum(1 for r in events if r[index] >= 3) / len(events), 3) if events else None
+
+    return {
+        "years": list(years),
+        "country_years": len(rows),
+        "without_rule": table(0),
+        "with_rule": table(1),
+        "conflicts_at_3_4_without": share_high(0),
+        "conflicts_at_3_4_with": share_high(1),
+        "raised": sum(1 for r in rows if r[1] > r[0]),
+    }
 
 
 def onset_lists(
