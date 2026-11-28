@@ -15,34 +15,23 @@ jobs:
           set +e
           W=http://web.archive.org
           c() { echo "=== $1"; curl -sS --max-time 90 "$1" | head -c 6000; echo; sleep 2; }
-          c "$W/cdx/search/cdx?url=travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html&output=json&from=202507&to=2026&fl=timestamp,statuscode,length&collapse=timestamp:8&limit=40"
-          c "$W/cdx/search/cdx?url=travel.state.gov/en/&matchType=prefix&output=json&from=2025&to=2026&fl=original&collapse=urlkey&filter=original:.*dvisor.*&limit=60"
-          for ts in 20180301000301 20210301130242 20250701001619; do
+          c "$W/cdx/search/cdx?url=travel.state.gov/en/international-travel/travel-advisories.html&output=json&from=2025&to=2026&fl=timestamp,statuscode,length&collapse=timestamp:6"
+          for ts in 20180301000301 20210301130242 20250701001619 20251201; do
             echo "=== snapshot $ts"
-            curl -sS --max-time 90 "$W/web/${ts}id_/https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html" -o /tmp/p.html
+            U=https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html
+            [ "$ts" = 20251201 ] && U=https://travel.state.gov/en/international-travel/travel-advisories.html
+            curl -sSL --max-time 90 -w "status=%{http_code} url=%{url_effective}\n" "$W/web/${ts}id_/$U" -o /tmp/p.html
             ls -l /tmp/p.html
             python3 - <<'PY'
           import re
           t = open('/tmp/p.html', encoding='utf-8', errors='replace').read()
-          i = t.find('Afghanistan')
-          print(t[max(0, i-3000):i+2500])
-          print('...TABLE COUNT', t.count('<tr'), 'Level counts', [t.count(f'Level {k}') for k in range(1,5)])
-          j = t.find('Zimbabwe')
-          print(t[j-800:j+600])
-          PY
-            sleep 2
-          done
-          for ts in 20180101160927 20220301163939 20251203073108; do
-            echo "=== UK snapshot $ts"
-            curl -sS --max-time 90 "$W/web/${ts}id_/https://www.gov.uk/foreign-travel-advice/mali" -o /tmp/u.html
-            ls -l /tmp/u.html
-            python3 - <<'PY'
-          import re
-          t = open('/tmp/u.html', encoding='utf-8', errors='replace').read()
-          for m in re.finditer(r'(?i)advises? against', t):
-              print('---', t[max(0, m.start()-400):m.start()+500].replace('\n', ' '))
-          i = t.find('<main')
-          print('MAIN', t[i:i+1500])
+          i = t.find('<table')
+          print('TABLE AT', i, 'tr', t.count('<tr'), 'Level', [t.count(f'Level {k}') for k in range(1,5)])
+          print(t[i:i+3500])
+          j = t.rfind('Zimbabwe')
+          print('ZIM', t[j-1200:j+800])
+          for k in ('json', 'api/', '.model', 'data-'):
+              print(k, [m.start() for m in re.finditer(re.escape(k), t)][:5])
           PY
             sleep 2
           done
