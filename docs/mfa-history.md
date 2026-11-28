@@ -105,7 +105,12 @@ merged with their current addresses.
 
 ## Known gaps
 
-- US 2018-01 (system not yet in place).
+- US 2018-01 (system not yet in place); the first value is 2018-02 (from the March 2018
+  capture, whose rows were issued on 2018-01-10).
+- US countries missing from the summary table before its late-2025 redesign: Monaco, San
+  Marino, Palestine (covered by the "Israel, the West Bank and Gaza" advisory, counted for
+  Israel only); a few others appear later (Liechtenstein). Israel, Mexico and China have
+  "Other" months (`us_other`).
 - Months where the Wayback Machine has no readable capture, or where the level changed
   between two captures — listed in `coverage.us.months_without_snapshot` and visible as
   missing months.
