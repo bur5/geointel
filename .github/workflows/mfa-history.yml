@@ -15,26 +15,38 @@ jobs:
           set +e
           W=http://web.archive.org
           c() { echo "=== $1"; curl -sS --max-time 90 "$1" | head -c 6000; echo; sleep 2; }
-          c "$W/cdx/search/cdx?url=cadataapi.state.gov/api/TravelAdvisories&output=json&from=2018&to=2026&fl=timestamp,statuscode,length,mimetype&collapse=timestamp:6"
-          c "$W/cdx/search/cdx?url=cadataapi.state.gov/&matchType=prefix&output=json&from=2018&to=2026&fl=original&collapse=urlkey&limit=40"
-          c "$W/cdx/search/cdx?url=travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html&output=json&from=202412&to=202508&fl=timestamp,statuscode,length,original&collapse=timestamp:6"
-          for ts in 20250101172103 20250501065327 20250701001619 20251201; do
+          for ts in 20250701001619 20250901080607 20251201; do
             echo "=== snapshot $ts"
             U=https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html
-            [ "$ts" = 20251201 ] && U=https://travel.state.gov/en/international-travel/travel-advisories.html
-            curl -sSL --max-time 90 -w "status=%{http_code} url=%{url_effective}\n" "$W/web/${ts}id_/$U" -o /tmp/p.html
-            ls -l /tmp/p.html
+            [ "$ts" != 20250701001619 ] && U=https://travel.state.gov/en/international-travel/travel-advisories.html
+            curl -sSL -D /tmp/h.txt --max-time 90 "$W/web/${ts}id_/$U" -o /tmp/raw.bin
+            cat /tmp/h.txt | grep -i -E "^(content-|x-archive-orig-content)"; head -c 16 /tmp/raw.bin | xxd
+            curl -sSL --compressed --max-time 90 "$W/web/${ts}id_/$U" -o /tmp/p.html
+            ls -l /tmp/p.html; head -c 16 /tmp/p.html | xxd
+            pip install -q brotli >/dev/null 2>&1
             python3 - <<'PY'
-          import re
-          t = open('/tmp/p.html', encoding='utf-8', errors='replace').read()
+          import re, gzip
+          raw = open('/tmp/raw.bin','rb').read()
+          for name, fn in (('gzip', gzip.decompress), ):
+              try:
+                  raw = fn(raw); print('decoded', name)
+              except Exception as e:
+                  print('not', name, e)
+          try:
+              import brotli
+              raw2 = brotli.decompress(open('/tmp/raw.bin','rb').read()); raw = raw2; print('decoded br')
+          except Exception as e:
+              print('not br', e)
+          t = raw.decode('utf-8', 'replace')
+          print('LEN', len(t))
           i = t.find('<table')
           print('TABLE AT', i, 'tr', t.count('<tr'), 'Level', [t.count(f'Level {k}') for k in range(1,5)])
-          print(t[i:i+1500] if i >= 0 else '')
-          print('SCRIPTS', re.findall(r'<script[^>]*src="([^"]+)"', t)[:30])
-          print('URLS', sorted(set(re.findall(r'["\'](/[^"\' ]*(?:json|api|advis)[^"\' ]*)["\']', t, flags=re.I)))[:60])
-          print('HTTP', sorted(set(re.findall(r'https?://[a-z0-9.-]+', t)))[:40])
+          print(t[i:i+2500] if i >= 0 else '')
+          print('URLS', sorted(set(re.findall(r'["\'](/[^"\' ]*(?:json|api|advis)[^"\' ]*)["\']', t, flags=re.I)))[:40])
           k = t.lower().find('afghanistan')
-          print('AFG', t[max(0,k-1500):k+1000] if k>=0 else 'none')
+          print('AFG', t[max(0,k-2500):k+1500] if k>=0 else 'none')
+          j = t.rfind('Zimbabwe')
+          print('ZIM', t[j-600:j+800] if j>=0 else 'none')
           PY
             sleep 2
           done
