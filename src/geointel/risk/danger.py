@@ -61,6 +61,7 @@ HAZARD_CAP = 1
 EXPEDITIONARY = frozenset({"USA", "GBR", "FRA", "CAN", "AUS"})
 HOME_DEATHS = 25
 
+MINISTRY_RAISES = False  # 1.19.0: ministry advice is shown, not added to the level
 ONSET_CAP = 3
 REGIONAL_FLOOR_CAP = 4
 WAR_KIND = {"interstate_conflict": "interstate", "internal_armed_conflict": "internal"}
@@ -307,7 +308,11 @@ def country_danger(
     median = lower_median(m["level"] for m in ministries)
     level = model
     raised = False
-    if median is not None and median > model:
+    # Until 1.19.0 the ministry median could raise the level by one step. On the archived US
+    # advisories (2019–2020) that did not put more conflicts at levels 3–4 (97.6% with and
+    # without the rule), so by the rule written before the check the advice is shown next to
+    # the level without changing it (docs/backtest-rules.md).
+    if MINISTRY_RAISES and median is not None and median > model:
         level = min(median, model + 1)
         raised = level > model
     gap = None if median is None else median - model

@@ -310,3 +310,10 @@ current" not below zero). Group definitions:
   coups 0.63 / 0.48 (worse; the coup miss comes from the yearly level in 2016–2020, not from
   the split; coups are shown as a group without a percentage anyway); internal conflict onset
   unchanged.
+- 2026-11-28, **ministry rule** (run 46193791351; US State Department archive, 2019–2020,
+  394 country-years; UK partial). Share of country-years with a class-A conflict by level
+  1–4, without / with "the ministry median may raise the level by one step": 0.4% / 0.0%,
+  2.5% / 2.3%, 19% / 16%, 95% / 95%; conflicts at levels 3–4: 97.6% / 97.6%; the rule
+  raised 60 country-years. The order is kept either way, but the share of conflicts at
+  levels 3–4 does not rise, so by the rule written before the check **ministry advice is
+  shown next to the level without changing it** (1.19.0).

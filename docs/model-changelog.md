@@ -3,6 +3,15 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.19.0 — 2026-11-28 (ministry rule checked on the archive)
+- Foreign-ministry advice no longer raises the danger level (it could by one step since
+  1.2.0). On the archived US State Department levels for 2019–2020 the rule kept the order
+  of levels but did not put more conflicts at levels 3–4 (97.6% either way). The advice is
+  shown next to the level.
+- Political crisis history, attempt 3 (last): failed (accuracy 169/200 with 20 errors
+  allowed; 31 errors, all in leader exits, 12 of them ceremonial heads of state). Political
+  crises stay "now, from the news" only.
+
 ## 1.18.2 — 2026-11-28 (1-month horizon checked month by month)
 - The monthly time machine scored 1-month chances against what happened each month.
   Earthquakes and conflict onsets were right with an even split of the yearly chance.
