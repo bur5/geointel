@@ -292,3 +292,15 @@ current" not below zero). Group definitions:
   on tuning +0.008 (−0.027…+0.015), lower end below zero; validation not worse than the
   current model. **Not adopted.** By the owner's decision recorded before the run, the
   per-country probability of interstate war is removed from the site (1.17.0).
+- 2026-11-28, **monthly check** (run 46179379168). Observed / expected events, tuning /
+  validation: earthquakes 1.19 / 0.91; tsunami **1.54** / 1.30; coups 0.76 / **0.56**;
+  internal conflict onset 0.81 / 1.14. Skill against the reference split the same way:
+  earthquakes +0.11 / +0.09, tsunami +0.04 / +0.04, coups +0.00 / +0.00, internal onset
+  +0.00 / +0.01. Earthquakes and conflict onset pass the 0.67–1.5 rule. Tsunami (tuning) and
+  coups (validation) do not; by the rule a clustered split (event-months per event-year in
+  the past) is tried next, one run.
+- 2026-11-28, **regional check** (same run; country-centroid GED events excluded, 1.18.1).
+  Share of regions with 25+ deaths next year by level 1–5, current rules, tuning: 0.8%,
+  21%, 62%, 81%, 95%; validation: 0.7%, 16%, 65%, 94%, 100%. Absolute-only rules: tuning
+  0.8%, 21%, 59%, 80%, 96%; validation 0.7%, 16%, 61%, 92%, 100%. No order violations
+  under either; the current rules are kept.
