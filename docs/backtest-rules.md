@@ -184,6 +184,37 @@ current" not below zero). Group definitions:
   year in the last ten known years; else "other". The onset rate is the group's past onset
   rate (years from 1989).
 
+## Monthly conflict model (written 2026-11-28, before the run; Fable round 6, 3.1 and 3.5)
+This is the second experiment of December 2026 (the first counted one was the ministry
+check). It also stands in for experiment B with the "group rate" variant: recent deaths are
+the state itself, so the country's history is not counted twice.
+
+- **Event.** At least one death in state-based fighting (UCDP GED type 1, best estimate)
+  in the country in the calendar month. This is the event of the forward check (amendment of
+  2026-11-28) and of ViEWS.
+- **Information.** A forecast for month *m* is issued at its start and uses GED months up
+  to *m* − 2 (UCDP Candidate for *m* − 1 is not out yet). The final GED stands in for
+  Candidate, which is slightly optimistic (Candidate is later revised).
+- **State.** State-based deaths in months *m* − 4 … *m* − 2: **0**, **1–24**, **25–99**,
+  **100+**.
+- **Model.** World rate of the event by state, from all country-months of earlier calendar
+  years (from 1990). For the country: (its own events in that state + 24 × world rate) /
+  (its own months in that state + 24), from its earlier years. No features, no fitting
+  beyond counting; the constant 24 is fixed here and not tuned.
+- **Primary reference.** The world rate of the event by the country's last known **year**
+  state (25+ GED state-based deaths in year *Y* − 1 or not), from earlier years. Also
+  reported, not used to decide: the world-rate-by-month-state model without the country
+  term, and the 1-month number the site shows now (the internal-conflict yearly forecast
+  split into twelve, site lag).
+- **Rows.** Every country-month of tuning (2000–2015) and validation (2016–2020) for
+  countries that existed that year. The control period is not looked at in this run.
+- **Decision.** Adopted if the skill against the primary reference has an interval with the
+  lower end above zero on tuning **and** on validation, and observed / expected events on
+  validation lie within 0.8–1.25. If adopted, the site's 1-month conflict number becomes
+  this model's number for this event, labelled as such (new version); a yearly number built
+  from months is a later, separate step. If not adopted, nothing on the site changes and the
+  ViEWS comparison decides what to show.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
