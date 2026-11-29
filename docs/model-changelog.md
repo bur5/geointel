@@ -3,6 +3,27 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.20.0 — 2026-11-28 (owner's decisions on Fable round 6: two assessments, scenarios)
+No model probability changes; what is shown changes.
+- **Two assessments side by side** (3.9). Every country gets `danger.travel`: the lower median
+  of the foreign ministries ("for visitors"), with the number of ministries and the latest
+  update date; fewer than two ministries → "no data", never level 1. The map colour
+  (`danger.map_level`) is the higher of the GeoIntel level and the ministries' level, and
+  `danger.map_by` says which one set it. The GeoIntel level itself (`danger.level`) is not
+  changed by the ministries (since 1.19.0). Yemen, Syria, Afghanistan and the other
+  countries that fell from 4 to 3 in 1.19.0 are red on the map again, labelled "by the
+  ministries' assessment".
+- **Scenarios: a word and a range instead of a percentage** (3.2). Ten scenarios are shown
+  (`display.shown`; the post-Soviet region first, then the largest world flashpoints); the
+  other ten are still computed because scenario trees use them. Each horizon gets a word
+  (unlikely below 15%, possible below 50%, likely from 50%) and a range, with the note
+  "expert judgement, not checked against history". An exact number is shown only where an
+  outside forecast is matched (a prediction market): Ukraine ceasefire, China–Taiwan, US
+  guarantees. The weekly Telegram section follows the same rule.
+- **Decided for later** (3.3): if the ViEWS forecasts turn out more accurate than the
+  monthly model on the comparison, ViEWS is shown on the site as an outside forecast and the
+  own model is not made more complex.
+
 ## 1.19.1 — 2026-11-28 (silent data error: satellite fire data empty for weeks)
 - The four sources flagged as "almost empty" (Fable round 6, finding 5), one by one:
   - **NASA FIRMS — a real failure.** GeoIntel asked for Suomi NPP VIIRS detections. That

@@ -215,6 +215,28 @@ the state itself, so the country's history is not counted twice.
   from months is a later, separate step. If not adopted, nothing on the site changes and the
   ViEWS comparison decides what to show.
 
+## Experiment D: the danger level against any deadly violence (written 2026-11-28, before the run; Fable round 6, 3.9)
+The second experiment of December 2026, run together with the monthly model on or after
+1 December. Question: the country level was checked only against wars involving a state; is
+it ordered as well against all deadly violence?
+
+- **Rows.** Country-years of tuning and validation, site-like lag (1 year).
+- **Level** (as live): an ongoing class-A conflict gives 4 if state-based GED deaths in the
+  last known year reached 1,000, otherwise 2 for an internal conflict (the live rule: such
+  conflicts are usually regional) and 3 for an interstate one; otherwise the internal onset
+  probability in the bands 2/5/20%, capped at 3; interstate onset sets no level.
+- **Truth.** 25+ GED deaths of any type (state-based, non-state, one-sided) in the target
+  year.
+- **Reported.** Rate by level with Wilson intervals, order violations (non-overlapping
+  intervals), share of truth events at levels 1–2, and the country-years held at level 2 by a
+  minor ongoing internal conflict with their rate.
+- **Decision.** (a) If the order holds on tuning and validation, the country level keeps
+  using class-A conflict only. If it does not, the country level will also use other
+  violence, as the regional level does (the change is written as a new rule before it is
+  built). (b) If the rate of the minor-internal level-2 rows on tuning has its lower Wilson
+  bound at or above the lower bound of level 3, a minor ongoing internal conflict gives
+  level 3 instead of 2 (it cannot be less dangerous than a 5–20% chance of one starting).
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation

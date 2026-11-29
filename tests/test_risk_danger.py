@@ -199,3 +199,20 @@ def test_interstate_onset_probability_sets_no_level():
         },
     }
     assert country_danger(country)["level"] == 1
+
+
+def test_two_assessments_map_by_higher():
+    from geointel.risk import danger
+
+    d = {
+        "level": 3,
+        "ministry_median": 4,
+        "ministries": [{"level": 4, "updated": "2026-10-13"}] * 4,
+    }
+    out = danger.add_travel(dict(d))
+    assert out["travel"]["level"] == 4 and out["map_level"] == 4 and out["map_by"] == "ministries"
+    assert out["level"] == 3
+    one = danger.add_travel({"level": 2, "ministry_median": 4, "ministries": [{"level": 4}]})
+    assert (
+        one["travel"]["status"] == "no_data" and one["map_level"] == 2 and one["map_by"] == "model"
+    )

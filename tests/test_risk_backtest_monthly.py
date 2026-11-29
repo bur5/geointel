@@ -43,3 +43,45 @@ def test_decision_rule():
         "validation": {"bss_vs_year_state": [0.1, 0.02, 0.2], "observed_to_expected": 1.4},
     }
     assert not bm.decision(off)["adopted"]
+
+
+def test_experiment_d_levels_and_decision():
+    from geointel.risk import backtest_danger as bd
+    from geointel.risk.taxonomy import EventType
+
+    internal = EventType.INTERNAL_ARMED_CONFLICT
+    records = {
+        internal: [
+            {"iso3": "WAR", "year": 2001, "state": "continuation", "p": 0.9, "y": 1},
+            {"iso3": "MIN", "year": 2001, "state": "continuation", "p": 0.7, "y": 1},
+            {"iso3": "PEA", "year": 2001, "state": "onset", "p": 0.01, "y": 0},
+            {"iso3": "RSK", "year": 2001, "state": "onset", "p": 0.10, "y": 0},
+        ]
+    }
+    violence = {
+        "WAR": {2000: (5000.0, 0.0), 2001: (4000.0, 0.0)},
+        "MIN": {2000: (100.0, 0.0), 2001: (80.0, 0.0)},
+        "RSK": {2001: (0.0, 40.0)},
+    }
+    cells = bd.levels(records, violence)
+    assert cells[("WAR", 2001)]["level"] == 4
+    assert cells[("MIN", 2001)]["level"] == 2 and cells[("MIN", 2001)]["minor_internal"]
+    assert cells[("PEA", 2001)]["level"] == 1 and cells[("PEA", 2001)]["y"] == 0
+    assert cells[("RSK", 2001)]["level"] == 3 and cells[("RSK", 2001)]["y"] == 1
+    out = bd.check(records, violence, {"tuning": (2000, 2015), "validation": (2016, 2020)})
+    assert out["tuning"]["minor_internal_at_2"]["n"] == 1
+    assert "minor_internal_to_3" in out["decision"]
+
+
+def test_regional_levels_against_last_year_rule():
+    from geointel.risk import backtest_regional as br
+
+    deaths = {
+        ("AAA", "r1", y): {"s12": 100.0, "s90": 30.0, "o12": 0.0, "o90": 0.0}
+        for y in range(1999, 2021)
+    }
+    regions = {"AAA": ["r1", "r2"]}
+    out = br.against_last_year(
+        deaths, regions, None, {"tuning": (2000, 2015), "validation": (2016, 2020)}
+    )
+    assert out["tuning"]["region_years"] > 0 and "bss_levels_vs_rule" in out["validation"]

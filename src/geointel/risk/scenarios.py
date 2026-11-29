@@ -1381,4 +1381,92 @@ def build_scenarios(
 
     apply_profiles(result, {s.key: s for s in catalogue}, today)
     apply_trees(result)
+    for item in result:
+        item["display"] = display(item)
     return {"schema": SCHEMA, "generated_at": now.isoformat(), "scenarios": result}
+
+
+# Scenario pairs where the first is a part of the second (a war is a kind of attack), so its
+# chance can never be higher (Fable round 6, 3.2: automatic consistency test).
+SUBSET_OF = {"russia_nato_war": "russia_nato"}
+HORIZON_ORDER = ("1m", "1y", "5y", "10y")
+
+
+def consistency(items: Iterable[Mapping]) -> list[str]:
+    """Problems in published scenario numbers: a range that does not hold its value, a
+    chance that falls as the horizon grows, a part more likely than the whole."""
+    problems: list[str] = []
+    by_key = {s.get("key"): s for s in items}
+    for key, s in by_key.items():
+        horizons = s.get("horizons") or {}
+        for h, v in horizons.items():
+            if not (v.get("low", 0) - 1e-9 <= v.get("p", 0) <= v.get("high", 1) + 1e-9):
+                problems.append(f"{key} {h}: value outside its range")
+        for field in ("p", "low", "high"):
+            seq = [horizons[h][field] for h in HORIZON_ORDER if h in horizons]
+            if any(b < a - 1e-9 for a, b in zip(seq, seq[1:], strict=False)):
+                problems.append(f"{key}: {field} falls as the horizon grows")
+    for part, whole in SUBSET_OF.items():
+        a, b = by_key.get(part), by_key.get(whole)
+        if not a or not b:
+            continue
+        for h in HORIZON_ORDER:
+            pa = ((a.get("horizons") or {}).get(h) or {}).get("p")
+            pb = ((b.get("horizons") or {}).get(h) or {}).get("p")
+            if pa is not None and pb is not None and pa > pb + 1e-9:
+                problems.append(f"{part} {h}: more likely than {whole}")
+    return problems
+
+
+# Shown on the site (owner's decision 2026-11-28, Fable round 6, 3.2): ten scenarios, chosen
+# for the site's readers (the post-Soviet region first, then the largest world flashpoints).
+# The others are still computed (scenario trees and resolution use them) but not shown.
+SHOWN = (
+    "russia_nato",
+    "ukraine_ceasefire",
+    "belarus_front",
+    "moldova_transnistria",
+    "armenia_azerbaijan",
+    "georgia_crisis",
+    "china_taiwan",
+    "iran_strikes",
+    "israel_hezbollah",
+    "us_guarantee",
+)
+WORDS = (
+    (0.15, "маловероятно", "unlikely"),
+    (0.5, "возможно", "possible"),
+    (1.01, "вероятно", "likely"),
+)
+
+
+def word(p: float) -> tuple[str, str]:
+    for limit, ru, en in WORDS:
+        if p < limit:
+            return ru, en
+    return WORDS[-1][1], WORDS[-1][2]
+
+
+def display(item: Mapping) -> dict:
+    """How the site shows a scenario: a word and a range for each horizon; an exact number
+    only where an outside forecast (a matched prediction market) is shown next to it. Expert
+    weights were never checked on history, so a percentage with decimals would claim more
+    than is known (the per-country chance of interstate war was removed for the same reason).
+    """
+    horizons = {}
+    for h, v in (item.get("horizons") or {}).items():
+        ru, en = word(float(v.get("p", 0.0)))
+        horizons[h] = {
+            "word_ru": ru,
+            "word_en": en,
+            "low": round(float(v.get("low", 0.0)), 2),
+            "high": round(float(v.get("high", 0.0)), 2),
+        }
+    anchored = item.get("market_status") == "matched" or item.get("community_status") == "matched"
+    return {
+        "shown": item.get("key") in SHOWN,
+        "number": anchored,
+        "horizons": horizons,
+        "note_ru": "экспертная оценка, не проверена на истории",
+        "note_en": "expert judgement, not checked against history",
+    }
