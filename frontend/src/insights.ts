@@ -206,7 +206,7 @@ export function spillover(
 // --------------------------------------------------------------------------------------
 // Relocation: for people moving for a few months, for 1–5 years, or for longer.
 
-export interface RelocationScenario { title: string; role: string; horizons: Record<string, { p: number }> }
+export interface RelocationScenario { title: string; role: string; horizons: Record<string, { p: number }>; text?: (h: '1y' | '5y' | '10y') => string }
 export interface RelocationPart { horizon: 'short' | 'mid' | 'long'; level: Level; reasons: string[] }
 
 const R = {
@@ -278,7 +278,7 @@ export function relocationVerdict(
       const p = s.horizons[hk]?.p;
       if (p === undefined || p < 0.05) continue;
       raise(p >= 0.3 ? 3 : 2);
-      reasons.push(t.scenario(s.title, t.roles[s.role] ?? s.role, percent(p, lang), t.within[horizon]));
+      reasons.push(t.scenario(s.title, t.roles[s.role] ?? s.role, s.text ? s.text(hk) : percent(p, lang), t.within[horizon]));
     }
     if (!reasons.length) reasons.push(t.calm);
     return { horizon, level, reasons: reasons.slice(0, 6) };

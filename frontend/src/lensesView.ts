@@ -2,6 +2,7 @@
 // our own words, no quotations), each tied to what GeoIntel measures; plus an expert
 // questionnaire that produces a block of text the Owner can send back to be added as a source.
 import type { ScenarioFile } from './data';
+import { shownScenarios } from './data';
 import type { ViewContext } from './views';
 
 interface Lens {
@@ -104,7 +105,7 @@ export function lensesPage(ctx: ViewContext, scenarios: ScenarioFile | undefined
   const d = lt(ctx.lang);
   const lenses = LENSES.map((l) => `<article class="lens"><h3>${ctx.esc(l.author)}, <cite>${ctx.esc(l.work)}</cite> (${l.year})</h3>
     <p>${ctx.esc(ctx.lang === 'ru' ? l.ru : l.en)}</p><p class="muted-text"><strong>${d.inModel}:</strong> ${ctx.esc(ctx.lang === 'ru' ? l.useRu : l.useEn)}</p></article>`).join('');
-  const rows = scenarios ? scenarios.scenarios.map((s) => `<tr data-survey="${s.key}"><th scope="row">${ctx.esc(ctx.lang === 'ru' ? s.title_ru : s.title_en)}</th>
+  const rows = scenarios ? shownScenarios(scenarios).map((s) => `<tr data-survey="${s.key}"><th scope="row">${ctx.esc(ctx.lang === 'ru' ? s.title_ru : s.title_en)}</th>
     <td><input type="number" min="0" max="100" step="0.1" name="p1y" aria-label="${d.p1y}"></td>
     <td><input type="number" min="0" max="100" step="0.1" name="p5y" aria-label="${d.p5y}"></td>
     <td><select name="conf" aria-label="${d.confidence}">${d.conf.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></td>

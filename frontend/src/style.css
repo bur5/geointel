@@ -1008,3 +1008,18 @@ a.mfa:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
   .pr-row { grid-template-columns: 34px minmax(0, 1fr); }
   .pr-val { grid-column: 2; }
 }
+.lh-assess { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; }
+.lh-travel { display: grid; gap: 6px; align-content: center; padding-left: 28px; border-left: 1px solid var(--line); max-width: 260px; }
+.lh-travel-value { display: flex; align-items: center; gap: 10px; }
+.lh-travel-value strong, .lh-nodata { font-size: 22px; font-weight: 800; }
+.lh-nodata { color: var(--muted); }
+.legend-note { padding: 0 18px 16px; font-size: 13px; color: var(--muted); max-width: 90ch; }
+.mfa-tag { font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 6px; background: var(--chip); color: var(--ink-2); vertical-align: 1px; }
+.brief-travel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+@media (max-width: 760px) {
+  .lh-travel { padding-left: 0; border-left: 0; padding-top: 14px; border-top: 1px solid var(--line); max-width: none; flex-basis: 100%; }
+}
+.scenario-tabs b.is-word { font-size: 18px; font-weight: 700; }
+.scenario-tabs b small { white-space: nowrap; }
+.value-word .num { font-size: 22px; }
+.expert-note { font-size: 14px; color: var(--ink-2); font-weight: 600; }

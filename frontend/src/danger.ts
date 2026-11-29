@@ -13,6 +13,10 @@ export interface DangerInfo {
   ministry_median: number | null; raised_by_ministries: boolean; divergence: number | null;
   foreigners: { key: string; ru: string; en: string }[];
   trend: { direction: 'up' | 'flat' | 'down'; ratio: number; risk?: string | null };
+  /** For visitors: the lower median of the foreign ministries (1.20.0+); never shown as level 1 without data. */
+  travel?: { level: number | null; ministries: number; updated: string | null; status: 'ok' | 'no_data' };
+  /** Map colour: the higher of the GeoIntel level and the ministries' level, and which one set it. */
+  map_level?: number; map_by?: 'model' | 'ministries';
   regional?: { median: number; max: number; max_regions: { code: string; en: string; ru: string }[]; max_population_share: number | null };
 }
 
@@ -272,6 +276,10 @@ export function dangerCard(
 // ------------------------------------------------------------------ country page pieces
 const W = {
   ru: {
+    model: 'Конфликт (модель GeoIntel)', visitors: 'Для приезжих (медиана МИДов)', noData: 'нет данных',
+    byMinistries: 'Цвет на карте — по оценке МИДов (она выше нашей).',
+    ministriesInfo: (n: number, d: string) => `${n} ${n === 1 ? 'МИД' : 'МИДов'}${d ? `, обновлено ${d}` : ''}`,
+    ministriesFew: (n: number) => n ? `рекомендация только одного МИДа: этого мало для оценки` : 'рекомендаций МИДов нет',
     why: (l: number) => `Почему уровень ${l}`,
     whyLead: 'Уровень ставится по самой тяжёлой угрозе. Остальное — для полноты картины.',
     calm: 'Серьёзных угроз по имеющимся данным не видно.',
@@ -283,6 +291,10 @@ const W = {
     regionChip: (names: string, l: number, share: string) => `${names} — уровень ${l}${share ? ` (${share} населения)` : ''}`,
   },
   en: {
+    model: 'Conflict (GeoIntel model)', visitors: 'For visitors (median of foreign ministries)', noData: 'no data',
+    byMinistries: "Map colour from the ministries' assessment (it is higher than ours).",
+    ministriesInfo: (n: number, d: string) => `${n} ${n === 1 ? 'ministry' : 'ministries'}${d ? `, updated ${d}` : ''}`,
+    ministriesFew: (n: number) => n ? 'advice from only one ministry: too little for an assessment' : 'no foreign-ministry advice',
     why: (l: number) => `Why level ${l}`,
     whyLead: 'The level follows the most severe threat. The rest is for the full picture.',
     calm: 'No serious threats in the available data.',
@@ -310,16 +322,27 @@ export function levelHero(info: DangerInfo, lang: Lang, pct: (p: number) => stri
     info.divergence !== null && info.ministry_median !== null
       ? (info.divergence > 0 ? h.divergenceUp(info.ministry_median, info.model_level) : h.divergenceDown(info.ministry_median, info.model_level)) : '',
   ].filter(Boolean).map((n) => `<p class="note-line">${esc(n)}</p>`).join('');
+  const tr = info.travel;
+  const day = (d: string) => { const x = new Date(d + 'T00:00:00Z'); return isNaN(x.getTime()) ? d : new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(x); };
+  const travel = tr ? `<div class="lh-travel"><span class="muted-text">${w.visitors}</span>
+      ${tr.status === 'ok' && tr.level ? `<div class="lh-travel-value">${dangerTile(tr.level, lang, 'md')}<strong>${w.of4(tr.level)}</strong></div><span class="muted-text small">${esc(w.ministriesInfo(tr.ministries, tr.updated ? day(tr.updated) : ''))}</span>`
+        : `<strong class="lh-nodata">${w.noData}</strong><span class="muted-text small">${esc(w.ministriesFew(tr.ministries))}</span>`}
+    </div>` : '';
   return `<section class="level-hero danger-l${info.level}" id="alert-card" aria-labelledby="level-h">
+    <div class="lh-assess">
     <div class="lh-level">
       <span class="lh-tile danger-tile danger-${info.level}" aria-hidden="true">${info.level}</span>
-      <div class="lh-name"><span class="muted-text">${h.title}</span><strong id="level-h"><span class="sr-only">${h.title}: ${info.level}, </span>${dangerName(info.level, lang)}</strong>${dangerScale(info.level, lang)}</div>
-    </div>
+      <div class="lh-name"><span class="muted-text">${tr ? w.model : h.title}</span><strong id="level-h"><span class="sr-only">${tr ? w.model : h.title}: ${info.level}, </span>${dangerName(info.level, lang)}</strong>${dangerScale(info.level, lang)}</div>
+    </div>${travel}</div>
     <div class="lh-text"><p class="lh-meaning">${esc(dangerTexts(info.level, lang).meaning)}</p>
       <div class="chip-row"><span class="trend-chip trend-${info.trend.direction}" title="${esc(h.trendNote)}">${h.trend[info.trend.direction]}</span>${region}</div>
-      ${notes}</div>
+      ${info.map_by === 'ministries' ? `<p class="note-line">${w.byMinistries}</p>` : ''}${notes}</div>
   </section>`;
 }
+
+/** Labels for the two assessments, for the map tooltip and the side panel. */
+export const assessLabels = (lang: Lang) => ({ model: W[lang].model, visitors: W[lang].visitors, noData: W[lang].noData, of4: W[lang].of4,
+  colourByMinistries: lang === 'ru' ? 'цвет — по оценке МИДов' : "colour from the ministries' assessment" });
 
 /** "Why this level": the drivers, most severe first; hazards that only touch some regions apart. */
 export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string) {

@@ -1,5 +1,5 @@
 // Scenario, links and migration views (rendered into the shell built by main.ts).
-import { band } from './data';
+import { band, scenarioText, shownScenarios } from './data';
 import { alertCard } from './alerts';
 import type { HorizonKey, Lang, LinksFile, Probability, Scenario, ScenarioFile, ScenarioRole } from './data';
 import { CHAIN_EVENTS, effect, formatPeople, linksOf } from './chains';
@@ -210,19 +210,45 @@ function bar(v: Probability, cls: string) {
 const probability = (ctx: ViewContext, s: Scenario, v: Probability, size: 'lg' | 'sm' = 'sm') =>
   `<div class="value value-${size}"><span class="num">${ctx.pct(v.p)}</span>${bar(v, probClass(s, v.p))}<span class="range">${ctx.pct(v.low)} – ${ctx.pct(v.high)}</span></div>`;
 
+// Scenario numbers follow the display rule (1.20.0): a word and a range; the exact
+// probability only where an outside forecast is matched. Older data keeps the number.
+const NOTE = { ru: 'экспертная оценка, не проверена на истории', en: 'expert judgement, not checked against history' };
+const scenarioNote = (ctx: ViewContext, s: Scenario) => {
+  if (!s.display) return '';
+  const n = ctx.esc(ctx.lang === 'ru' ? s.display.note_ru : s.display.note_en) || NOTE[ctx.lang];
+  return n.charAt(0).toUpperCase() + n.slice(1) + '.';
+};
+// Colour by the word (or the exact number where it may be shown), not by a hidden exact value.
+const shownClass = (s: Scenario, h: HorizonKey) => {
+  if (!s.display?.horizons[h] || s.display.number) return probClass(s, s.horizons[h].p);
+  if (s.polarity < 0) return 'good';
+  const w = s.display.horizons[h]!.word_en;
+  return w === 'likely' ? 'high' : w === 'possible' ? 'elevated' : 'low';
+};
+function scenarioValue(ctx: ViewContext, s: Scenario, h: HorizonKey, size: 'lg' | 'sm' = 'sm') {
+  const v = s.horizons[h];
+  if (!s.display?.horizons[h]) return probability(ctx, s, v, size);
+  const x = scenarioText(s, h, ctx.lang);
+  const d = s.display.horizons[h]!;
+  const band = { p: x.exact ? v.p : (d.low + d.high) / 2, low: d.low, high: d.high };
+  return `<div class="value value-${size} value-word"><span class="num">${ctx.esc(x.exact ?? x.word)}</span>${x.exact ? bar(band, probClass(s, v.p)) : `<span class="bar" aria-hidden="true"><span class="bar-range ${shownClass(s, h)}" style="left:${d.low * 100}%;width:${Math.max((d.high - d.low) * 100, 0.6)}%"></span></span>`}<span class="range">${x.exact ? ctx.esc(x.word) + ', ' : ''}${x.range}</span></div>`;
+}
+
 const arrow = (d: number) => (d > 0 ? '▲' : d < 0 ? '▼' : '•');
 
 export function scenarioTabs(ctx: ViewContext, file: ScenarioFile, current: string) {
-  return `<div class="scenario-tabs" role="tablist">${file.scenarios.map((s) =>
-    `<button type="button" role="tab" data-scenario="${s.key}" aria-selected="${s.key === current}">
-      <span>${ctx.esc(title(s, ctx.lang))}</span><b class="${probClass(s, s.horizons['1y'].p)}-text">${ctx.pct(s.horizons['1y'].p)}<small> ${vt(ctx.lang).perYear}</small></b></button>`).join('')}</div>`;
+  return `<div class="scenario-tabs" role="tablist">${shownScenarios(file).map((s) => {
+    const x = scenarioText(s, '1y', ctx.lang);
+    return `<button type="button" role="tab" data-scenario="${s.key}" aria-selected="${s.key === current}">
+      <span>${ctx.esc(title(s, ctx.lang))}</span><b class="${shownClass(s, '1y')}-text${x.exact ? '' : ' is-word'}">${ctx.esc(x.exact ?? x.word)}<small> ${vt(ctx.lang).perYear}${x.word ? ` · ${x.range}` : ''}</small></b></button>`;
+  }).join('')}</div>`;
 }
 
 export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Record<HorizonKey, string>) {
   const d = vt(ctx.lang);
   const { esc, lang } = ctx;
   const horizons = (Object.keys(horizonLabels) as HorizonKey[]).map((h) =>
-    `<div><span class="h-label">${esc(horizonLabels[h])}</span>${probability(ctx, s, s.horizons[h], 'lg')}</div>`).join('');
+    `<div><span class="h-label">${esc(horizonLabels[h])}</span>${scenarioValue(ctx, s, h, 'lg')}</div>`).join('');
   const rows = s.components.map((c) => `<tr class="main-row"><th scope="row">${esc(d.kind[c.kind])}</th>
       <td class="numcell">${ctx.pct(c.annual)}</td><td class="numcell">${ctx.pct(c.low)} – ${ctx.pct(c.high)}</td><td class="numcell">${num(c.weight, lang)}</td></tr>
       <tr class="detail-row"><td colspan="4" class="detail">${esc(lang === 'ru' ? c.detail_ru : c.detail_en)}${c.url ? ` <a href="${esc(c.url)}" rel="noreferrer">${lang === 'ru' ? 'источник' : 'source'}</a>` : ''}</td></tr>`).join('');
@@ -252,14 +278,14 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
   const extra = ladderSection(ctx, s) + profileSection(ctx, s) + networkSection(ctx, s);
   return `<article class="scenario" id="scenario-detail">
     <div class="scenario-head"><h2>${esc(title(s, lang))}</h2>
-      <p class="muted-text">${d.confidenceLabel}: ${d.confidence[s.confidence]}.${s.polarity < 0 ? ' ' + d.deescalation : ''}</p>
+      <p class="muted-text">${d.confidenceLabel}: ${d.confidence[s.confidence]}.${s.polarity < 0 ? ' ' + d.deescalation : ''}</p>${s.display ? `<p class="expert-note">${scenarioNote(ctx, s)}</p>` : ''}
       <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${h} — ${lang === 'ru' ? 'до' : 'until'} ${w.to}`).join(' · ')}</p>` : ''}</details></div>
     <div class="horizon-grid">${horizons}</div>
     ${alert}
     <div class="scenario-cols">
       <section class="sub-section"><h3>${d.componentsTitle}</h3><p class="muted-text">${d.componentsLead}</p>
         <div class="table-wrap"><table class="table comp"><thead><tr><th>${d.colSource}</th><th>${d.colAnnual}</th><th>${d.colRange}</th><th>${d.colWeight}</th></tr></thead>
-        <tbody>${rows}${marketRow}${communityRow}<tr class="main-row pooled"><th scope="row">${d.pooled}</th><td class="numcell">${ctx.pct(s.annual.p)}</td><td class="numcell">${ctx.pct(s.annual.low)} – ${ctx.pct(s.annual.high)}</td><td></td></tr>
+        <tbody>${rows}${marketRow}${communityRow}<tr class="main-row pooled"><th scope="row">${d.pooled}</th><td class="numcell">${s.display && !s.display.number ? esc(scenarioText(s, '1y', lang).word) : ctx.pct(s.annual.p)}</td><td class="numcell">${ctx.pct(s.annual.low)} – ${ctx.pct(s.annual.high)}</td><td></td></tr>
         <tr class="detail-row"><td colspan="4" class="detail">${esc(d.factor(num(s.indicator_factor, lang, 2)))}</td></tr></tbody></table></div>${candidates}</section>
       <section class="sub-section"><h3>${d.indicatorsTitle}</h3><p class="muted-text">${d.indicatorsLead}</p><ul class="indicators">${indicators}</ul>${s.sign_combo ? `<p class="muted-text small">${d.combo}</p>` : ''}
         ${warnings ? `<h3>${d.warningsTitle}</h3><ul class="warnings">${warnings}</ul>` : ''}</section>
@@ -338,7 +364,9 @@ export function scenariosPage(ctx: ViewContext, file: ScenarioFile | undefined, 
   const d = vt(ctx.lang);
   const head = `<section class="page-head"><h1>${d.scenariosTitle}</h1><p>${d.scenariosLead}</p></section>`;
   if (!file) return head + `<div class="notice" role="status"><strong>${d.unavailable}</strong></div>`;
-  const s = file.scenarios.find((x) => x.key === current) ?? file.scenarios[0];
+  const list = shownScenarios(file);
+  const s = list.find((x) => x.key === current) ?? list[0];
+  if (!s) return head + `<div class="notice" role="status"><strong>${d.unavailable}</strong></div>`;
   return head + scenarioTabs(ctx, file, s.key) + `<section class="section">${scenarioDetail(ctx, s, horizonLabels)}</section>`;
 }
 
@@ -346,14 +374,15 @@ export function countryScenarios(ctx: ViewContext, file: ScenarioFile | undefine
   const d = vt(ctx.lang);
   const head = `<div class="section-head"><h2>${d.inCountryTitle}</h2><p>${d.inCountryLead}</p></div>`;
   if (!file) return head + `<p class="muted-text">${d.unavailable}</p>`;
-  const items = file.scenarios.flatMap((s) => s.affected.filter((a) => a.iso3 === iso3).map((a) => ({ s, a })));
+  const items = shownScenarios(file).flatMap((s) => s.affected.filter((a) => a.iso3 === iso3).map((a) => ({ s, a })));
   if (!items.length) return head + `<p class="muted-text">${d.inCountryNone}</p>`;
   items.sort((x, y) => ROLE_ORDER.indexOf(x.a.role) - ROLE_ORDER.indexOf(y.a.role) || y.s.horizons['1y'].p - x.s.horizons['1y'].p);
   return head + `<div class="sc-cards">${items.map(({ s, a }) => `<article class="sc-card">
       <span class="role-badge ${roleClass(a.role)}">${ctx.esc(d.roleShort[a.role])}</span>
       <h3>${ctx.esc(title(s, ctx.lang))}</h3>
       <p>${ctx.esc(ctx.lang === 'ru' ? a.reason_ru : a.reason_en)}</p>
-      <div class="sc-probs"><span><b class="${probClass(s, s.horizons['1y'].p)}-text">${ctx.pct(s.horizons['1y'].p)}</b> ${d.perYear}</span><span><b>${ctx.pct(s.horizons['5y'].p)}</b> ${d.in5y}</span></div>
+      <div class="sc-probs">${(['1y', '5y'] as const).map((h) => { const x = scenarioText(s, h, ctx.lang); return `<span><b class="${h === '1y' ? shownClass(s, '1y') + '-text' : ''}">${ctx.esc(x.exact ?? x.word)}</b> ${h === '1y' ? d.perYear : d.in5y}${x.word ? ` <small>${x.range}</small>` : ''}</span>`; }).join('')}</div>
+      ${s.display ? `<p class="muted-text small">${scenarioNote(ctx, s)}</p>` : ''}
       <a class="link" href="#scenarios" data-scenario="${s.key}">${d.openScenario}</a></article>`).join('')}</div>`;
 }
 
