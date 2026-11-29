@@ -16,14 +16,14 @@ import { drawCountryMap, drawMap, neighboursOf } from './map';
 import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationVerdict, spillover, travelVerdict } from './insights';
 import { alertCard } from './alerts';
 import { fillRegional } from './regionalView';
-import { humanitarianCard } from './humanitarian';
+import { humanitarianCard, humanitarianLine } from './humanitarian';
 import { ask, assistantPanel, clearChat } from './assistant';
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
 import { timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
 import { applyTheme, currentTheme, picker, pins, searchBox, setTheme, themeSaved, themeSwitch, togglePicker, togglePin, wireSearch } from './ui';
 import type { Theme } from './ui';
-import { dangerBadge, dangerCard, dangerName, dangerTexts, dangerTile, trendChip } from './danger';
+import { dangerBadge, dangerName, dangerTexts, dangerTile, dangerWhy, levelHero, ministriesCard, trendChip } from './danger';
 import type { DangerInfo } from './danger';
 import { BLOCS, REGIONS, groupName, groupNote, groupsOf } from './groups';
 import type { Group } from './groups';
@@ -609,23 +609,162 @@ function pinButton(iso3: string) {
   return `<button type="button" class="pin-button" data-pin="${iso3}" aria-pressed="${on}" title="${lang === 'ru' ? 'Страна появится в «Моих странах» на главной; список хранится только в этом браузере' : 'The country appears under "My countries" on the home page; kept only in this browser'}">${label}</button>`;
 }
 
-function countryHero(country: CountryEntry) {
-  const d = dangerOf(country);
-  const reloc = relocationParts(country)[1];
-  const tile = (title: string, badge: string) => `<div class="hero-tile"><span>${title}</span>${badge}</div>`;
-  return `<div class="country-hero">
-    <div class="hero-level">${d ? `<span class="hero-caption">${lang === 'ru' ? 'Уровень опасности' : 'Danger level'}</span>${dangerBadge(d.level, lang)}${trendChip(d, lang)}` : ''}</div>
-    ${tile(t().forTravel, levelBadge('travel', travelOf(country).level))}
-    ${tile(t().forBusiness, levelBadge('business', businessOf(country).level))}
-    ${tile(t().forRelocation, relocBadge(reloc.level))}
-  </div>`;
-}
+// ------------------------------------------------------------------ country page
+const CP = {
+  ru: {
+    other: 'Другая страна', updated: 'обновлено', onPage: 'На этой странице',
+    who: { residents: 'Жителям', travel: 'Путешественникам', business: 'Бизнесу', relocation: 'Переезжающим' },
+    whyAdvice: 'Почему такой совет', moreAdvice: 'Ещё советы',
+    eventsTitle: 'Что может случиться',
+    eventsLead: 'Каждое событие показано так, как его можно честно оценить: где-то процентом с диапазоном, где-то только «фоновый или повышенный», а войну между странами — только статусом.',
+    nowTitle: 'Идёт сейчас',
+    stillGoing: (h: string) => `Будет ли ещё идти через ${h}`,
+    goingOn: 'идёт',
+    warTitle: 'Война с другой страной', notGoing: 'не идёт',
+    warText: 'Процент для отдельной страны не показываем: на прошлом он не точнее простого правила. В мире новые такие войны начинаются примерно у 1–2 стран из 100 в год.',
+    signsLink: 'Признаки подготовки — в разделе «Признаки»',
+    onsetTitle: (h: string) => `Вероятность, что событие начнётся в течение ${h}`,
+    onsetHint: 'полоса — диапазон оценки (90%); точка — наша оценка',
+    lower: 'Ниже среднего по миру',
+    groupTitle: 'Без процента: обычный фон или повышенный риск',
+    groupHint: 'на прошлом процент по стране не точнее средней по миру',
+    groupNote: '«Повышенный» — когда риск страны хотя бы вдвое выше среднего по миру; тогда пишем, во сколько раз.',
+    hidden: (h: string) => `На срок «${h}» не показываем: такой прогноз нельзя проверить.`,
+    hiddenShort: (h: string) => `на срок «${h}» не показываем`,
+    notYet: 'Пока не считаем',
+    details: 'Подробно по каждому событию — в разделе «Все риски» ниже.',
+    neighbours: 'Соседи и последствия',
+    background: 'фоновый', elevated: 'повышенный',
+    timesAvg: (x: string) => `в ${x} раза выше среднего по миру`,
+    ofAvg: (x: string) => `${x} от среднего по миру`,
+  },
+  en: {
+    other: 'Another country', updated: 'updated', onPage: 'On this page',
+    who: { residents: 'Residents', travel: 'Travellers', business: 'Business', relocation: 'Relocating' },
+    whyAdvice: 'Why this advice', moreAdvice: 'More advice',
+    eventsTitle: 'What could happen',
+    eventsLead: 'Each event is shown as honestly as it can be estimated: some with a percentage and a range, some only as "background or elevated", and a war with another country only as a status.',
+    nowTitle: 'Going on now',
+    stillGoing: (h: string) => `Still going on in ${h}`,
+    goingOn: 'going on',
+    warTitle: 'War with another country', notGoing: 'not going on',
+    warText: 'No per-country percentage: on past data it is no better than a simple rule. Worldwide, new wars of this kind start in about 1–2 countries in 100 a year.',
+    signsLink: 'Preparation signs are under "Signs"',
+    onsetTitle: (h: string) => `Chance the event starts within ${h}`,
+    onsetHint: 'bar — estimate range (90%); dot — our estimate',
+    lower: 'Below the world average',
+    groupTitle: 'No percentage: background or elevated',
+    groupHint: 'on past data a per-country percentage is no better than the world average',
+    groupNote: '"Elevated" means at least twice the world average; then we say how many times.',
+    hidden: (h: string) => `Not shown for "${h}": such a forecast cannot be checked.`,
+    hiddenShort: (h: string) => `not shown for "${h}"`,
+    notYet: 'Not estimated yet',
+    details: 'Details for every event are in "All risks" below.',
+    neighbours: 'Neighbours and knock-on effects',
+    background: 'background', elevated: 'elevated',
+    timesAvg: (x: string) => `${x}× the world average`,
+    ofAvg: (x: string) => `${x}× the world average`,
+  },
+};
+const cp = () => CP[lang];
 
 function sectionNav() {
   const items = lang === 'ru'
-    ? [['alert-card', 'Что это значит'], ['assistant', 'Спросить ИИ'], ['regional', 'Регионы'], ['country-signals', 'Признаки'], ['country-scenarios', 'Сценарии'], ['country-links', 'Связи'], ['hazards', 'Бедствия'], ['country-migration', 'Миграция'], ['all-risks', 'Все риски']]
-    : [['alert-card', 'What it means'], ['assistant', 'Ask AI'], ['regional', 'Regions'], ['country-signals', 'Signs'], ['country-scenarios', 'Scenarios'], ['country-links', 'Links'], ['hazards', 'Hazards'], ['country-migration', 'Migration'], ['all-risks', 'All risks']];
-  return `<nav class="section-nav" aria-label="${lang === 'ru' ? 'Разделы страницы' : 'Page sections'}">${items.map(([id, label]) => `<a href="#${id}" data-jump="${id}">${label}</a>`).join('')}</nav>`;
+    ? [['why', 'Почему такой уровень'], ['regional', 'Регионы'], ['events', 'Что может случиться'], ['country-signals', 'Признаки'], ['assistant', 'Спросить ИИ'], ['country-scenarios', 'Сценарии'], ['neighbours', 'Соседи'], ['country-links', 'Связи'], ['hazards', 'Бедствия'], ['country-migration', 'Миграция'], ['context', 'Экономика и выборы'], ['all-risks', 'Все риски']]
+    : [['why', 'Why this level'], ['regional', 'Regions'], ['events', 'What could happen'], ['country-signals', 'Signs'], ['assistant', 'Ask AI'], ['country-scenarios', 'Scenarios'], ['neighbours', 'Neighbours'], ['country-links', 'Links'], ['hazards', 'Hazards'], ['country-migration', 'Migration'], ['context', 'Economy and elections'], ['all-risks', 'All risks']];
+  return `<nav class="section-nav" aria-label="${cp().onPage}"><span class="muted-text small">${cp().onPage}:</span>${items.map(([id, label]) => `<a href="#${id}" data-jump="${id}">${label}</a>`).join('')}</nav>`;
+}
+
+/** Four advice tiles. Actions follow the danger level; model reasons and sources fold away. */
+function audienceTiles(country: CountryEntry) {
+  const c = cp();
+  const d = dangerOf(country);
+  const texts = d ? dangerTexts(d.level, lang) : undefined;
+  const list = (items: string[]) => items.length ? `<ul class="aud-actions">${items.map((i) => `<li>${escape(i)}</li>`).join('')}</ul>` : '';
+  const more = (items: string[]) => items.length ? `<details class="aud-more"><summary>${c.moreAdvice}</summary><ul>${items.map((i) => `<li>${escape(i)}</li>`).join('')}</ul></details>` : '';
+  const why = (inner: string) => d ? `<details class="aud-more"><summary>${c.whyAdvice}</summary>${inner}</details>` : `<div class="aud-why">${inner}</div>`;
+  const travel = travelOf(country);
+  const advisory = country.advisory;
+  const uk = country.advisory_uk;
+  const links = [advisory?.url ? `<a href="${escape(advisory.url)}" rel="noreferrer">travel.state.gov</a>` : '',
+    uk?.url ? `<a href="${escape(uk.url)}" rel="noreferrer">gov.uk</a>` : ''].filter(Boolean).join(' · ');
+  const travelExtra = `${travel.regional.length ? `<h4 class="sub">${t().regionalTitle}</h4><ul>${travel.regional.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>` : ''}
+    <p class="source-line">${travel.official ? t().officialSource : t().modelSource}${links ? ' · ' + links : ''}</p>
+    ${uk?.restrictions?.length ? `<details><summary>${t().ukRestrictions}</summary><p lang="en" class="restr">${uk.restrictions.map(escape).join('<br>')}</p></details>` : ''}
+    ${advisory?.summary ? `<details><summary>${t().officialText}</summary><p lang="en">${escape(advisory.summary)}</p></details>` : ''}`;
+  const business = businessOf(country);
+  const parts = relocationParts(country);
+  const residents = texts ? `<article class="verdict aud"><h3>${c.who.residents}</h3><div class="aud-verdict">${dangerBadge(d!.level, lang)}</div>
+      ${list(texts.residents.slice(0, 2))}${more(texts.residents.slice(2))}</article>` : '';
+  return `<div class="aud-grid">${residents}
+    <article class="verdict aud"><h3>${c.who.travel}</h3><div class="aud-verdict">${levelBadge('travel', travel.level)}</div>
+      ${list(texts?.travel.slice(0, 2) ?? [])}${why(`<ul>${travel.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>${travelExtra}`)}</article>
+    <article class="verdict aud"><h3>${c.who.business}</h3><div class="aud-verdict">${levelBadge('business', business.level)}</div>
+      ${list(texts?.business.slice(0, 2) ?? [])}${why(`<ul>${business.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>`)}</article>
+    <article class="verdict aud relocation"><h3>${c.who.relocation}</h3><div class="aud-verdict">${relocBadge(parts[1].level)}</div>
+      ${list(texts?.relocation.slice(0, 2) ?? [])}${why(`${parts.map((p) => `<div class="reloc-part"><h4 class="sub">${escape(relocationHorizon(p.horizon, lang))}</h4>
+        <span class="level level-${levelClass(p.level)}"><b>${p.level}</b>${escape(relocationLevelLabel(p.level, lang))}</span><ul>${p.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul></div>`).join('')}
+        ${relocationPolicy(country.iso3)}<p class="muted-text small">${escape(relocationNote(lang))}</p>`)}</article>
+  </div>`;
+}
+
+/** "What could happen": event types grouped by how honestly they can be shown. */
+function eventsSection(country: CountryEntry) {
+  const c = cp();
+  const h = horizon;
+  const hLabel = horizonLabel(h);
+  const types = (snapshot?.event_types ?? []).filter((e) => e.available && country.risks[e.key]);
+  const risk = (e: EventTypeEntry) => country.risks[e.key];
+  const range = (v: Probability) => `${pct(v.low)} – ${pct(v.high)}`;
+  const hiddenRow = `<p class="ev-hidden">${escape(c.hidden(hLabel))}</p>`;
+  // Going on now: the continuation question, plus the humanitarian situation.
+  const ongoing = types.filter((e) => risk(e).question === 'active_at_end').map((e) => {
+    const r = risk(e);
+    const v = r.horizons[h];
+    return `<div class="ev-now"><div class="ev-now-head"><b>${escape(typeLabel(e))}</b><span class="pill-active">${c.goingOn}</span></div>
+      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>`}</div>`;
+  });
+  const hum = humanitarianLine(country.humanitarian_severity, lang);
+  if (hum) ongoing.push(`<div class="ev-now"><div class="ev-now-head"><b>${escape(hum.title)}</b><span class="hum-pill hum-${hum.band}">${escape(hum.state.toLowerCase())}</span></div>
+    <span class="ev-sub">${escape(hum.text)} <a href="#humanitarian" data-jump="humanitarian">${lang === 'ru' ? 'Подробнее' : 'More'}</a></span></div>`);
+  const status = types.filter((e) => risk(e).question === 'onset_within' && risk(e).display?.mode === 'status');
+  const nowCard = ongoing.length ? `<div class="card ev-card"><h3>${c.nowTitle}</h3>${ongoing.join('')}</div>` : '';
+  const warCards = status.map((e) => `<div class="card ev-card"><div class="ev-now-head"><h3>${escape(e.key === 'interstate_conflict' ? c.warTitle : typeLabel(e))}</h3><span class="status-pill">${c.notGoing}</span></div>
+    <p class="ev-sub">${escape(c.warText)}</p><a class="more-link" href="#country-signals" data-jump="country-signals">${c.signsLink}</a></div>`).join('');
+  // Onset with a percentage.
+  const onset = types.filter((e) => risk(e).question === 'onset_within' && !risk(e).display);
+  const shown = onset.filter((e) => isHidden(risk(e), h) || (() => { const avg = worldAverage(e.key, h); return !avg || risk(e).horizons[h].p / avg > 0.67; })())
+    .sort((a, b) => Number(isHidden(risk(a), h)) - Number(isHidden(risk(b), h)) || risk(b).horizons[h].p - risk(a).horizons[h].p);
+  const lower = onset.filter((e) => !shown.includes(e)).sort((a, b) => risk(b).horizons[h].p - risk(a).horizons[h].p);
+  const row = (e: EventTypeEntry) => {
+    const r = risk(e);
+    if (isHidden(r, h)) return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><p class="ev-hidden ev-span">${escape(c.hidden(hLabel))}</p></div>`;
+    const v = r.horizons[h];
+    return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><span class="ev-p">${pct(v.p)}</span>
+      <span class="ev-bar" role="img" aria-label="${escape(range(v))}">${rangeBar(v, band(v.p))}</span>
+      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span></div>`;
+  };
+  const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
+    ${shown.map(row).join('')}
+    ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(typeLabel(e).toLowerCase())} ${pct(risk(e).horizons[h].p)}`).join(', ')}.</p>` : ''}</div>` : '';
+  // Shown as a group only.
+  const grouped = types.filter((e) => risk(e).question === 'onset_within' && risk(e).display?.mode === 'group');
+  const groupCell = (e: EventTypeEntry) => {
+    const r = risk(e);
+    const d = r.display!;
+    const x = (d.ratio ?? 1).toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
+    const text = isHidden(r, h) ? c.hiddenShort(hLabel) : d.group === 'elevated' ? `${c.elevated} — ${c.timesAvg(x)}` : `${c.background} — ${c.ofAvg(x)}`;
+    return `<div class="ev-group${d.group === 'elevated' && !isHidden(r, h) ? ' is-elevated' : ''}"><b>${escape(typeLabel(e))}</b><span>${escape(text)}</span></div>`;
+  };
+  const groupCard = grouped.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${c.groupTitle}</h3><span class="muted-text small">${c.groupHint}</span></div>
+    <div class="ev-groups">${grouped.map(groupCell).join('')}</div><p class="muted-text small">${c.groupNote}</p></div>` : '';
+  const missing = (snapshot?.event_types ?? []).filter((e) => !(e.available && country.risks[e.key]));
+  return `<section class="events" id="events" aria-labelledby="ev-h">
+    <div class="events-head"><div><h2 id="ev-h">${c.eventsTitle}</h2><p>${c.eventsLead}</p></div>${horizonSwitch()}</div>
+    <div class="ev-grid">${nowCard}${warCards}${onsetCard}${groupCard}</div>
+    ${missing.length ? `<p class="muted-text small">${c.notYet}: ${missing.map((e) => escape(typeLabel(e).toLowerCase())).join(', ')}.</p>` : ''}
+    <p class="muted-text small"><a href="#all-risks" data-jump="all-risks">${c.details}</a></p>
+  </section>`;
 }
 
 const medianCache = new Map<string, number | null>();
@@ -697,34 +836,44 @@ function countryPage() {
     return `<div class="risk-group"><h3 class="group-title">${escape(label)}</h3>${ready.map(block).join('')}
       ${missing.length ? `<p class="missing">${missing.map((e) => `${escape(typeLabel(e))} — ${!e.modeled ? t().inProgress : t().unavailable}`).join(' · ')}</p>` : ''}</div>`;
   }).join('');
-  return `<section class="page-head country-head">
-      <label class="select compact"><span>${t().searchCountry}</span><select data-field="country">${countryOptions()}</select></label>
-      <div class="country-title"><h1>${escape(countryName(country, selected))}</h1>${country ? pinButton(country.iso3) : ''}</div>
-      ${country ? countryHero(country) : ''}
-      <div class="lead-summary"><h2>${t().summaryTitle}</h2>${summarySentences(country, '1y')}</div>
+  const c = cp();
+  const d = country ? dangerOf(country) : undefined;
+  const top = !country ? '' : d ? levelHero(d, lang, pct, escape) : signalsData ? countryAlert(country) : '';
+  return `<section class="country-head">
+      <p class="crumbs"><a href="#overview">${t().navOverview}</a> / ${escape(countryName(country, selected))}${snapshot ? ` · ${c.updated} ${formatDate(snapshot.generated_at)}` : ''}</p>
+      <div class="country-title"><h1>${escape(countryName(country, selected))}</h1>${country ? pinButton(country.iso3) : ''}
+        <label class="select compact other-country"><span>${c.other}</span><select data-field="country">${countryOptions()}</select></label></div>
+      ${top}
+      ${country ? audienceTiles(country) : ''}
     </section>
     ${country ? sectionNav() : ''}
-    ${country ? implications(country) : ''}
-    <section class="section">${assistantPanel(lang, countryName(country, selected), escape, true)}</section>
+    ${country && d ? `<div class="why-grid">${dangerWhy(d, lang, labelOf, pct, escape)}${ministriesCard(d, lang, escape)}</div>` : ''}
+    ${country ? humanitarianCard(country.humanitarian_severity, lang, escape) : ''}
     <section class="section" id="regional" aria-live="polite"></section>
+    ${country ? eventsSection(country) : ''}
     <section class="section" id="country-signals">${countrySignals(viewContext(), signalsData, country)}</section>
+    <section class="section">${assistantPanel(lang, countryName(country, selected), escape, true)}</section>
     <section class="section" id="country-scenarios">${countryScenarios(viewContext(), scenariosData, selected)}</section>
+    ${country ? neighboursCard(country) : ''}
     <section class="section" id="country-links">${linksSection(viewContext(), selected, chainEvent, neighbourCodes(selected), linksData)}</section>
     <section class="section hazards" id="hazards" aria-live="polite"><div class="section-head"><h2>${t().hazardsTitle}</h2><p>${t().hazardsLead}</p></div>
       <div class="loading-inline">${t().hazardsLoading}</div></section>
     <section class="section" id="country-migration">${migrationSection(viewContext(), selected, linksData)}</section>
+    ${country ? contextSection(country) : ''}
     <section class="section" id="all-risks"><div class="section-head"><h2>${t().allRisks}</h2><p>${t().intervalText}</p></div><div class="risk-blocks">${blocks}</div></section>`;
 }
 
-function verdictCard(title: string, kind: 'travel' | 'business', v: Verdict, extra = '') {
-  return `<article class="verdict"><h3>${title}</h3>${levelBadge(kind, v.level)}
-    <ul>${v.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>${extra}</article>`;
+function neighboursCard(country: CountryEntry) {
+  const lines = spillover(country, neighbourCountries(country), (c) => countryName(c), lang);
+  const blocs = groupsOf(country.iso3).filter((g) => g.kind === 'bloc');
+  return `<section class="section" id="neighbours"><div class="section-head"><h2>${cp().neighbours}</h2><p>${t().forOthers}</p></div>
+    <ul class="plain-list">${lines.map((l) => `<li>${escape(l)}</li>`).join('')}</ul>
+    ${blocs.length ? `<h3 class="sub">${t().memberOf}</h3><p class="muted-text">${blocs.map((g) => escape(groupName(g, lang)) + (groupNote(g, lang) ? ` — ${escape(groupNote(g, lang)!)}` : '')).join('<br>')}</p>` : ''}</section>`;
 }
 
 function countryAlert(country: CountryEntry) {
   const entry = signalsData?.countries[country.iso3];
   if (!entry) return '';
-  if (entry.danger) return dangerCard(entry.danger, lang, labelOf, (p) => percent(p, lang), escape);
   const risk = entry.alert?.risk ? labelOf(entry.alert.risk) : '';
   return alertCard(entry.alert, lang, (p) => percent(p, lang), escape, risk ? `${t().alertBy}: ${risk}` : '');
 }
@@ -735,14 +884,6 @@ function relocationParts(country: CountryEntry) {
   return relocationVerdict(country, scen, labelOf, lang).map((p) => (p.horizon === 'short' ? { ...p, level: floorLevel(p.level, country) } : p));
 }
 
-function relocationCard(country: CountryEntry) {
-  const parts = relocationParts(country);
-  return `<article class="verdict relocation"><h3>${t().forRelocation}</h3>${parts.map((p) => `<div class="reloc-part"><h4 class="sub">${escape(relocationHorizon(p.horizon, lang))}</h4>
-    <span class="level level-${levelClass(p.level)}"><b>${p.level}</b>${escape(relocationLevelLabel(p.level, lang))}</span><ul>${p.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul></div>`).join('')}
-    ${relocationPolicy(country.iso3)}
-    <p class="muted-text small">${escape(relocationNote(lang))}</p></article>`;
-}
-
 function relocationPolicy(iso3: string) {
   const p = linksData?.countries[iso3]?.migration?.policy;
   if (!p || !p.entries.length) return '';
@@ -751,26 +892,6 @@ function relocationPolicy(iso3: string) {
     ? `Правила въезда и проживания для иностранцев: за 12 месяцев сообщалось о ${word === 'изменения в обе стороны' ? 'изменениях в обе стороны' : word === 'ужесточение' ? 'ужесточении' : 'смягчении'} (подробнее в разделе «Миграция»).`
     : `Entry and residence rules for foreigners: ${word} reported over 12 months (see Migration).`;
   return `<p class="small">${escape(text)}</p>`;
-}
-
-function implications(country: CountryEntry) {
-  const travel = travelOf(country);
-  const advisory = country.advisory;
-  const uk = country.advisory_uk;
-  const links = [advisory?.url ? `<a href="${escape(advisory.url)}" rel="noreferrer">travel.state.gov</a>` : '',
-    uk?.url ? `<a href="${escape(uk.url)}" rel="noreferrer">gov.uk</a>` : ''].filter(Boolean).join(' · ');
-  const travelExtra = `${travel.regional.length ? `<h4 class="sub">${t().regionalTitle}</h4><ul>${travel.regional.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>` : ''}
-    <p class="source-line">${travel.official ? t().officialSource : t().modelSource}${links ? ' · ' + links : ''}</p>
-    ${uk?.restrictions?.length ? `<details><summary>${t().ukRestrictions}</summary><p lang="en" class="restr">${uk.restrictions.map(escape).join('<br>')}</p></details>` : ''}
-    ${advisory?.summary ? `<details><summary>${t().officialText}</summary><p lang="en">${escape(advisory.summary)}</p></details>` : ''}`;
-  const lines = spillover(country, neighbourCountries(country), (c) => countryName(c), lang);
-  return `<section class="section"><div class="section-head"><h2>${t().implicationsTitle}</h2><p>${t().implicationsLead}</p></div>
-    ${countryAlert(country)}
-    ${humanitarianCard(country.humanitarian_severity, lang, escape)}
-    <div class="verdicts">${verdictCard(t().forTravel, 'travel', travel, travelExtra)}${verdictCard(t().forBusiness, 'business', businessOf(country))}${relocationCard(country)}
-      <article class="verdict"><h3>${t().forOthers}</h3><ul>${lines.map((l) => `<li>${escape(l)}</li>`).join('')}</ul>
-      ${groupsOf(country.iso3).filter((g) => g.kind === 'bloc').length ? `<h4 class="sub">${t().memberOf}</h4><p class="muted-text">${groupsOf(country.iso3).filter((g) => g.kind === 'bloc').map((g) => escape(groupName(g, lang)) + (groupNote(g, lang) ? ` — ${escape(groupNote(g, lang)!)}` : '')).join('<br>')}</p>` : ''}</article></div></section>
-    ${contextSection(country)}`;
 }
 
 const macro = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)).replace('.', lang === 'ru' ? ',' : '.') + '%';
@@ -805,7 +926,7 @@ function contextSection(country: CountryEntry) {
     items.push(`<article class="ctx"><h3>${t().ctxGpr}</h3>${sparkline(country.gpr.values)}
       <p class="muted-text small">${t().ctxGprNote(country.gpr.ratio_12m.toFixed(1).replace('.', lang === 'ru' ? ',' : '.'), country.gpr.latest_month)}</p></article>`);
   }
-  return items.length ? `<section class="section"><div class="section-head"><h2>${t().ctxTitle}</h2><p>${t().ctxLead}</p></div><div class="ctx-grid">${items.join('')}</div></section>` : '';
+  return items.length ? `<section class="section" id="context"><div class="section-head"><h2>${t().ctxTitle}</h2><p>${t().ctxLead}</p></div><div class="ctx-grid">${items.join('')}</div></section>` : '';
 }
 
 function formatElectionDate(value: string, precision: 'day' | 'month' | 'year') {
@@ -824,7 +945,7 @@ function seasonChart(months: number[]) {
 function hazardCard(type: string, h: HazardSummary) {
   const entry = typeEntry(type);
   const events = h.events.slice(0, 6).map((e) => `<li><span class="dot ${e.alert === 'Red' ? 'red' : 'orange'}"></span>
-    <span class="ev-name">${escape(e.name || typeLabel(entry))}</span>
+    <span class="ev-title">${escape(e.name || typeLabel(entry))}</span>
     <span class="ev-meta">${e.month ? t().months[e.month - 1] + ' ' : ''}${e.year}${(lang === 'ru' ? e.region_ru : e.region_en) ? ' · ' + escape((lang === 'ru' ? e.region_ru : e.region_en)!) : ''}${e.severity ? ' · ' + escape(e.severity) : ''}</span></li>`).join('');
   const regions = (h.regions ?? []).slice(0, 6).map((r) => `${escape(lang === 'ru' ? r.ru : r.en)} (${r.n})`).join(', ');
   return `<article class="hazard-card"><div class="hazard-head"><h3>${escape(typeLabel(entry))}</h3>
@@ -1141,7 +1262,16 @@ root.addEventListener('click', (event) => {
   const groupKey = target.closest<HTMLElement>('[data-group]')?.dataset.group;
   if (groupKey) { selectedGroup = groupKey; store('geointel.group', groupKey); render(); return; }
   const h = target.closest<HTMLElement>('[data-horizon]')?.dataset.horizon as HorizonKey | undefined;
-  if (h) { horizon = h; store('geointel.horizon', h); render(); return; }
+  if (h) {
+    horizon = h; store('geointel.horizon', h);
+    const events = root.querySelector<HTMLElement>('#events');
+    const country = byIso().get(selected);
+    if (events && country && currentPage() === 'country') {
+      events.outerHTML = eventsSection(country);
+      root.querySelector<HTMLElement>(`#events [data-horizon="${h}"]`)?.focus();
+    } else render();
+    return;
+  }
   if (target.closest('[data-lang]')) { lang = lang === 'ru' ? 'en' : 'ru'; store('geointel.lang', lang); render(); return; }
   if (target.closest('[data-retry]')) void start();
 });

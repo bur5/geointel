@@ -75,3 +75,12 @@ export function humanitarianCard(s: Severity | null | undefined, lang: Lang, esc
     <div class="alert-grid">${col('residents')}${col('travel')}${col('business')}${col('relocation')}</div>
     <p class="muted-text small">${t.source}</p></section>`;
 }
+
+/** One line for the "going on now" shelf of a country page; the full card stays below. */
+export function humanitarianLine(s: Severity | null | undefined, lang: Lang) {
+  if (!s) return null;
+  const t = T[lang];
+  const b = band(s);
+  const num = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', lang === 'ru' ? ',' : '.');
+  return { band: b, title: t.title, state: t.bands[b], text: t.lead(s.crisis || '—', num(s.score), s.category || t.bands[b]) };
+}
