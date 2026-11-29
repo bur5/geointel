@@ -231,8 +231,6 @@ export function dangerScale(level: number, lang: Lang) {
     `<span class="step${n === level ? ' on' : ''}"><i class="sw-d${n}"></i><small>${n}</small></span>`).join('')}</span>`;
 }
 
-export const dangerMeaning = (level: number, lang: Lang) => dangerTexts(level, lang).meaning;
-export const trendText = (info: DangerInfo, lang: Lang) => H[lang].trend[info.trend.direction];
 
 export function trendChip(info: DangerInfo, lang: Lang) {
   return `<span class="trend-chip trend-${info.trend.direction}" title="${H[lang].trendNote}">${H[lang].trend[info.trend.direction]}</span>`;

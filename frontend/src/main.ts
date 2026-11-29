@@ -132,7 +132,6 @@ const travelOf = (c: CountryEntry) => { const v = travelVerdict(c, labelOf, lang
 const businessOf = (c: CountryEntry) => { const v = businessVerdict(c, labelOf, lang, hazardsData); return { ...v, level: floorLevel(v.level, c) }; };
 const viewVerdict = (c: CountryEntry): Verdict => (eventType === 'view_travel' ? travelOf(c) : businessOf(c));
 const viewKind = () => (eventType === 'view_travel' ? 'travel' : 'business') as 'travel' | 'business';
-const dangerLevelOf = (c: CountryEntry) => dangerOf(c)?.level ?? 0;
 // Map colour: the higher of the two assessments (1.20.0+); the GeoIntel level with older data.
 const mapLevelOf = (c: CountryEntry) => { const d = dangerOf(c); return d ? (d.map_level ?? d.level) : 0; };
 /** "Conflict (GeoIntel) 3 · for visitors (ministries) 4 · colour from the ministries" for tooltips. */

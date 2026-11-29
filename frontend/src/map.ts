@@ -16,9 +16,6 @@ const path = geoPath(project);
 // Map shape key: ISO numeric id, or the shape name when the atlas has no id (e.g. Kosovo).
 const shapeKey = (country: { id?: string | number; properties: Place }) =>
   country.id != null ? String(country.id) : 'name:' + country.properties.name;
-export const shapeNames = new Map(geography.features
-  .filter((country) => country.properties.name !== 'Antarctica')
-  .map((country) => [shapeKey(country), country.properties.name]));
 
 export function drawMap(
   container: HTMLElement,

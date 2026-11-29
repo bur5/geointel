@@ -14,7 +14,7 @@ import csv
 import io
 import math
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date, timedelta
 
 IODA_URLS = (
@@ -128,26 +128,6 @@ def firms_cells(text: str) -> dict[str, int]:
     return cells
 
 
-def firms_counts(text: str, locate: Callable[[float, float], str | None]) -> dict[str, int]:
-    """Fire detections per country; locations are snapped to a 0.25° grid for speed."""
-    counts: dict[str, int] = defaultdict(int)
-    cells: dict[tuple[int, int], str | None] = {}
-    reader = csv.DictReader(io.StringIO(text))
-    for row in reader:
-        try:
-            lat, lon = float(row["latitude"]), float(row["longitude"])
-        except (KeyError, ValueError):
-            continue
-        if str(row.get("confidence", "")).lower() in ("l", "low"):
-            continue
-        cell = (round(lat * 4), round(lon * 4))
-        if cell not in cells:
-            cells[cell] = locate(cell[0] / 4, cell[1] / 4)
-        if cells[cell]:
-            counts[cells[cell]] += 1
-    return dict(counts)
-
-
 # --------------------------------------------------------------------------------------
 # Military aircraft (ADS-B)
 
@@ -194,11 +174,6 @@ BOX_COUNTRIES = {
 # Date helpers
 
 
-def weekly_windows(today: date, weeks: int) -> list[tuple[date, date]]:
-    end = today - timedelta(days=today.weekday() + 1)  # last complete Mon–Sun week
-    return [(end - timedelta(days=7 * i + 6), end - timedelta(days=7 * i)) for i in range(weeks)]
-
-
 # --------------------------------------------------------------------------------------
 # GDELT DOC timelines
 
@@ -228,10 +203,6 @@ def fx_rates(payload: Mapping) -> dict[str, float]:
     if payload.get("result") != "success":
         return {}
     return {k: float(v) for k, v in (payload.get("rates") or {}).items() if v}
-
-
-def currency_of(iso3: str) -> str | None:
-    return _CURRENCIES.get(iso3) or None
 
 
 def fx_change(history: Mapping[str, Mapping[str, float]], code: str, today: date) -> dict | None:

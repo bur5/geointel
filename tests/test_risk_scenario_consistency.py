@@ -45,3 +45,17 @@ def test_display_words_and_numbers():
     assert scenarios.display({**item, "key": "x", "market_status": "matched"})["number"]
     assert len(scenarios.SHOWN) == 10
     assert set(scenarios.SHOWN) <= {s.key for s in scenarios.CATALOGUE}
+
+
+def test_expert_basis_number_has_the_wording_the_site_replaces():
+    """The site turns "Оценка GeoIntel: около N% в год" into a word for scenarios without an
+    exact number (frontend/src/views.ts, detailText). A new wording would leak the number."""
+    import re
+
+    ru = re.compile(r"Оценка GeoIntel: около [\d.,]+% в год")
+    en = re.compile(r"GeoIntel judgement: about [\d.,]+% a year")
+    for s in scenarios.CATALOGUE:
+        assert ru.search(s.expert_basis_ru), s.key
+        assert en.search(s.expert_basis_en), s.key
+        assert not re.search(r"\d+(?:[.,]\d+)?% в год", ru.sub("", s.expert_basis_ru)), s.key
+        assert not re.search(r"\d+(?:[.,]\d+)?% a year", en.sub("", s.expert_basis_en)), s.key
