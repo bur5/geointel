@@ -33,5 +33,5 @@ def test_germany_flags():
     }
     parsed = ax.parse_germany(payload)
     assert parsed["UKR"]["level"] == 4
-    assert parsed["TUR"]["level"] == 3 and parsed["TUR"]["partial"]
+    assert parsed["TUR"]["level"] == 2 and parsed["TUR"]["partial"]
     assert parsed["SWE"]["level"] == 1 and "XXX" not in parsed

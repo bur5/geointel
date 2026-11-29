@@ -119,6 +119,7 @@ jobs:
             data/site/regional.json
             data/trained.json
             data/site/regions/
+            data/site/internal/
             data/raw/manifest.json
 
       - name: Publish to risk-data branch
@@ -158,8 +159,10 @@ jobs:
           month=$(date -u +%Y-%m)
           if [ ! -f "forward/${month}-risk.json" ]; then
             mkdir -p forward
-            cp ../data/site/risk.json "forward/${month}-risk.json"
-            cp ../data/site/signals.json "forward/${month}-signals.json"
+            # The full model output (with the numbers the site withholds), kept only so that
+            # the forward check can score the model; not what the site shows.
+            cp ../data/site/internal/risk-full.json "forward/${month}-risk.json"
+            cp ../data/site/internal/signals-full.json "forward/${month}-signals.json"
           fi
           [ -f ../data/trained.json ] && mkdir -p models && cp ../data/trained.json models/trained.json
           [ -f ../data/site/regional.json ] && cp ../data/site/regional.json latest/regional.json

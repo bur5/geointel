@@ -242,8 +242,11 @@ export function trendChip(info: DangerInfo, lang: Lang) {
 const W = {
   ru: {
     model: 'Конфликт (модель GeoIntel)', visitors: 'Для приезжих (медиана МИДов)', noData: 'нет данных',
+    whose: 'Оценка МИДов США, Великобритании, Канады и Германии для их собственных граждан. Для граждан других стран риски могут быть другими (например, риск задержания).',
+    spread: (lo: number, hi: number) => `мнения МИДов: от ${lo} до ${hi}`,
+    reasons: 'Причины по текстам МИДов',
     byMinistries: 'Цвет на карте — по оценке МИДов (она выше нашей).',
-    ministriesInfo: (n: number, d: string) => `${n} ${n === 1 ? 'МИД' : 'МИДов'}${d ? `, обновлено ${d}` : ''}`,
+    ministriesInfo: (n: number, d: string) => `${n} ${n === 1 ? 'МИД' : n < 5 ? 'МИДа' : 'МИДов'}${d ? `, обновлено ${d}` : ''}`,
     ministriesFew: (n: number) => n ? `рекомендация только одного МИДа: этого мало для оценки` : 'рекомендаций МИДов нет',
     why: (l: number) => `Почему уровень ${l}`,
     whyLead: 'Уровень ставится по самой тяжёлой угрозе. Остальное — для полноты картины.',
@@ -253,10 +256,13 @@ const W = {
     ministriesTitle: 'Что говорят министерства иностранных дел',
     of4: (n: number) => `${n} из 4`,
     noMinistries: 'Рекомендаций министерств для этой страны нет.',
-    regionChip: (names: string, l: number, share: string) => `${names} — уровень ${l}${share ? ` (${share} населения)` : ''}`,
+    regionChip: (names: string, l: number, share: string) => `В отдельных регионах до ${l}: ${names}${share ? ` (там живёт ${share} населения)` : ''}`,
   },
   en: {
     model: 'Conflict (GeoIntel model)', visitors: 'For visitors (median of foreign ministries)', noData: 'no data',
+    whose: 'The assessment of the US, UK, Canadian and German foreign ministries for their own citizens. For citizens of other countries the risks may differ (for example, the risk of detention).',
+    spread: (lo: number, hi: number) => `ministries range from ${lo} to ${hi}`,
+    reasons: 'Reasons in the ministry texts',
     byMinistries: "Map colour from the ministries' assessment (it is higher than ours).",
     ministriesInfo: (n: number, d: string) => `${n} ${n === 1 ? 'ministry' : 'ministries'}${d ? `, updated ${d}` : ''}`,
     ministriesFew: (n: number) => n ? 'advice from only one ministry: too little for an assessment' : 'no foreign-ministry advice',
@@ -268,7 +274,7 @@ const W = {
     ministriesTitle: 'What foreign ministries say',
     of4: (n: number) => `${n} of 4`,
     noMinistries: 'No foreign-ministry advice for this country.',
-    regionChip: (names: string, l: number, share: string) => `${names} — level ${l}${share ? ` (${share} of the population)` : ''}`,
+    regionChip: (names: string, l: number, share: string) => `In some regions up to ${l}: ${names}${share ? ` (home to ${share} of the population)` : ''}`,
   },
 };
 
@@ -288,9 +294,14 @@ export function levelHero(info: DangerInfo, lang: Lang, pct: (p: number) => stri
       ? (info.divergence > 0 ? h.divergenceUp(info.ministry_median, info.model_level) : h.divergenceDown(info.ministry_median, info.model_level)) : '',
   ].filter(Boolean).map((n) => `<p class="note-line">${esc(n)}</p>`).join('');
   const tr = info.travel;
+  // A wide spread of ministry opinions is shown as a range next to the median (Fable round 7, #7).
+  const levels = info.ministries.map((m) => m.level);
+  const spread = levels.length >= 2 && Math.max(...levels) - Math.min(...levels) >= 2 ? w.spread(Math.min(...levels), Math.max(...levels)) : '';
   const day = (d: string) => { const x = new Date(d + 'T00:00:00Z'); return isNaN(x.getTime()) ? d : new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(x); };
   const travel = tr ? `<div class="lh-travel"><span class="muted-text">${w.visitors}</span>
-      ${tr.status === 'ok' && tr.level ? `<div class="lh-travel-value">${dangerTile(tr.level, lang, 'md')}<strong>${w.of4(tr.level)}</strong></div><span class="muted-text small">${esc(w.ministriesInfo(tr.ministries, tr.updated ? day(tr.updated) : ''))}</span>`
+      ${tr.status === 'ok' && tr.level ? `<div class="lh-travel-value">${dangerTile(tr.level, lang, 'md')}<strong>${w.of4(tr.level)}</strong></div><span class="muted-text small">${esc(w.ministriesInfo(tr.ministries, tr.updated ? day(tr.updated) : ''))}${spread ? ` · ${esc(spread)}` : ''}</span>
+        ${info.foreigners.length ? `<span class="muted-text small">${w.reasons}: ${esc(info.foreigners.map((f) => (lang === 'ru' ? f.ru : f.en)).join(', '))}</span>` : ''}
+        <span class="muted-text small lh-whose">${w.whose}</span>`
         : `<strong class="lh-nodata">${w.noData}</strong><span class="muted-text small">${esc(w.ministriesFew(tr.ministries))}</span>`}
     </div>` : '';
   return `<section class="level-hero danger-l${info.level}" id="alert-card" aria-labelledby="level-h">
