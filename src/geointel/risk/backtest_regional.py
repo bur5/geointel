@@ -28,6 +28,8 @@ def region_years(
         lambda: {"s12": 0.0, "s90": 0.0, "o12": 0.0, "o90": 0.0}
     )
     for c in cells:
+        if c.get("imprecise"):
+            continue
         y, m = int(c["month"][:4]), int(c["month"][5:7])
         if y not in years:
             continue

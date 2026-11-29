@@ -34,3 +34,41 @@ def test_anomaly_checks():
     assert any(f["kind"] == "regime_inversion" and f["iso3"] == "USA" for f in found)
     assert any(f["kind"] == "probability_jump" and f["iso3"] == "USA" for f in found)
     assert not any(f.get("iso3") == "NOR" for f in found)
+
+
+def test_region_over_country_and_imprecise_share():
+    levels = {"AAA": {"r1": {"deaths_12m": 80}, "r2": {"deaths_12m": 40}}, "BBB": {}}
+    totals = {
+        "AAA": {"deaths_12m": 100.0, "imprecise": 0.0},
+        "BBB": {"deaths_12m": 60.0, "imprecise": 30.0},
+    }
+    found = anomalies.check({"countries": []}, {}, None, None, None, levels, totals)
+    kinds = {(f["kind"], f.get("iso3")) for f in found}
+    assert ("region_over_country", "AAA") in kinds
+    assert ("imprecise_share", "BBB") in kinds
+
+
+def test_imprecise_events_kept_out_of_regions():
+    from datetime import date
+
+    from geointel.risk.sources import ucdp_ged
+
+    items = [
+        {
+            "iso3": "AAA",
+            "lat": None,
+            "lon": None,
+            "month": "2026-10",
+            "type": 1,
+            "deaths": 30.0,
+            "imprecise": True,
+        },
+        {"iso3": "AAA", "lat": 1.0, "lon": 2.0, "month": "2026-10", "type": 1, "deaths": 10.0},
+    ]
+    totals = ucdp_ged.country_totals(items, date(2026, 11, 28))
+    assert totals["AAA"] == {"deaths_12m": 40.0, "imprecise": 30.0}
+    seen = []
+    ucdp_ged.region_levels(
+        items, lambda c, la, lo: seen.append((la, lo)) or None, date(2026, 11, 28)
+    )
+    assert seen == [(1.0, 2.0)]

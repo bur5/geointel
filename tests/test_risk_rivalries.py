@@ -26,4 +26,7 @@ def test_country_level_events_are_not_placed_in_regions():
         "2,2026,48.0,37.8,30,Ukraine,2026-10-02,1,1\n"
     )
     cells = ucdp_ged.cells(text, 2025)
-    assert len(cells) == 1 and cells[0]["deaths"] == 30
+    precise = [c for c in cells if not c.get("imprecise")]
+    assert len(precise) == 1 and precise[0]["deaths"] == 30
+    loose = [c for c in cells if c.get("imprecise")]
+    assert len(loose) == 1 and loose[0]["deaths"] == 500 and loose[0]["lat"] is None

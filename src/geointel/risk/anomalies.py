@@ -13,6 +13,9 @@ from statistics import median
 
 # Liberal democracies should not carry the coup risk of closed autocracies.
 REGIME_KEY = "coup_attempt"
+# Deaths located only to the country: reported when they are a large share of a real total.
+IMPRECISE_SHARE = 0.3
+IMPRECISE_MIN_DEATHS = 25
 
 
 def _p(country: Mapping, risk: str, horizon: str = "1y") -> float | None:
@@ -27,6 +30,8 @@ def check(
     previous_snapshot: Mapping | None = None,
     previous_signals: Mapping | None = None,
     regimes: Mapping[str, Mapping] | None = None,
+    conflict_levels: Mapping[str, Mapping[str, Mapping]] | None = None,
+    ged_totals: Mapping[str, Mapping[str, float]] | None = None,
 ) -> list[dict]:
     """A list of findings: {"kind", "iso3" (optional), "ru", "en"}."""
     found: list[dict] = []
@@ -131,7 +136,40 @@ def check(
                     }
                 )
 
-    # 6. Sources that failed today.
+    # 6. Conflict deaths placed in regions add up to more than the country's own total, or a
+    # large share of a country's deaths has no place finer than the country (Fable round 6:
+    # the 1.18.1 error put country-centroid events in one region).
+    for iso3, total in (ged_totals or {}).items():
+        all_deaths = total.get("deaths_12m", 0.0)
+        in_regions = sum(
+            float(r.get("deaths_12m", 0))
+            for r in ((conflict_levels or {}).get(iso3) or {}).values()
+        )
+        if in_regions > all_deaths + 1:
+            found.append(
+                {
+                    "kind": "region_over_country",
+                    "iso3": iso3,
+                    "ru": f"в регионах {in_regions:.0f} погибших за 12 месяцев, "
+                    f"а во всей стране {all_deaths:.0f}",
+                    "en": f"{in_regions:.0f} deaths in regions in 12 months, "
+                    f"but {all_deaths:.0f} in the whole country",
+                }
+            )
+        share = total.get("imprecise", 0.0) / all_deaths if all_deaths else 0.0
+        if all_deaths >= IMPRECISE_MIN_DEATHS and share >= IMPRECISE_SHARE:
+            found.append(
+                {
+                    "kind": "imprecise_share",
+                    "iso3": iso3,
+                    "ru": f"{share:.0%} погибших за 12 месяцев известны только с точностью "
+                    "до страны: в регионах они не учтены",
+                    "en": f"{share:.0%} of deaths in 12 months are located only to the country: "
+                    "they are not counted in regions",
+                }
+            )
+
+    # 7. Sources that failed today.
     for source in snapshot.get("sources", []):
         if source.get("status") == "failed":
             found.append(

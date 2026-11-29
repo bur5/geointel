@@ -38,7 +38,7 @@ def links(html: str) -> dict[str, str | None]:
     }
 
 
-CELLS_VERSION = 3  # 3: events located only to the country centroid are left out (1.18.1)
+CELLS_VERSION = 4  # 3: country-centroid events left out (1.18.1); 4: kept as "imprecise" rows
 # GED where_prec: 1 exact place … 4 first-level region, 5 estimated region, 6 country,
 # 7 international waters or air space. Events of precision 6–7 carry the coordinates of the
 # country's centre, which piled every unlocated death in Ukraine into Cherkasy (72,885 in 12
@@ -62,10 +62,9 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
         if year < min_year:
             continue
         try:
-            if int(row.get("where_prec") or 1) > MAX_PRECISION:
-                continue
+            imprecise = int(row.get("where_prec") or 1) > MAX_PRECISION
         except ValueError:
-            pass
+            imprecise = False
         event_id = str(row.get("id") or "").strip()
         if seen is not None and event_id:
             if event_id in seen:
@@ -79,11 +78,35 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
             kind = int(row.get("type_of_violence") or STATE_BASED)
         except ValueError:
             kind = STATE_BASED
-        acc[(code, round(lat, 1), round(lon, 1), month, kind)] += deaths
-    return [
-        {"iso3": c, "lat": la, "lon": lo, "month": m, "type": k, "deaths": round(d, 1)}
-        for (c, la, lo, m, k), d in acc.items()
-    ]
+        if imprecise:
+            # Located only to the country: never placed in a region (1.18.1), but kept so
+            # that the country total and the share of such events can be checked.
+            acc[(code, None, None, month, kind)] += deaths
+        else:
+            acc[(code, round(lat, 1), round(lon, 1), month, kind)] += deaths
+    out = []
+    for (c, la, lo, m, k), d in acc.items():
+        row = {"iso3": c, "lat": la, "lon": lo, "month": m, "type": k, "deaths": round(d, 1)}
+        if la is None:
+            row["imprecise"] = True
+        out.append(row)
+    return out
+
+
+def country_totals(items: Iterable[Mapping], today: date) -> dict[str, dict[str, float]]:
+    """iso3 -> deaths in the last 12 months (all events) and those located only to the
+    country, for the daily oddity checks."""
+    out: dict[str, dict[str, float]] = defaultdict(lambda: {"deaths_12m": 0.0, "imprecise": 0.0})
+    for item in items:
+        y, m = int(item["month"][:4]), int(item["month"][5:7])
+        age = (today.year - y) * 12 + today.month - m
+        if age >= 12 or age < 0:
+            continue
+        deaths = float(item["deaths"])
+        out[item["iso3"]]["deaths_12m"] += deaths
+        if item.get("imprecise"):
+            out[item["iso3"]]["imprecise"] += deaths
+    return dict(out)
 
 
 def read_zip_csv(payload: bytes) -> str:
@@ -159,7 +182,7 @@ def region_levels(
         # Months back from the current one: 0..11 is twelve months, 0..2 three months
         # (the windows were one month too long before 1.10.0, Fable round 4 #6).
         age = (today.year - y) * 12 + today.month - m
-        if age >= 12 or age < 0:
+        if age >= 12 or age < 0 or item.get("imprecise"):
             continue
         found = locate(item["iso3"], item["lat"], item["lon"])
         if not found:

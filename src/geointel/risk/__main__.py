@@ -849,6 +849,8 @@ def main(argv: list[str] | None = None) -> int:
     signals["model_version"] = MODEL_VERSION
     regional = {}
     home_deaths = None
+    conflict_levels: dict = {}
+    ged_totals: dict = {}
     if extras.get("region_index") is not None:
         from geointel.risk import popgrid as popgrid_mod
         from geointel.risk.regional import build_regional
@@ -856,7 +858,6 @@ def main(argv: list[str] | None = None) -> int:
 
         grid = popgrid_mod.load(_cache_dirs()[0] / popgrid_mod.FILE)
         print(f"[regional] population grid: {'GHSL' if grid else 'missing, cities used'}")
-        conflict_levels = {}
         ged_payload = extras.get("ged")
         if ged_payload:
             from geointel.risk.sources import ucdp_ged
@@ -878,6 +879,9 @@ def main(argv: list[str] | None = None) -> int:
                 extras["region_index"].locate,
                 now.date(),
                 grid.regions if grid else None,
+            )
+            ged_totals = ucdp_ged.country_totals(
+                [*ged_payload.get("annual", []), *ged_payload.get("candidate", [])], now.date()
             )
             home_deaths = {
                 code: float(sum(r.get("deaths_12m", 0) for r in regions.values()))
@@ -966,6 +970,8 @@ def main(argv: list[str] | None = None) -> int:
         previous,
         json.loads(prev_signals_path.read_text()) if prev_signals_path.is_file() else None,
         extras.get("regimes"),
+        conflict_levels,
+        ged_totals,
     )
     from geointel.risk import source_checks
 
