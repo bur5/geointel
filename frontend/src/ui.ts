@@ -6,6 +6,8 @@ const THEMES: Theme[] = ['light', 'dark', 'newyear'];
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
+export const themeSaved = () => { const t = safeGet('geointel.theme') as Theme | null; return !!t && THEMES.includes(t); };
+
 export function currentTheme(): Theme {
   const saved = safeGet('geointel.theme') as Theme | null;
   if (saved && THEMES.includes(saved)) return saved;
@@ -15,18 +17,18 @@ export function currentTheme(): Theme {
 export function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'light' ? '#f3f5f7' : theme === 'dark' ? '#0e141b' : '#0b1426';
+  if (meta) meta.content = theme === 'light' ? '#ffffff' : theme === 'dark' ? '#18212b' : '#12223f';
 }
 
-export function nextTheme(theme: Theme): Theme {
-  const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-  safeSet('geointel.theme', next);
-  return next;
+/** Remembers an explicit choice; without one the theme follows the system setting. */
+export function setTheme(theme: Theme): Theme {
+  safeSet('geointel.theme', theme);
+  return theme;
 }
 
 const THEME_LABEL = {
-  ru: { light: 'Светлая тема', dark: 'Тёмная тема', newyear: 'Новогодняя тема' },
-  en: { light: 'Light theme', dark: 'Dark theme', newyear: 'New Year theme' },
+  ru: { light: 'Светлая', dark: 'Тёмная', newyear: 'Новогодняя', group: 'Тема оформления' },
+  en: { light: 'Light', dark: 'Dark', newyear: 'New Year', group: 'Colour theme' },
 };
 const ICON: Record<Theme, string> = {
   light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
@@ -34,9 +36,11 @@ const ICON: Record<Theme, string> = {
   newyear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.8 12 6l2.5-2.2M9.5 20.2 12 18l2.5 2.2"/></svg>',
 };
 
-export function themeButton(theme: Theme, lang: Lang) {
-  const label = THEME_LABEL[lang][theme];
-  return `<button type="button" class="icon-button" data-theme-cycle title="${label}" aria-label="${label}">${ICON[theme]}</button>`;
+/** Three-way theme switch: light, dark, New Year. Labels hide on narrow screens, icons stay. */
+export function themeSwitch(theme: Theme, lang: Lang) {
+  const l = THEME_LABEL[lang];
+  return `<div class="theme-switch" role="group" aria-label="${l.group}">${THEMES.map((k) =>
+    `<button type="button" data-theme-set="${k}" aria-pressed="${k === theme}" title="${l[k]}">${ICON[k]}<span class="theme-label">${l[k]}</span></button>`).join('')}</div>`;
 }
 
 // ------------------------------------------------------------------ country search

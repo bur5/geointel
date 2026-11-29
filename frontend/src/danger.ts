@@ -13,6 +13,7 @@ export interface DangerInfo {
   ministry_median: number | null; raised_by_ministries: boolean; divergence: number | null;
   foreigners: { key: string; ru: string; en: string }[];
   trend: { direction: 'up' | 'flat' | 'down'; ratio: number; risk?: string | null };
+  regional?: { median: number; max: number; max_regions: { code: string; en: string; ru: string }[]; max_population_share: number | null };
 }
 
 interface LevelText { name: string; meaning: string; residents: string[]; travel: string[]; business: string[]; relocation: string[] }
@@ -216,6 +217,20 @@ export const dangerTexts = (level: number, lang: Lang) => (lang === 'ru' ? RU : 
 export function dangerBadge(level: number, lang: Lang) {
   return `<span class="danger-badge danger-${level}"><b>${level}</b>${dangerName(level, lang)}</span>`;
 }
+
+/** The level number alone, as a small coloured tile (the name goes in the accessible label). */
+export function dangerTile(level: number, lang: Lang, size: 'sm' | 'md' = 'sm') {
+  return `<span class="danger-tile danger-${level} tile-${size}" role="img" aria-label="${H[lang].title} ${level}: ${dangerName(level, lang)}">${level}</span>`;
+}
+
+/** Five-step scale with the current level raised, as on the map and in lists. */
+export function dangerScale(level: number, lang: Lang) {
+  return `<span class="danger-scale" role="img" aria-label="${H[lang].title} ${level} / 5">${[1, 2, 3, 4, 5].map((n) =>
+    `<span class="step${n === level ? ' on' : ''}"><i class="sw-d${n}"></i><small>${n}</small></span>`).join('')}</span>`;
+}
+
+export const dangerMeaning = (level: number, lang: Lang) => dangerTexts(level, lang).meaning;
+export const trendText = (info: DangerInfo, lang: Lang) => H[lang].trend[info.trend.direction];
 
 export function trendChip(info: DangerInfo, lang: Lang) {
   return `<span class="trend-chip trend-${info.trend.direction}" title="${H[lang].trendNote}">${H[lang].trend[info.trend.direction]}</span>`;
