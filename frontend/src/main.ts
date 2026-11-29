@@ -13,7 +13,7 @@ import { lensesPage, surveyAnswer } from './lensesView';
 import type { ChainEvent } from './chains';
 import { dictionaries } from './i18n';
 import { drawCountryMap, drawMap, neighboursOf } from './map';
-import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationVerdict, spillover, travelVerdict } from './insights';
+import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationRegional, relocationVerdict, spillover, travelVerdict } from './insights';
 import { alertCard } from './alerts';
 import { fillRegional } from './regionalView';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
@@ -750,7 +750,7 @@ function audienceTiles(country: CountryEntry) {
     <article class="verdict aud relocation"><h3>${c.who.relocation}</h3><div class="aud-verdict">${relocBadge(parts[1].level)}</div>
       ${list(texts ? dangerTexts(parts[1].level, lang).relocation.slice(0, 2) : [])}${why(`${parts.map((p) => `<div class="reloc-part"><h4 class="sub">${escape(relocationHorizon(p.horizon, lang))}</h4>
         <span class="level level-${levelClass(p.level)}"><b>${p.level}</b>${escape(relocationLevelLabel(p.level, lang))}</span><ul>${p.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul></div>`).join('')}
-        ${relocationPolicy(country.iso3)}<p class="muted-text small">${escape(relocationNote(lang))}</p>`)}</article>
+        ${relocationHazards(country)}${relocationPolicy(country.iso3)}<p class="muted-text small">${escape(relocationNote(lang))}</p>`)}</article>
   </div>`;
 }
 
@@ -938,6 +938,12 @@ function relocationParts(country: CountryEntry) {
     .map((a) => ({ title: lang === 'ru' ? s.title_ru : s.title_en, role: a.role, horizons: s.horizons as Record<string, { p: number }>,
       text: (h: '1y' | '5y' | '10y') => scenarioText(s, h, lang).text })));
   return relocationVerdict(country, scen, labelOf, lang).map((p) => (p.horizon === 'short' ? { ...p, level: floorLevel(p.level, country) } : p));
+}
+
+function relocationHazards(country: CountryEntry) {
+  const r = relocationRegional(country, hazardsData, labelOf, lang, t().months);
+  if (!r.notes.length) return '';
+  return `<div class="reloc-part"><p class="small">${escape(r.lead)}</p><ul>${r.notes.map((n) => `<li>${escape(n)}</li>`).join('')}</ul></div>`;
 }
 
 function relocationPolicy(iso3: string) {

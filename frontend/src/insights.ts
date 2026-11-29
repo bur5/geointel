@@ -220,7 +220,9 @@ const R = {
     scenario: (title: string, role: string, p: string, h: string) => `Сценарий «${title}» (${role}): ${p} ${h}.`,
     roles: { party: 'страна — сторона', frontline: 'страна на передовой', ally: 'союзник сторон', economic: 'экономическая связь' } as Record<string, string>,
     calm: 'Существенных рисков на этом горизонте по имеющимся данным не видно.',
-    note: 'Долгий срок — это не только войны: учитываются перевороты, политические и экономические кризисы и стихийные бедствия. Для визы, налогов и стоимости жизни нужны отдельные источники.',
+    elevated: (name: string) => `${name}: повышенный риск — заметно выше среднего по миру (точной вероятности нет: модель здесь не точнее простого правила).`,
+    regionalLead: 'Стихийные бедствия бьют по регионам, а не по всей стране: это повод выбрать регион, а не отказаться от страны.',
+    note: 'Долгий срок — это не только войны: учитываются перевороты, политические и экономические кризисы; стихийные бедствия показаны по регионам. Для визы, налогов и стоимости жизни нужны отдельные источники.',
   },
   en: {
     levels: ['', 'Suitable for a move', 'Possible, with a plan B', 'Serious risks', 'Not advised'],
@@ -232,21 +234,32 @@ const R = {
     scenario: (title: string, role: string, p: string, h: string) => `Scenario "${title}" (${role}): ${p} ${h}.`,
     roles: { party: 'the country is a party', frontline: 'front-line country', ally: 'ally of the parties', economic: 'economic link' } as Record<string, string>,
     calm: 'No significant risks at this horizon in the available data.',
-    note: 'A long stay is not only about war: coups, political and economic crises and natural hazards are included. Visas, taxes and living costs need separate sources.',
+    elevated: (name: string) => `${name}: elevated risk, well above the world average (no exact probability: the model is not more accurate than a simple rule here).`,
+    regionalLead: 'Natural hazards strike regions, not the whole country: a reason to choose the region, not to rule out the country.',
+    note: 'A long stay is not only about war: coups, political and economic crises are included; natural hazards are shown by region. Visas, taxes and living costs need separate sources.',
   },
 };
 
 const RELOCATION_RISKS: [string, number[]][] = [
-  // risk type, thresholds for levels 2 / 3 / 4 at the given horizon
+  // risk type, thresholds for levels 2 / 3 / 4 at the given horizon. Natural hazards are not
+  // here: they strike regions, so they are named by region (relocationRegional) and never
+  // make a whole country unsuitable (an earthquake somewhere in the USA within 5 years is
+  // near-certain, which says nothing about Iowa).
   ['interstate_conflict', [0.05, 0.15, 0.4]],
   ['internal_armed_conflict', [0.05, 0.2, 0.5]],
   ['coup_attempt', [0.05, 0.2, 0.5]],
   ['political_crisis', [0.1, 0.3, 0.6]],
   ['economic_crisis', [0.1, 0.3, 0.6]],
-  ['major_earthquake', [0.3, 0.7, 1.1]],
-  ['tropical_cyclone', [0.5, 0.9, 1.1]],
 ];
 const HORIZON_KEY = { short: '1y', mid: '5y', long: '10y' } as const;
+
+/** Natural hazards for a move: named by region and season, never raising the country verdict. */
+export function relocationRegional(
+  country: CountryEntry, hazards: HazardDetails | undefined, label: (key: string) => string,
+  lang: Lang, monthNames: string[], now = new Date(),
+): { lead: string; notes: string[] } {
+  return { lead: R[lang].regionalLead, notes: regionalNotes(country, hazards, label, lang, monthNames, now) };
+}
 
 export const relocationLevelLabel = (level: Level, lang: Lang) => R[lang].levels[level];
 export const relocationNote = (lang: Lang) => R[lang].note;
@@ -266,6 +279,14 @@ export function relocationVerdict(
     for (const [key, limits] of RELOCATION_RISKS) {
       const risk = country.risks[key];
       if (!risk || risk.active) continue;
+      // Numbers the site does not show are not used here either (1.17-1.20): interstate onset
+      // is a status only; coups and economic crises are a group without a percentage.
+      if (risk.display?.mode === 'status') continue;
+      if (risk.display?.mode === 'group') {
+        if (risk.display.group === 'elevated') { raise(2); reasons.push(t.elevated(label(key))); }
+        continue;
+      }
+      if (risk.hidden_horizons?.includes(hk) && horizon !== 'long') continue;
       // A hidden 10-year horizon (not checked) falls back to five years, labelled as such.
       const useMid = horizon === 'long' && !!risk.hidden_horizons?.includes(hk);
       const p = risk.horizons[useMid ? '5y' : hk]?.p;
