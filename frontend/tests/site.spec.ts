@@ -35,7 +35,7 @@ test('overview renders live snapshot with map and ranking', async ({ page }) => 
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Где в мире сейчас опаснее всего');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Где в мире опасно сейчас');
   await pickType(page, 'internal_armed_conflict');
   await expect(page.locator('#map path.country.active').first()).toBeVisible();
   await expect(page.locator('.ranking button')).not.toHaveCount(0);
@@ -146,7 +146,7 @@ test('warning signs: signals page, country section and backtest', async ({ page 
   await expect(page.locator('#alert-card')).toBeVisible();
   await shoot(page, 'country-ukraine-signals');
   await page.goto('/#accuracy');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Насколько мы точны');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Насколько нам можно верить');
   await expect(page.locator('.bt-chart path.bt-month')).toBeVisible();
   await expect(page.locator('svg.spark').first()).toBeVisible();
   await shoot(page, 'accuracy');
@@ -157,5 +157,75 @@ test('warning signs: signals page, country section and backtest', async ({ page 
   await page.getByRole('button', { name: 'Подготовить ответ' }).click();
   await expect(page.locator('#expert-output')).toHaveValue(/geointel-expert-answer-v1/);
   await shoot(page, 'lenses');
+  expect(errors).toEqual([]);
+});
+
+test('redesign: menu, themes, two assessments, scenario words, phones', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // Model 1.20.0 fields added to the fixture: a danger level with the ministries' median that
+  // sets the map colour, and a scenario display rule (word and range, no exact number).
+  const sig = JSON.parse(signals);
+  const iso = Object.keys(sig.countries)[0];
+  sig.countries[iso].danger = {
+    level: 3, model_level: 3, drivers: [{ risk: 'internal_armed_conflict', class: 'A', level: 3, active: true, intensity: 1 }],
+    ministries: [{ key: 'us', level: 4, url: null }, { key: 'uk', level: 4, url: null }], ministry_median: 4,
+    raised_by_ministries: false, divergence: null, foreigners: [], trend: { direction: 'up', ratio: 2.1, risk: 'internal_armed_conflict' },
+    travel: { level: 4, ministries: 2, updated: '2026-11-27', status: 'ok' }, map_level: 4, map_by: 'ministries',
+    regional: { median: 2, max: 3, max_regions: [], max_population_share: null, unplaced_share: 0.91 },
+  };
+  const sc = JSON.parse(scenarios);
+  sc.scenarios.forEach((s: { key: string; horizons: Record<string, { low: number; high: number }>; display?: unknown }, i: number) => {
+    s.display = {
+      shown: i < 3, number: false, note_ru: 'экспертная оценка, не проверена на истории', note_en: 'expert judgement, not checked against history',
+      horizons: Object.fromEntries(Object.entries(s.horizons).map(([h, v]) => [h, { word_ru: 'возможно', word_en: 'possible', low: v.low, high: v.high }])),
+    };
+  });
+  await page.route('**/data/signals.json', (route) => route.fulfill({ body: JSON.stringify(sig), contentType: 'application/json' }));
+  await page.route('**/data/scenarios.json', (route) => route.fulfill({ body: JSON.stringify(sc), contentType: 'application/json' }));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  // A visit remembered by an older version (GeoIntel level only) must not break "what changed";
+  // the colour moved by the ministries is labelled as such.
+  await page.evaluate((code) => localStorage.setItem('geointel.dangerVisit.v1', JSON.stringify({ at: '2026-11-01T00:00:00Z', levels: { [code]: 3 }, up: [] })), iso);
+  await page.reload();
+  await expect(page.locator('.level-changes li')).toHaveCount(1);
+  await expect(page.locator('.level-changes li')).toContainText('МИДы');
+  // Four sections in the menu; the rest stays reachable under "More".
+  await expect(page.locator('.main-nav > a')).toHaveCount(4);
+  await page.locator('.nav-more summary').click();
+  await expect(page.locator('.nav-more-panel a[href="#scenarios"]')).toBeVisible();
+  // Theme switch: remembered, applied to the page.
+  await page.locator('[data-theme-set="newyear"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'newyear');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'newyear');
+  await expect(page.locator('[data-theme-set="newyear"]')).toHaveAttribute('aria-pressed', 'true');
+  // Map colour follows the higher of the two assessments.
+  await expect(page.locator('#map path.country.d-4.by-mfa')).toHaveCount(1);
+  await shoot(page, 'redesign-home-newyear');
+  await page.locator('[data-theme-set="dark"]').click();
+  await page.evaluate((code) => localStorage.setItem('geointel.country', code), iso);
+  await page.goto('/#country');
+  await page.reload();
+  await expect(page.locator('.lh-travel')).toContainText('4 из 4');
+  await expect(page.locator('.level-hero')).toContainText('по оценке МИДов');
+  await expect(page.locator('.verdict')).toHaveCount(4);
+  await expect(page.locator('.level-hero')).not.toContainText('поднят');
+  await shoot(page, 'redesign-country-dark');
+  await page.goto('/#scenarios');
+  await expect(page.locator('.scenario-tabs button')).toHaveCount(3);
+  await expect(page.locator('.scenario-tabs button').first()).toContainText('возможно');
+  await expect(page.locator('#scenario-detail')).toContainText('Экспертная оценка, не проверена на истории');
+  // Phones: nothing wider than the screen.
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const hash of ['#overview', '#country', '#accuracy', '#method', '#signals', '#scenarios']) {
+    await page.goto('/' + hash);
+    await page.waitForTimeout(300);
+    const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(scroll, hash).toBeLessThanOrEqual(client + 1);
+  }
+  await page.goto('/#country');
+  await shoot(page, 'redesign-country-mobile');
   expect(errors).toEqual([]);
 });

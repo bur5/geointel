@@ -3,7 +3,7 @@
 import { geoArea, geoMercator, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
 import type { Lang } from './data';
-import { dangerBadge } from './danger';
+import { dangerBadge, dangerTile } from './danger';
 
 export interface RegionRow {
   code: string; en: string; ru: string; population: number; level: number;
@@ -54,6 +54,7 @@ const T = {
       major_earthquake: 'Сильные землетрясения', tsunami: 'Цунами', tropical_cyclone: 'Тропические циклоны',
       flood: 'Крупные наводнения', volcano: 'Извержения вулканов', drought: 'Засухи', wildfire: 'Лесные пожары',
     } as Record<string, string>,
+    unplaced: (p: string) => `${p} погибших за 12 месяцев UCDP указывает только с точностью до страны — в регионах они не учтены, поэтому уровни регионов могут быть занижены.`,
     source: 'Источники: границы регионов — Natural Earth; население — GeoNames (города от 15 000 жителей); события — USGS, GDACS, NOAA NCEI; вулканы — Smithsonian GVP.',
   },
   en: {
@@ -76,11 +77,10 @@ const T = {
       major_earthquake: 'Strong earthquakes', tsunami: 'Tsunamis', tropical_cyclone: 'Tropical cyclones',
       flood: 'Major floods', volcano: 'Volcanic eruptions', drought: 'Droughts', wildfire: 'Wildfires',
     } as Record<string, string>,
+    unplaced: (p: string) => `UCDP places ${p} of the conflict deaths of the last 12 months only to the country as a whole: they are not counted in any region, so regional levels may be understated.`,
     source: 'Sources: region borders — Natural Earth; population — GeoNames (cities of 15,000+); events — USGS, GDACS, NOAA NCEI; volcanoes — Smithsonian GVP.',
   },
 };
-
-const LEVEL_FILL = ['', '#cfe8d6', '#f3e3a1', '#f5b971', '#e57f73', '#9b2c2c'];
 
 function rewind(feature: Feature<MultiPolygon>): Feature<MultiPolygon> {
   // Natural Earth rings follow the GeoJSON (counter-clockwise) rule; d3 wants the opposite.
@@ -93,7 +93,7 @@ function rewind(feature: Feature<MultiPolygon>): Feature<MultiPolygon> {
 
 export async function fillRegional(
   root: HTMLElement, iso3: string, lang: Lang, pct: (p: number) => string, esc: (s: string) => string,
-  stillCurrent: () => boolean,
+  stillCurrent: () => boolean, unplacedShare?: number | null,
 ) {
   const node = root.querySelector<HTMLElement>('#regional');
   if (!node) return;
@@ -111,7 +111,7 @@ export async function fillRegional(
       : t.even,
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
-  const reasons = data.regions.filter((r) => r.reasons.length).slice(0, 8).map((r) => `<li><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(x.name ?? '', x.alert ?? '') : (lang === 'ru' ? x.reason_ru : x.reason_en) ?? '')).join('; ')}</li>`).join('');
+  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(x.name ?? '', x.alert ?? '') : (lang === 'ru' ? x.reason_ru : x.reason_en) ?? '')).join('; ')}</span></li>`).join('');
   const hazards = (Object.entries(data.hazards) as [string, RegionalCountry['hazards'][string]][]).map(([key, h]) => {
     const rows = h.regions.slice(0, 4).filter((r) => r.years > 0).map((r) => {
       const reg = byCode.get(r.code);
@@ -125,8 +125,8 @@ export async function fillRegional(
   const waves = data.regions.filter((r) => r.tsunami_max).sort((a, b) => b.tsunami_max!.height - a.tsunami_max!.height).slice(0, 3)
     .map((r) => `<li>${esc(name(r))}: ${esc(t.wave(String(r.tsunami_max!.height).replace('.', lang === 'ru' ? ',' : '.'), r.tsunami_max!.place, r.tsunami_max!.year))}</li>`).join('');
   node.innerHTML = `<div class="section-head"><h2>${t.title}</h2><p>${t.lead}</p></div>
-    <div class="regional-grid"><div class="regional-map">${geo ? '<svg viewBox="0 0 600 380" role="img"></svg>' : ''}</div>
-    <div class="regional-summary">${summary}${reasons ? `<ul>${reasons}</ul>` : ''}</div></div>
+    <div class="regional-grid"><div class="regional-map">${geo ? '<svg viewBox="0 0 600 380" role="img"></svg>' : ''}${unplacedShare != null && unplacedShare >= 0.3 ? `<p class="note-line unplaced">${esc(t.unplaced(pct(unplacedShare)))}</p>` : ''}</div>
+    <div class="regional-summary">${summary}${reasons ? `<ul class="region-reasons">${reasons}</ul>` : ''}</div></div>
     ${hazards ? `<h3 class="sub">${t.often}</h3><div class="regional-hazards">${hazards}</div>` : ''}
     ${volcanoes ? `<h3 class="sub">${t.volcanoes}</h3><ul>${volcanoes}</ul>` : ''}
     ${waves ? `<h3 class="sub">${t.tsunami}</h3><ul>${waves}</ul>` : ''}
@@ -137,11 +137,11 @@ export async function fillRegional(
     const collection = { type: 'FeatureCollection', features } as FeatureCollection<MultiPolygon>;
     const projection = geoMercator().fitExtent([[8, 8], [592, 372]], collection);
     const path = geoPath(projection);
-    svg.innerHTML = features.map((f) => {
+    svg.innerHTML = `<defs><pattern id="rhatch5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="rh-bg" width="6" height="6"/><line class="rh-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern></defs>` + features.map((f) => {
       const row = byCode.get(String(f.properties?.code ?? ''));
       const level = row?.level ?? 1;
       const label = `${row ? name(row) : ''}: ${level}`;
-      return `<path d="${path(f) ?? ''}" fill="${LEVEL_FILL[level]}" stroke="#fff" stroke-width="0.6"><title>${esc(label)}</title></path>`;
+      return `<path class="region d-${level}" d="${path(f) ?? ''}"><title>${esc(label)}</title></path>`;
     }).join('');
   }
 }

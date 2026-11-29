@@ -191,6 +191,37 @@ export interface Scenario {
   stage?: number;
   alert?: AlertInfo | null;
   network?: { iso3: string; involve: number; econ: number; ring: number; why_ru: string[]; why_en: string[] }[];
+  /** How the site shows the scenario (model 1.20.0+): a word and a range; an exact number only when `number`. */
+  display?: ScenarioDisplay;
+}
+export interface ScenarioDisplay {
+  shown: boolean; number: boolean;
+  horizons: Partial<Record<HorizonKey, { word_ru: string; word_en: string; low: number; high: number }>>;
+  note_ru: string; note_en: string;
+}
+/** Scenarios to show: those marked shown; all of them with older data that has no display rule. */
+export const shownScenarios = (file: ScenarioFile | undefined) => (file?.scenarios ?? []).filter((s) => !s.display || s.display.shown);
+/** Scenario word for a probability, with the same limits as the model (1.20.0): below 15% unlikely,
+ * below 50% possible, otherwise likely. */
+export function scenarioWord(p: number, lang: Lang) {
+  return p < 0.15 ? (lang === 'ru' ? 'маловероятно' : 'unlikely') : p < 0.5 ? (lang === 'ru' ? 'возможно' : 'possible') : (lang === 'ru' ? 'вероятно' : 'likely');
+}
+/** True when a scenario's numbers are shown as words and ranges only. */
+export const scenarioHidesNumber = (s: Scenario | undefined) => !!s?.display && !s.display.number;
+export const roundRange = (low: number, high: number) => `${roundPct(low)}–${roundPct(high)}%`;
+const roundPct = (v: number) => (v > 0 && v < 0.01 ? '<1' : String(Math.round(v * 100)));
+/** One horizon of a scenario as text: "возможно, 1–18%", or the exact number where it may be shown. */
+export function scenarioText(s: Scenario, h: HorizonKey, lang: Lang): { word: string; range: string; exact: string | null; text: string } {
+  const v = s.horizons[h];
+  const d = s.display?.horizons[h];
+  if (!s.display || !d) {
+    const exact = percent(v.p, lang);
+    return { word: '', range: `${percent(v.low, lang)}–${percent(v.high, lang)}`, exact, text: exact };
+  }
+  const word = lang === 'ru' ? d.word_ru : d.word_en;
+  const range = `${roundPct(d.low)}–${roundPct(d.high)}%`;
+  const exact = s.display.number ? percent(v.p, lang) : null;
+  return { word, range, exact, text: exact ? `${exact} (${word}, ${range})` : `${word}, ${range}` };
 }
 export interface ScenarioTree {
   inputs: { annual_now: number; annual_base?: number; sign_factor?: number; ceasefire_annual: number; us_weak_annual: number };
