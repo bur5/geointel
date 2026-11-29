@@ -4,7 +4,7 @@ import type { Lang } from './data';
 
 export type DangerLevel = 1 | 2 | 3 | 4 | 5;
 export interface DangerDriver {
-  risk: string; class: 'A' | 'B' | 'C'; level: number; p12?: number; active?: boolean;
+  risk: string; class: 'A' | 'B' | 'C'; level: number; p12?: number; active?: boolean; group?: 'elevated' | 'background'; ratio?: number | null;
   intensity?: number; abroad?: boolean; regional?: boolean; regional_level?: number;
 }
 export interface DangerInfo {
@@ -185,6 +185,7 @@ const H = {
     abroad: 'страна воюет за рубежом',
     regionalWar: 'идёт локально, в отдельных регионах',
     year: (p: string) => `${p} за 12 месяцев`,
+    group: 'повышенный риск — заметно выше среднего по миру (точной вероятности нет)',
     regional: 'Только в отдельных регионах (на уровень страны не влияет)',
     ministries: (m: string, n: number) => `Рекомендации МИД (${n}): нижняя медиана — ${m} из 4. Показаны рядом, на уровень не влияют: на архиве 2019–2020 годов они не помогали предсказывать конфликты.`,
     divergenceUp: (m: number, x: number) => `МИД оценивают опасность выше (${m} из 4), чем наша модель (${x}). Часто это риски для иностранцев, которые модель не считает: задержания, терроризм, преступность.`,
@@ -203,6 +204,7 @@ const H = {
     abroad: 'the country fights abroad',
     regionalWar: 'local, in some regions',
     year: (p: string) => `${p} within 12 months`,
+    group: 'elevated risk, well above the world average (no exact probability)',
     regional: 'Only in some regions (does not change the country level)',
     ministries: (m: string, n: number) => `Foreign-ministry advice (${n}): lower median ${m} of 4. Shown alongside, not added to the level: on the 2019–2020 archive it did not help predict conflicts.`,
     divergenceUp: (m: number, x: number) => `Foreign ministries rate the danger higher (${m} of 4) than our model (${x}). Often these are risks to foreigners the model does not measure: detention, terrorism, crime.`,
@@ -312,7 +314,7 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
   const h = H[lang];
   const w = W[lang];
   const main = info.drivers.filter((d) => !d.regional && d.level > 1).sort((a, b) => b.level - a.level).map((d) => {
-    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && (d.intensity ?? 1) < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.p12 !== undefined ? h.year(pct(d.p12)) : '';
+    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && (d.intensity ?? 1) < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) : '';
     return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>${what ? ': ' + esc(what) : ''}</span></li>`;
   });
   const regional = info.drivers.filter((d) => d.regional).map((d) => esc(label(d.risk).toLowerCase()));
