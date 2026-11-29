@@ -185,8 +185,8 @@ current" not below zero). Group definitions:
   rate (years from 1989).
 
 ## Monthly conflict model (written 2026-11-28, before the run; Fable round 6, 3.1 and 3.5)
-This is the second experiment of December 2026 (the first counted one was the ministry
-check). It also stands in for experiment B with the "group rate" variant: recent deaths are
+This is the first experiment of December 2026: experiments A, B and C used November's
+three, so it is run on or after 1 December. It also stands in for experiment B with the "group rate" variant: recent deaths are
 the state itself, so the country's history is not counted twice.
 
 - **Event.** At least one death in state-based fighting (UCDP GED type 1, best estimate)
