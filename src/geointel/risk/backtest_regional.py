@@ -114,3 +114,66 @@ def check(
             result[rules] = {"levels": levels, "order_violations": violations}
         out[name] = result
     return out
+
+
+def against_last_year(
+    deaths: Mapping[tuple[str, str, int], Mapping[str, float]],
+    regions: Mapping[str, Iterable[str]],
+    population: Mapping[str, Mapping[str, int]] | None,
+    periods: Mapping[str, tuple[int, int]],
+) -> dict:
+    """Do the current levels say more than the plain rule "25+ deaths in the region last
+    year"? (Fable round 6, finding 6.) Next-year fighting rates per level and per rule group
+    are counted on tuning and applied to tuning and validation; Brier skill of the levels
+    with the rule as the reference, interval over countries and years."""
+    from geointel.risk.backtest_base import skill_interval
+
+    zero = {"s12": 0.0, "s90": 0.0, "o12": 0.0, "o90": 0.0}
+    rows: list[dict] = []
+    for iso3, codes in regions.items():
+        for code in codes:
+            pop = ((population or {}).get(iso3) or {}).get(code) or None
+            for name, (lo, hi) in periods.items():
+                for year in range(lo - 1, hi):
+                    a = deaths.get((iso3, code, year), zero)
+                    nxt = deaths.get((iso3, code, year + 1), zero)
+                    rows.append(
+                        {
+                            "iso3": iso3,
+                            "year": year,
+                            "period": name,
+                            "level": conflict_level(a["s90"], a["s12"], a["o90"], a["o12"], pop)
+                            or 1,
+                            "rule": int(a["s12"] + a["o12"] >= FIGHTING),
+                            "y": int(nxt["s12"] + nxt["o12"] >= FIGHTING),
+                        }
+                    )
+    fit = [r for r in rows if r["period"] == "tuning"]
+    if not fit:
+        return {}
+
+    def rates(key: str) -> dict:
+        acc: dict = defaultdict(lambda: [0, 0])
+        for r in fit:
+            acc[r[key]][0] += r["y"]
+            acc[r[key]][1] += 1
+        return {k: (e + 0.5) / (n + 1) for k, (e, n) in acc.items()}
+
+    by_level, by_rule = rates("level"), rates("rule")
+    out: dict = {
+        "rule_rates": {str(k): round(v, 4) for k, v in sorted(by_rule.items())},
+        "level_rates": {str(k): round(v, 4) for k, v in sorted(by_level.items())},
+    }
+    for name in periods:
+        chunk = [
+            {**r, "p": by_level.get(r["level"], 0.0), "base": by_rule[r["rule"]]}
+            for r in rows
+            if r["period"] == name and r["level"] in by_level
+        ]
+        if chunk:
+            out[name] = {
+                "region_years": len(chunk),
+                "events": sum(r["y"] for r in chunk),
+                "bss_levels_vs_rule": list(skill_interval(chunk, "base", samples=300) or []),
+            }
+    return out

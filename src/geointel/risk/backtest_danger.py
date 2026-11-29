@@ -1,0 +1,122 @@
+"""Danger level against a broad truth (docs/backtest-rules.md, "Experiment D"; Fable round 6,
+3.9). The country level is checked against 25+ deaths of any UCDP type (state-based,
+non-state, one-sided) in the target year, with the live mapping of ongoing conflicts:
+war intensity (1,000+ state-based deaths in the last known year) gives 4, a minor ongoing
+internal conflict 2, a minor interstate one 3; otherwise the class-A onset probability
+(bands 2/5/20%, capped at 3; interstate onset sets no level)."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+
+from geointel.risk.taxonomy import EventType
+
+BROAD_DEATHS = 25
+WAR_DEATHS = 1000
+
+
+def _wilson(k: int, n: int) -> tuple[float, float]:
+    if not n:
+        return 0.0, 1.0
+    z, p = 1.96, k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def levels(
+    records_by_type: Mapping[EventType, list[dict]],
+    violence: Mapping[str, Mapping[int, tuple[float, float]]],
+    lag: int = 1,
+    minor_internal: int = 2,
+) -> dict[tuple[str, int], dict]:
+    from geointel.risk.danger import ONSET_CAP, THRESHOLDS
+
+    lows = THRESHOLDS["A"]
+    cells: dict[tuple[str, int], dict] = {}
+    for key in (EventType.INTERNAL_ARMED_CONFLICT, EventType.INTERSTATE_CONFLICT):
+        for r in records_by_type.get(key, []):
+            cell = cells.setdefault(
+                (r["iso3"], r["year"]), {"level": 1, "minor_internal": False, "y": 0}
+            )
+            known = (violence.get(r["iso3"]) or {}).get(r["year"] - lag, (0.0, 0.0))
+            if r["state"] == "continuation":
+                war = known[0] >= WAR_DEATHS
+                if key == EventType.INTERNAL_ARMED_CONFLICT:
+                    level = 4 if war else minor_internal
+                    cell["minor_internal"] = cell["minor_internal"] or not war
+                else:
+                    level = 4 if war else 3
+                cell["level"] = max(cell["level"], level)
+            elif key == EventType.INTERNAL_ARMED_CONFLICT:
+                level = min(1 + sum(1 for x in lows if r["p"] >= x), ONSET_CAP)
+                cell["level"] = max(cell["level"], level)
+            target = (violence.get(r["iso3"]) or {}).get(r["year"], (0.0, 0.0))
+            cell["y"] = int(target[0] + target[1] >= BROAD_DEATHS)
+    return cells
+
+
+def table(cells: Mapping[tuple[str, int], dict], lo: int, hi: int) -> dict:
+    by: dict[int, list[int]] = {}
+    minor: list[int] = []
+    for (_iso3, year), c in cells.items():
+        if lo <= year <= hi:
+            by.setdefault(c["level"], []).append(c["y"])
+            if c["minor_internal"] and c["level"] == 2:
+                minor.append(c["y"])
+    out: dict = {"levels": {}}
+    for level, ys in sorted(by.items()):
+        low, high = _wilson(sum(ys), len(ys))
+        out["levels"][level] = {
+            "n": len(ys),
+            "events": sum(ys),
+            "rate": round(sum(ys) / len(ys), 4),
+            "low": round(low, 4),
+            "high": round(high, 4),
+        }
+    keys = sorted(out["levels"])
+    out["order_violations"] = [
+        [a, b]
+        for a, b in zip(keys, keys[1:], strict=False)
+        if out["levels"][a]["low"] > out["levels"][b]["high"]
+    ]
+    events = sum(v["events"] for v in out["levels"].values())
+    low_events = sum(v["events"] for k, v in out["levels"].items() if k <= 2)
+    out["share_of_events_at_1_2"] = round(low_events / events, 3) if events else None
+    low, high = _wilson(sum(minor), len(minor))
+    out["minor_internal_at_2"] = {
+        "n": len(minor),
+        "events": sum(minor),
+        "rate": round(sum(minor) / len(minor), 4) if minor else None,
+        "low": round(low, 4),
+        "high": round(high, 4),
+    }
+    return out
+
+
+def check(
+    records_by_type: Mapping[EventType, list[dict]],
+    violence: Mapping[str, Mapping[int, tuple[float, float]]],
+    periods: Mapping[str, tuple[int, int]],
+    lag: int = 1,
+) -> dict:
+    cells = levels(records_by_type, violence, lag)
+    out = {name: table(cells, lo, hi) for name, (lo, hi) in periods.items()}
+    out["decision"] = decision(out)
+    return out
+
+
+def decision(result: Mapping) -> dict:
+    """The rule written before the run."""
+    tuning = result.get("tuning") or {}
+    validation = result.get("validation") or {}
+    ordered = not tuning.get("order_violations") and not validation.get("order_violations")
+    minor = tuning.get("minor_internal_at_2") or {}
+    level3 = (tuning.get("levels") or {}).get(3) or {}
+    raise_minor = bool(minor.get("n")) and bool(level3) and minor["low"] >= level3["low"]
+    return {
+        "order_holds": ordered,
+        "country_level_takes_all_violence": not ordered,
+        "minor_internal_to_3": raise_minor,
+    }
