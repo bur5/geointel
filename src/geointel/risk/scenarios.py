@@ -1382,3 +1382,35 @@ def build_scenarios(
     apply_profiles(result, {s.key: s for s in catalogue}, today)
     apply_trees(result)
     return {"schema": SCHEMA, "generated_at": now.isoformat(), "scenarios": result}
+
+
+# Scenario pairs where the first is a part of the second (a war is a kind of attack), so its
+# chance can never be higher (Fable round 6, 3.2: automatic consistency test).
+SUBSET_OF = {"russia_nato_war": "russia_nato"}
+HORIZON_ORDER = ("1m", "1y", "5y", "10y")
+
+
+def consistency(items: Iterable[Mapping]) -> list[str]:
+    """Problems in published scenario numbers: a range that does not hold its value, a
+    chance that falls as the horizon grows, a part more likely than the whole."""
+    problems: list[str] = []
+    by_key = {s.get("key"): s for s in items}
+    for key, s in by_key.items():
+        horizons = s.get("horizons") or {}
+        for h, v in horizons.items():
+            if not (v.get("low", 0) - 1e-9 <= v.get("p", 0) <= v.get("high", 1) + 1e-9):
+                problems.append(f"{key} {h}: value outside its range")
+        for field in ("p", "low", "high"):
+            seq = [horizons[h][field] for h in HORIZON_ORDER if h in horizons]
+            if any(b < a - 1e-9 for a, b in zip(seq, seq[1:], strict=False)):
+                problems.append(f"{key}: {field} falls as the horizon grows")
+    for part, whole in SUBSET_OF.items():
+        a, b = by_key.get(part), by_key.get(whole)
+        if not a or not b:
+            continue
+        for h in HORIZON_ORDER:
+            pa = ((a.get("horizons") or {}).get(h) or {}).get("p")
+            pb = ((b.get("horizons") or {}).get(h) or {}).get("p")
+            if pa is not None and pb is not None and pa > pb + 1e-9:
+                problems.append(f"{part} {h}: more likely than {whole}")
+    return problems
