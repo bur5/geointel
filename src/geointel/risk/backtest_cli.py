@@ -124,6 +124,46 @@ def _mfa_history() -> dict:
     return out
 
 
+MONTHLY_MODEL_FROM = "2026-12-01"  # first experiment of December (docs/backtest-rules.md)
+
+
+def _monthly_model(ged_monthly: dict, histories: dict, first_years: dict) -> dict | None:
+    """The monthly conflict model on tuning and validation, from 1 December 2026 on."""
+    from geointel.risk import backtest_base, backtest_monthly
+    from geointel.risk.taxonomy import EventType
+
+    if not ged_monthly or datetime.now(UTC).date().isoformat() < MONTHLY_MODEL_FROM:
+        return None
+    periods = {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
+    years = [y for lo, hi in periods.values() for y in range(lo, hi + 1)]
+    site_yearly = {}
+    internal = histories.get(EventType.INTERNAL_ARMED_CONFLICT)
+    if internal is not None:
+        records = backtest_base.run_type(
+            EventType.INTERNAL_ARMED_CONFLICT,
+            internal,
+            first_years,
+            True,
+            years,
+            None,
+            {"lag": backtest_base.SITE_LAG},
+        )
+        site_yearly = {(r["iso3"], r["year"]): r["p"] for r in records}
+    result = backtest_monthly.check(ged_monthly, first_years, periods, site_yearly)
+    result["decision"] = backtest_monthly.decision(result)
+    for name, part in result.items():
+        if isinstance(part, dict) and "months" in part:
+            print(
+                f"[backtest] monthly model {name}: months={part['months']} "
+                f"events={part['events']} obs/exp={part['observed_to_expected']} "
+                f"vs year state={part['bss_vs_year_state']} "
+                f"vs month state world={part['bss_vs_month_state_world']} "
+                f"vs site split={part.get('bss_vs_site_split')} by state={part['by_state']}"
+            )
+    print(f"[backtest] monthly model decision: {result['decision']}")
+    return result
+
+
 def run(out: Path, raw_dir: Path) -> int:
     from geointel.risk import MODEL_VERSION, backtest_base
     from geointel.risk.__main__ import load_histories
@@ -173,6 +213,7 @@ def run(out: Path, raw_dir: Path) -> int:
         ).stdout.strip()
     except OSError:
         commit = ""
+    result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["regional"] = _regional(
         ged_cells, {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
     )
