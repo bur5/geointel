@@ -1251,7 +1251,9 @@ function render() {
         if (isHidden(risk, horizon)) return `${label}: ${hiddenNote()}`;
         if (risk.display?.mode === 'group' && risk.question === 'onset_within') return `${label}: ${groupText(risk)}`;
         const v = risk.horizons[horizon];
-        return `${label}: ${pct(v.p)} (${pct(v.low)} – ${pct(v.high)})${risk.active ? ', ' + t().ongoing : ''}`;
+        // A natural hazard's country figure means "somewhere in the country" (audit L7).
+        const somewhere = typeEntry(eventType)?.group === 'natural' ? (lang === 'ru' ? ' — где-нибудь в стране; по регионам — на странице страны' : ' — somewhere in the country; by region on the country page') : '';
+        return `${label}: ${pct(v.p)} (${pct(v.low)} – ${pct(v.high)})${risk.active ? ', ' + t().ongoing : ''}${somewhere}`;
       },
       (key) => { const iso = shapes.get(key); if (iso) selectCountry(iso); });
   }

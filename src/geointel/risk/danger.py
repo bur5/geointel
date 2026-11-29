@@ -318,7 +318,11 @@ def country_danger(
             # 4 comes from a war actually being fought (Fable round 4, #4; 1.10.0).
             level = min(level, ONSET_CAP)
         if risk in HAZARDS:
-            raw = 1 + sum(1 for x in THRESHOLDS[CLASS[risk]] if p12 >= x)
+            # The same bands as the regional page (regional.BANDS), so a hazard's regional
+            # level reads the same in both places (audit L3).
+            from geointel.risk.regional import _band
+
+            raw = _band(risk, p12)
             if raw > 1:
                 drivers.append(
                     {
