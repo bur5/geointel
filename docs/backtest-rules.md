@@ -237,6 +237,33 @@ it ordered as well against all deadly violence?
   bound at or above the lower bound of level 3, a minor ongoing internal conflict gives
   level 3 instead of 2 (it cannot be less dangerous than a 5–20% chance of one starting).
 
+## Comparison with ViEWS (written 2026-11-29, before any run; Fable round 6, 3.3)
+Uses the control period, so it runs only in the protected holdout job, with the owner's
+approval, as the control look of the next version (one look). Not an experiment with the
+model: nothing in GeoIntel is tuned on it.
+
+- **ViEWS forecasts.** The public archive of ViEWS monthly runs (`fatalitiesNNN_YYYY_MM_t01`,
+  Uppsala / PRIO, CC BY 4.0). For each issue month the newest model generation is used; its
+  first forecast month (the month after the issue month) is scored. The probability is
+  `main_dich` (`sc_cm_sb_dich_main` in the 2022 generation). A run issued in month *M* uses
+  data up to *M* − 1, so its first target month *M* + 1 has the same information lag as the
+  GeoIntel monthly model (data to *m* − 2).
+- **GeoIntel.** The monthly conflict model exactly as in its own rule (world rate by state,
+  shrunk to the country, prior 24 months), from earlier years only.
+- **Truth.** At least one death in state-based fighting in the target month (UCDP GED, the
+  newest yearly release; months it does not cover are left out). Also reported, not used
+  to decide: the same scores against 25+ deaths in the month.
+- **Rows.** Target months 2022–2025 present in both, countries present in both. The
+  primary reference (year-state rate) is scored on the same rows.
+- **Reported.** Brier and skill of each against the reference; skill of ViEWS with GeoIntel
+  as the reference (above zero: ViEWS is better), intervals over countries and years;
+  observed / expected for each.
+- **Decision** (the owner's decision of 2026-11-28 applied by rule). If the skill of ViEWS
+  over GeoIntel has its lower end above zero, the site shows the ViEWS monthly forecast as an
+  outside forecast for this event, labelled with its source, and GeoIntel's monthly model is
+  not made more complex. Otherwise GeoIntel's own number is shown (if the monthly model was
+  adopted) and ViEWS stays a comparison figure.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
