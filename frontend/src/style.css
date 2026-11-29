@@ -1,3 +1,13 @@
+/* Golos Text (Paratype, SIL Open Font License, see fonts/OFL-GolosText.txt), self-hosted:
+   Latin and Cyrillic subset of the variable font, weights 400-900. No third-party requests. */
+@font-face {
+  font-family: 'Golos Text';
+  src: url('./fonts/GolosText-wght.woff') format('woff');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Design tokens. Three themes share one danger scale (1–5); only the background and the accent
    change. Adjacent danger steps differ in lightness as well as hue; the level number is always shown. */
 :root {
