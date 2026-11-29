@@ -185,13 +185,34 @@ def ministry_levels(country: Mapping) -> list[dict]:
     result = []
     us = country.get("advisory") or {}
     if us.get("level"):
-        result.append({"key": "us", "level": int(us["level"]), "url": us.get("url")})
+        result.append(
+            {
+                "key": "us",
+                "level": int(us["level"]),
+                "url": us.get("url"),
+                "updated": us.get("updated"),
+            }
+        )
     uk = country.get("advisory_uk") or {}
     if uk.get("level"):
-        result.append({"key": "uk", "level": int(uk["level"]), "url": uk.get("url")})
+        result.append(
+            {
+                "key": "uk",
+                "level": int(uk["level"]),
+                "url": uk.get("url"),
+                "updated": uk.get("updated"),
+            }
+        )
     for key, item in sorted((country.get("advisories") or {}).items()):
         if item and item.get("level"):
-            result.append({"key": key, "level": int(item["level"]), "url": item.get("url")})
+            result.append(
+                {
+                    "key": key,
+                    "level": int(item["level"]),
+                    "url": item.get("url"),
+                    "updated": item.get("updated"),
+                }
+            )
     return result
 
 
@@ -350,6 +371,30 @@ def apply_regional(danger: dict, regional: Mapping | None) -> dict:
     return danger
 
 
+# Two assessments side by side (Fable round 6, 3.9; owner's decision 2026-11-28): "conflict"
+# is the GeoIntel level; "for visitors" is the lower median of the foreign ministries, shown
+# only when at least two of them have a level. The map colour is the higher of the two; the
+# model level itself is not changed by the ministries.
+TRAVEL_MIN_MINISTRIES = 2
+
+
+def add_travel(danger: dict) -> dict:
+    ministries = danger.get("ministries") or []
+    dates = [str(m["updated"])[:10] for m in ministries if m.get("updated")]
+    level = danger.get("ministry_median") if len(ministries) >= TRAVEL_MIN_MINISTRIES else None
+    danger["travel"] = {
+        "level": level,
+        "ministries": len(ministries),
+        "updated": max(dates) if dates else None,
+        "status": "ok" if level is not None else "no_data",
+    }
+    if level is not None and level > danger["level"]:
+        danger["map_level"], danger["map_by"] = level, "ministries"
+    else:
+        danger["map_level"], danger["map_by"] = danger["level"], "model"
+    return danger
+
+
 def apply_danger(
     snapshot: Mapping,
     signals: dict,
@@ -366,15 +411,17 @@ def apply_danger(
     histogram = {level: 0 for level in LEVELS}
     for country in snapshot.get("countries", []):
         entry = signals["countries"].setdefault(country["iso3"], {})
-        entry["danger"] = apply_regional(
-            country_danger(
-                country,
-                entry.get("adjusted"),
-                intensity.get(country["iso3"]),
-                entry.get("alert"),
-                home_deaths,
-            ),
-            regional.get(country["iso3"]),
+        entry["danger"] = add_travel(
+            apply_regional(
+                country_danger(
+                    country,
+                    entry.get("adjusted"),
+                    intensity.get(country["iso3"]),
+                    entry.get("alert"),
+                    home_deaths,
+                ),
+                regional.get(country["iso3"]),
+            )
         )
         histogram[entry["danger"]["level"]] += 1
     signals["danger_scale"] = {

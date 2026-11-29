@@ -169,6 +169,14 @@ def _esc(text: str) -> str:
     return html.escape(str(text), quote=False)
 
 
+def _scenario_year(item: dict) -> str:
+    """A number only where an outside forecast backs it; otherwise the word (1.20.0)."""
+    shown = item.get("display") or {}
+    if shown.get("number"):
+        return f"{_pct(item['horizons']['1y']['p'])} за год"
+    return f"{(shown.get('horizons') or {}).get('1y', {}).get('word_ru', '—')} в течение года"
+
+
 def build(
     scenarios: Mapping,
     previous: Mapping | None,
@@ -211,9 +219,9 @@ def build(
     if weekly:
         key = {s["key"]: s for s in scenarios.get("scenarios", [])}
         top = [
-            f"{key[k]['title_ru']}: {_pct(key[k]['horizons']['1y']['p'])} за год "
-            "(экспертная оценка)"
-            for k in ("russia_nato", "russia_nato_war", "belarus_front", "ukraine_ceasefire")
+            f"{key[k]['title_ru']}: {_scenario_year(key[k])} "
+            "(экспертная оценка, не проверена на истории)"
+            for k in ("russia_nato", "belarus_front", "ukraine_ceasefire")
             if k in key
         ]
         if top:
