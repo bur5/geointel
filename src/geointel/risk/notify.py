@@ -141,16 +141,6 @@ def new_items(
     return list(merged.values())
 
 
-def new_signs(
-    signals: Mapping, history: Mapping[str, list], catalogue: Mapping[str, Mapping]
-) -> list[str]:
-    """Plain lines (kept for callers and tests): "• Country: label — value"."""
-    return [
-        f"• {', '.join(i['countries'])}: {i['label']}" + (f" — {i['value']}" if i["value"] else "")
-        for i in new_items(signals, history, catalogue)
-    ]
-
-
 def source_health(signals: Mapping) -> list[str]:
     """Sources that failed today or have not answered for several days (weekly section)."""
     lines = []

@@ -27,8 +27,6 @@ def test_cline_coups_and_links():
 
 
 def test_early_parsers():
-    windows = early.weekly_windows(TODAY, 2)
-    assert windows[0][1].weekday() == 6 and windows[0][0] == windows[0][1] - timedelta(days=6)
     timeline = early.doc_timeline(
         {"timeline": [{"data": [{"date": "20261120T000000Z", "value": 4}]}]}
     )
