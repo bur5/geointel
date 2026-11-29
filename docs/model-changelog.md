@@ -3,6 +3,22 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.20.1 — 2026-11-29 (audit of how numbers become levels and advice)
+An audit agent re-ran every rule that turns a number into a level, advice or text on the live
+data. Backend fixes (frontend fixes in the same release):
+- **Coups and economic crises no longer set the danger level from their hidden probability.**
+  They are shown as a group since 1.17.0; now "elevated" (≥2× the world average) gives level
+  2 and "background" gives none, and the driver carries the group, not the percentage. Before:
+  12 countries had their level set by these alone (Guinea-Bissau 3 from a 16.6% coup chance;
+  Belarus, Gabon, Kazakhstan, Kuwait, PNG, Suriname, Tuvalu 2).
+- **The 12-month figure is the yearly probability**, not max(yearly, 12 × monthly): the monthly
+  value is the yearly one split over twelve, so ×12 only inflated it (Djibouti and Zambia
+  humanitarian 14.4%/14.9% → shown as 15.5%/16.0% and level 3; Tuvalu 2; hazards at 100%).
+- **A drought alert gives a region level 2 at most** (it was 3 for an Orange alert and could
+  lift a whole country through the population median).
+- **Telegram**: scenarios hidden on the site are left out of the digest; scenarios without an
+  exact number report only a change of the word ("unlikely → possible").
+
 ## 1.20.0 — 2026-11-28 (owner's decisions on Fable round 6: two assessments, scenarios)
 No model probability changes; what is shown changes.
 - **Two assessments side by side** (3.9). Every country gets `danger.travel`: the lower median

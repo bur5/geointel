@@ -55,9 +55,21 @@ def test_lower_median_ignores_single_strict_ministry():
     assert lower_median([]) is None
 
 
-def test_monthly_spike_counts():
-    d = country_danger(_country(risks={"coup_attempt": _risk(0.02, p1m=0.02)}))
-    assert d["level"] == 3  # 2% a month ≈ 24% a year
+def test_yearly_value_sets_the_level_not_twelve_months():
+    # The 1-month value is the yearly one split over twelve: ×12 would only inflate it (1.20.1).
+    d = country_danger(_country(risks={"humanitarian_crisis": _risk(0.144, p1m=0.0129)}))
+    assert d["level"] == 2
+
+
+def test_group_types_set_level_only_when_elevated_and_hide_the_number():
+    elevated = _risk(0.3)
+    elevated["display"] = {"mode": "group", "group": "elevated", "ratio": 2.5}
+    background = _risk(0.3)
+    background["display"] = {"mode": "group", "group": "background", "ratio": 0.9}
+    d = country_danger(_country(risks={"coup_attempt": elevated}))
+    driver = [x for x in d["drivers"] if x["risk"] == "coup_attempt"][0]
+    assert d["level"] == 2 and "p12" not in driver and driver["group"] == "elevated"
+    assert country_danger(_country(risks={"economic_crisis": background}))["level"] == 1
 
 
 def test_trend_is_separate_from_level():
@@ -216,3 +228,34 @@ def test_two_assessments_map_by_higher():
     assert (
         one["travel"]["status"] == "no_data" and one["map_level"] == 2 and one["map_by"] == "model"
     )
+
+
+def test_digest_scenarios_follow_the_site_rule():
+    from geointel.risk.notify import scenario_changes
+
+    def sc(key, p, word, shown=True, number=False):
+        return {
+            "key": key,
+            "title_ru": key,
+            "horizons": {"1y": {"p": p}},
+            "display": {"shown": shown, "number": number, "horizons": {"1y": {"word_ru": word}}},
+        }
+
+    before = {
+        "scenarios": [
+            sc("a", 0.1, "маловероятно"),
+            sc("b", 0.1, "маловероятно", shown=False),
+            sc("c", 0.1, "маловероятно", number=True),
+        ]
+    }
+    now = {
+        "scenarios": [
+            sc("a", 0.2, "возможно"),
+            sc("b", 0.4, "возможно", shown=False),
+            sc("c", 0.2, "возможно", number=True),
+        ]
+    }
+    lines = scenario_changes(now, before)
+    assert any("a: в течение года маловероятно → возможно" in x for x in lines)
+    assert not any(x.split()[1].startswith("b") for x in lines)
+    assert any("10,0% → 20,0%" in x for x in lines)

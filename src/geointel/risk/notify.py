@@ -41,10 +41,19 @@ def scenario_changes(today: Mapping, previous: Mapping | None) -> list[str]:
     lines = []
     for s in today.get("scenarios", []):
         old = before.get(s["key"])
+        shown = s.get("display") or {}
+        if old is None or (shown and not shown.get("shown")):
+            continue  # hidden scenarios stay out of the digest as they are off the site
         now = s["horizons"]["1y"]["p"]
-        if old is None:
-            continue
         was = old["horizons"]["1y"]["p"]
+        if shown and not shown.get("number"):
+            # No exact number on the site: report only a change of the word (audit F9).
+            w_now = (shown.get("horizons") or {}).get("1y", {}).get("word_ru")
+            w_was = ((old.get("display") or {}).get("horizons") or {}).get("1y", {}).get("word_ru")
+            if w_now and w_was and w_now != w_was:
+                arrow = "▲" if now > was else "▼"
+                lines.append(f"{arrow} {s['title_ru']}: в течение года {w_was} → {w_now}")
+            continue
         if abs(now - was) >= ABS_CHANGE and abs(now - was) >= REL_CHANGE * max(was, 1e-6):
             arrow = "▲" if now > was else "▼"
             lines.append(f"{arrow} {s['title_ru']}: {_pct(was)} → {_pct(now)} за год")
@@ -59,6 +68,8 @@ def alert_changes(today: Mapping, previous: Mapping | None) -> list[str]:
     before = {s["key"]: s.get("alert") for s in (previous or {}).get("scenarios", [])}
     lines = []
     for s in today.get("scenarios", []):
+        if s.get("display") and not s["display"].get("shown"):
+            continue
         now, was = s.get("alert"), before.get(s["key"])
         if not now or not was or now["level"] == was["level"]:
             continue

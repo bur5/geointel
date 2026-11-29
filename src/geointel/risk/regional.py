@@ -199,6 +199,10 @@ def build_regional(
             reasons, level = [], 1
             for a in alert_by[iso3].get(code, []):
                 lvl = ALERT_LEVEL.get(a.get("alert"), 1)
+                if HAZARD_KEYS.get(a.get("hazard"), "") == "drought":
+                    # A slow drought alert is not "high danger" for people in the region:
+                    # at most level 2, so it cannot lift a country through the median (audit L2).
+                    lvl = min(lvl, 2)
                 if lvl > level:
                     level = lvl
                 reasons.append(
