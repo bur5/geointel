@@ -945,7 +945,7 @@ function seasonChart(months: number[]) {
 function hazardCard(type: string, h: HazardSummary) {
   const entry = typeEntry(type);
   const events = h.events.slice(0, 6).map((e) => `<li><span class="dot ${e.alert === 'Red' ? 'red' : 'orange'}"></span>
-    <span class="ev-title">${escape(e.name || typeLabel(entry))}</span>
+    <span class="ev-name">${escape(e.name || typeLabel(entry))}</span>
     <span class="ev-meta">${e.month ? t().months[e.month - 1] + ' ' : ''}${e.year}${(lang === 'ru' ? e.region_ru : e.region_en) ? ' · ' + escape((lang === 'ru' ? e.region_ru : e.region_en)!) : ''}${e.severity ? ' · ' + escape(e.severity) : ''}</span></li>`).join('');
   const regions = (h.regions ?? []).slice(0, 6).map((r) => `${escape(lang === 'ru' ? r.ru : r.en)} (${r.n})`).join(', ');
   return `<article class="hazard-card"><div class="hazard-head"><h3>${escape(typeLabel(entry))}</h3>
