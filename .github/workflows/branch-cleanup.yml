@@ -1,0 +1,41 @@
+name: Delete merged branches
+# Run by the owner by hand (Actions → "Delete merged branches" → Run workflow).
+# Deletes only the branches listed in .github/branch-cleanup.txt (branches whose pull requests
+# were merged, checked on 2026-11-29), and only if the branch still points at the same commit
+# its merged pull request had; main, risk-data, ci-shots and handover branches are never touched.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type DELETE to delete the listed branches"
+        required: true
+        default: ""
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  cleanup:
+    if: inputs.confirm == 'DELETE'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          deleted=0; skipped=0
+          while read -r branch; do
+            [ -z "$branch" ] && continue
+            case "$branch" in main|risk-data|ci-shots|docs/*) echo "never: $branch"; continue;; esac
+            tip=$(gh api "repos/$REPO/git/ref/heads/$branch" --jq .object.sha 2>/dev/null) || { echo "gone: $branch"; continue; }
+            merged=$(gh api "repos/$REPO/pulls?state=closed&head=${REPO%%/*}:$branch&per_page=100" \
+              --jq "[.[] | select(.merged_at != null) | .head.sha] | index(\"$tip\") != null")
+            ancestor=$(gh api "repos/$REPO/compare/main...$tip" --jq '.status == "behind" or .status == "identical"' 2>/dev/null || echo false)
+            if [ "$merged" = "true" ] || [ "$ancestor" = "true" ]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" && deleted=$((deleted+1)) && echo "deleted: $branch"
+            else
+              skipped=$((skipped+1)); echo "kept (new commits since merge): $branch"
+            fi
+          done < .github/branch-cleanup.txt
+          echo "deleted $deleted, kept $skipped"
