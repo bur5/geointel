@@ -1088,6 +1088,37 @@ def main(argv: list[str] | None = None) -> int:
     (args.out.parent / "scenarios.json").write_text(
         json.dumps(scenarios, ensure_ascii=False, separators=(",", ":"))
     )
+    # Daily invariants on what is published (Fable round 7, 3.4): into signals.json and the
+    # oddity list, which reaches the owner's Telegram digest.
+    from geointel.risk import invariants
+
+    checks_inv = invariants.check(snapshot, signals, scenarios)
+    signals["invariants"] = checks_inv
+    broken = invariants.findings(checks_inv)
+    if broken:
+        signals["anomalies"]["items"] = (broken + signals["anomalies"]["items"])[:200]
+        signals["anomalies"]["summary"] = anomalies.summary(signals["anomalies"]["items"])
+    print(
+        f"[invariants] {[(r['key'], r['count']) for r in checks_inv if not r['ok']] or 'all hold'}"
+    )
+    # Published files carry only the numbers the site shows (owner's decision 2026-11-29 on
+    # Fable round 7, #1). The full model output goes to internal/ for the forward check.
+    from geointel.risk.snapshot import public_signals, public_snapshot
+
+    internal = args.out.parent / "internal"
+    internal.mkdir(parents=True, exist_ok=True)
+    (internal / "risk-full.json").write_text(
+        json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+    )
+    (internal / "signals-full.json").write_text(
+        json.dumps(signals, ensure_ascii=False, separators=(",", ":"))
+    )
+    args.out.write_text(
+        json.dumps(public_snapshot(snapshot), ensure_ascii=False, separators=(",", ":"))
+    )
+    (args.out.parent / "signals.json").write_text(
+        json.dumps(public_signals(signals, snapshot), ensure_ascii=False, separators=(",", ":"))
+    )
     (args.out.parent / "links.json").write_text(
         json.dumps(links, ensure_ascii=False, separators=(",", ":"))
     )

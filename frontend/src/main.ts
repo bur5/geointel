@@ -161,7 +161,13 @@ const mapLevelOf = (c: CountryEntry) => { const d = dangerOf(c); return d ? (d.m
 /** "Conflict (GeoIntel) 3 · for visitors (ministries) 4 · colour from the ministries" for tooltips. */
 function assessText(d: DangerInfo) {
   const a = assessLabels(lang);
-  const model = `${a.model}: ${d.level} — ${dangerName(d.level, lang)}`;
+  // Big countries: one number for the country, the worst regions next to it (owner's decision
+  // on Fable round 7, #3): "country 2 · in some regions up to 5 (4% of the population)".
+  const r = d.regional;
+  const regions = r && r.max > d.level ? (lang === 'ru'
+    ? ` · в отдельных регионах до ${r.max}${r.max_population_share != null ? ` (там ${pct(r.max_population_share)} населения)` : ''}`
+    : ` · in some regions up to ${r.max}${r.max_population_share != null ? ` (${pct(r.max_population_share)} of the population)` : ''}`) : '';
+  const model = `${a.model}: ${d.level} — ${dangerName(d.level, lang)}${regions}`;
   if (!d.travel) return model;
   const visitors = `${a.visitors}: ${d.travel.status === 'ok' && d.travel.level ? a.of4(d.travel.level) : a.noData}`;
   return `${model}; ${visitors}${d.map_by === 'ministries' ? ` (${a.colourByMinistries})` : ''}`;
@@ -189,7 +195,7 @@ const notice = (headline: string, description = '', role = 'status') =>
 function worldAverage(type: string, h: HorizonKey): number | undefined {
   const values = (snapshot?.countries ?? [])
     .map((c) => c.risks[type])
-    .filter((r): r is Risk => !!r && r.question === 'onset_within' && !isHidden(r, h))
+    .filter((r): r is Risk => !!r && r.question === 'onset_within' && !r.display && !isHidden(r, h) && !!r.horizons[h])
     .map((r) => r.horizons[h].p);
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined;
 }
@@ -248,7 +254,7 @@ function summarySentences(country: CountryEntry | undefined, h: HorizonKey): str
   const elevated = items
     .filter(({ e, r }) => r.question === 'onset_within' && (r.display?.mode === 'group'
       ? r.display.group === 'elevated' : r.horizons[h].p >= (worldAverage(e.key, h) ?? 1) * 1.5))
-    .sort((a, b) => b.r.horizons[h].p - a.r.horizons[h].p);
+    .sort((a, b) => (b.r.horizons[h]?.p ?? 0) - (a.r.horizons[h]?.p ?? 0));
   for (const { e, r } of elevated) {
     if (r.display?.mode === 'group') { lines.push(`${typeLabel(e)}: ${groupText(r)}.`); continue; }
     lines.push(t().summaryOnset(typeLabel(e), pct(r.horizons[h].p), t().horizonGenitive[h], comparison(e.key, h, r.horizons[h].p)));
@@ -391,6 +397,9 @@ function briefPanel() {
     <h2 id="brief-heading">${escape(countryName(country, selected))}</h2>
     ${d ? `<div class="brief-level">${dangerTile(d.level, lang, 'md')}<div><span class="muted-text small">${d.travel ? assessLabels(lang).model : lang === 'ru' ? 'Уровень опасности' : 'Danger level'}</span><strong>${escape(dangerName(d.level, lang))}</strong></div>${trendChip(d, lang)}</div>
       ${d.travel ? `<p class="brief-travel"><span class="muted-text small">${assessLabels(lang).visitors}</span> ${d.travel.status === 'ok' && d.travel.level ? `${dangerTile(d.travel.level, lang)} <b>${assessLabels(lang).of4(d.travel.level)}</b>` : `<b>${assessLabels(lang).noData}</b>`}${d.map_by === 'ministries' ? ` <span class="muted-text small">(${assessLabels(lang).colourByMinistries})</span>` : ''}</p>` : ''}
+      ${d.regional && d.regional.max > d.level ? `<p class="brief-travel small">${dangerTile(Math.min(d.regional.max, 5), lang)} ${escape(lang === 'ru'
+        ? `в отдельных регионах до ${d.regional.max}${d.regional.max_population_share != null ? ` (там ${pct(d.regional.max_population_share)} населения)` : ''}`
+        : `in some regions up to ${d.regional.max}${d.regional.max_population_share != null ? ` (${pct(d.regional.max_population_share)} of the population)` : ''}`)}</p>` : ''}
       <p class="brief-meaning">${escape(dangerTexts(d.level, lang).meaning)}</p>` : ''}
     ${country ? `<div class="brief-verdicts"><div><span>${t().forTravel}</span>${levelBadge('travel', travelOf(country).level)}</div>
       <div><span>${t().forBusiness}</span>${levelBadge('business', businessOf(country).level)}</div>
@@ -1163,7 +1172,8 @@ function assistantContext() {
     danger_level: d ? { level: d.level, level_is: 'conflict level from the GeoIntel model', scale: '1 normal, 2 elevated, 3 high, 4 very high, 5 extreme (fighting in the region)',
       drivers: d.drivers.slice(0, 5), ministries: d.ministries, ministry_median: d.ministry_median,
       regional: d.regional, foreigners: d.foreigners.map((f) => f.en), trend: d.trend,
-      for_visitors_ministries_median: d.travel ? (d.travel.status === 'ok' ? { level: d.travel.level, of: 4, ministries: d.travel.ministries, updated: d.travel.updated } : 'no data') : undefined,
+      for_visitors_ministries_median: d.travel ? (d.travel.status === 'ok' ? { level: d.travel.level, of: 4, ministries: d.travel.ministries, updated: d.travel.updated,
+        whose: 'advice of the US, UK, Canadian and German foreign ministries for their own citizens; for citizens of other countries (e.g. Russia, Belarus) the risks may differ, e.g. detention risk' } : 'no data') : undefined,
       map_colour: d.map_level !== undefined ? { level: d.map_level, set_by: d.map_by === 'ministries' ? 'foreign ministries (not the GeoIntel level)' : 'GeoIntel model' } : undefined } : undefined,
     advice_levels: { travel: travelOf(country).level, business: businessOf(country).level, relocation_1_5y: relocationParts(country)[1].level },
     humanitarian: country.humanitarian_severity ?? undefined,

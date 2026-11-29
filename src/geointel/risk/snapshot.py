@@ -1,5 +1,6 @@
 """Assemble the public risk snapshot JSON and the changes since the previous snapshot."""
 
+import copy
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
@@ -298,3 +299,71 @@ def diff_snapshots(previous: dict, current: dict, threshold: float = CHANGE_THRE
                     )
     changes.sort(key=lambda c: -abs(c.get("delta", 1.0)))
     return changes
+
+
+HORIZON_KEYS = ("1m", "1y", "5y", "10y")
+
+
+def _hidden(risk: Mapping) -> set[str]:
+    """Horizons whose numbers the site does not show: all of them for a status-only or
+    group-only type (unless the event is under way), else the listed hidden horizons."""
+    display = risk.get("display") or {}
+    if display.get("mode") in ("status", "group") and risk.get("question") == "onset_within":
+        return set(HORIZON_KEYS)
+    return set(risk.get("hidden_horizons") or ())
+
+
+def public_snapshot(snapshot: Mapping) -> dict:
+    """The published risk.json without the numbers the site withholds (owner's decision of
+    2026-11-29 on Fable round 7, #1): interstate onset (status only), coups and economic crises
+    (group only) and hidden horizons lose their probabilities; the display fields stay. The full
+    model output is kept separately for the forward check (``internal/``)."""
+    out = copy.deepcopy(dict(snapshot))
+    for c in out.get("countries", []):
+        for risk in (c.get("risks") or {}).values():
+            hidden = _hidden(risk)
+            if not hidden:
+                continue
+            for field in ("horizons", "own_horizons"):
+                if isinstance(risk.get(field), dict):
+                    risk[field] = {h: v for h, v in risk[field].items() if h not in hidden}
+            if (risk.get("display") or {}).get("mode") != "group":
+                # A group-only type keeps its own list (its 1-5-year group label is shown);
+                # it simply carries no numbers.
+                risk["hidden_horizons"] = sorted(
+                    set(risk.get("hidden_horizons") or ()) | hidden, key=HORIZON_KEYS.index
+                )
+            risk.pop("annual", None)
+    out["changes"] = [
+        ch
+        for ch in out.get("changes", [])
+        if ch.get("kind") == "state_change" or ch.get("horizon") not in _hidden_of(out, ch)
+    ]
+    return out
+
+
+def _hidden_of(snapshot: Mapping, change: Mapping) -> set[str]:
+    for c in snapshot.get("countries", []):
+        if c.get("iso3") == change.get("iso3"):
+            return set(
+                ((c.get("risks") or {}).get(change.get("event_type")) or {}).get("hidden_horizons")
+                or ()
+            )
+    return set()
+
+
+def public_signals(signals: Mapping, snapshot: Mapping) -> dict:
+    """signals.json without the sign-adjusted numbers of withheld horizons and types."""
+    out = copy.deepcopy(dict(signals))
+    risks = {c["iso3"]: c.get("risks") or {} for c in snapshot.get("countries", [])}
+    for code, entry in (out.get("countries") or {}).items():
+        for key, adj in (entry.get("adjusted") or {}).items():
+            hidden = _hidden((risks.get(code) or {}).get(key) or {})
+            if hidden and isinstance(adj, dict):
+                for field in ("horizons", "base"):
+                    if isinstance(adj.get(field), dict):
+                        adj[field] = {h: v for h, v in adj[field].items() if h not in hidden}
+        alert = entry.get("alert") or {}
+        if alert.get("risk") and _hidden((risks.get(code) or {}).get(alert["risk"]) or {}):
+            alert["p1m"] = None
+    return out

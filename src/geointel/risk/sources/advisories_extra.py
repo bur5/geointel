@@ -45,8 +45,9 @@ def parse_canada(payload: Mapping) -> dict[str, dict]:
 
 
 def parse_germany(payload: Mapping) -> dict[str, dict]:
-    """Travel warning 4 (partial: regional warning → 3 for the country), security-situation
-    warning 3 (partial → 2), otherwise 1."""
+    """Travel warning 4, security-situation warning 3; a warning for parts of the country
+    gives 2 for the country as a whole (as the UK FCDO "parts" advice does): advice about some
+    regions does not set the level of the whole country (Fable round 7, #7)."""
     codes = {c.iso3 for c in universe()}
     result = {}
     for key, item in ((payload or {}).get("response") or {}).items():
@@ -58,7 +59,7 @@ def parse_germany(payload: Mapping) -> dict[str, dict]:
         if item.get("warning"):
             level, partial = 4, False
         elif item.get("partialWarning"):
-            level, partial = 3, True
+            level, partial = 2, True
         elif item.get("situationWarning"):
             level, partial = 3, False
         elif item.get("situationPartWarning"):

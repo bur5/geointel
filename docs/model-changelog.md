@@ -3,6 +3,21 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.21.0 — 2026-11-29 (owner's decisions on Fable round 7: public file, visitors' label, big countries)
+- **The published risk.json and signals.json carry only the numbers the site shows.**
+  Interstate-war onset (status only), coups and economic crises (group only) and every hidden
+  horizon lose their probabilities in the public files; the display fields stay. The full
+  model output is written to `internal/` and kept only in the forward-check copies
+  (`forward/`), so the model can still be scored.
+- **"For visitors" says whose assessment it is**: the US, UK, Canadian and German ministries,
+  for their own citizens; the reasons found in their texts are listed and a wide spread of
+  opinions is shown as a range. German advice about parts of a country now gives 2 for the
+  whole country (it gave 3), as the UK "parts" advice already did.
+- **Big countries**: next to the country level the site shows "in some regions up to N
+  (M% of the population)" on the country page, the map tooltip and the side panel.
+- **Daily invariants** (Fable round 7, 3.4) now run in the pipeline: their results go into
+  signals.json and the oddity list.
+
 ## 1.20.2 — 2026-11-29 (Fable round 7: intensity, onset vs continuation, advice bounds)
 - **Conflict intensity** is the latest UCDP yearly value raised to war where GED shows 1,000+
   state-based deaths in the last 12 months; a conflict with no known intensity is no longer
