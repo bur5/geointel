@@ -18,7 +18,8 @@ import type { Ongoing } from './insights';
 import { alertCard } from './alerts';
 import { fillRegional } from './regionalView';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
-import { ask, assistantPanel, clearChat } from './assistant';
+import { mountAssistant, openAssistant, refreshAssistant } from './assistant';
+import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer, themeFade, toggleMotion } from './motion';
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
 import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
@@ -85,7 +86,8 @@ const t = () => dictionaries[lang];
 const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]!));
-const currentPage = (): Page => pages.find(([key]) => '#' + key === location.hash)?.[0] ?? 'overview';
+// #assistant is no longer a page: the floating chat opens instead (old links keep working).
+const currentPage = (): Page => { const p = pages.find(([key]) => '#' + key === location.hash)?.[0]; return p && p !== 'assistant' ? p : 'overview'; };
 const formatDate = (value: string, withTime = true) => new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', {
   day: 'numeric', month: 'long', year: 'numeric',
   ...(withTime ? { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' } : {}),
@@ -662,7 +664,7 @@ function overview() {
   const h = hl();
   return `<section class="home-top">
       <div class="hero"><h1>${t().heroTitle}</h1><p>${escape(h.lead(snapshot?.countries.length ?? 0))}</p>
-        <p class="updated-line">${t().updated} ${snapshot ? formatDate(snapshot.generated_at) : ''} · ${h.often}</p></div>
+        <p class="updated-line"><span class="live-dot" aria-hidden="true"></span>${t().updated} ${snapshot ? formatDate(snapshot.generated_at) : ''} · ${h.often}</p></div>
       ${changesAside()}
     </section>
     <section class="home-map" aria-labelledby="map-heading">
@@ -746,7 +748,7 @@ function sectionNav() {
   const items = lang === 'ru'
     ? [['why', 'Почему такой уровень'], ['regional', 'Регионы'], ['events', 'Что может случиться'], ['country-signals', 'Признаки'], ['assistant', 'Спросить ИИ'], ['country-scenarios', 'Сценарии'], ['neighbours', 'Соседи'], ['country-links', 'Связи'], ['hazards', 'Бедствия'], ['country-migration', 'Миграция'], ['context', 'Экономика и выборы'], ['all-risks', 'Все риски']]
     : [['why', 'Why this level'], ['regional', 'Regions'], ['events', 'What could happen'], ['country-signals', 'Signs'], ['assistant', 'Ask AI'], ['country-scenarios', 'Scenarios'], ['neighbours', 'Neighbours'], ['country-links', 'Links'], ['hazards', 'Hazards'], ['country-migration', 'Migration'], ['context', 'Economy and elections'], ['all-risks', 'All risks']];
-  return `<nav class="section-nav" aria-label="${cp().onPage}"><span class="muted-text small">${cp().onPage}:</span>${items.map(([id, label]) => `<a href="#${id}" data-jump="${id}">${label}</a>`).join('')}</nav>`;
+  return `<nav class="section-nav" aria-label="${cp().onPage}"><span class="muted-text small">${cp().onPage}:</span>${items.map(([id, label]) => id === 'assistant' ? `<a href="#assistant" data-ask-ai>${label}</a>` : `<a href="#${id}" data-jump="${id}">${label}</a>`).join('')}</nav>`;
 }
 
 /** Four advice tiles. Actions follow each tile's own level (never below the danger level); reasons and sources fold away. */
@@ -937,7 +939,7 @@ function countryPage() {
     <section class="section" id="regional" aria-live="polite"></section>
     ${country ? eventsSection(country) : ''}
     <section class="section" id="country-signals">${countrySignals(viewContext(), signalsData, country)}</section>
-    <section class="section">${assistantPanel(lang, countryName(country, selected), escape, true)}</section>
+    ${country ? askCard(country) : ''}
     <section class="section" id="country-scenarios">${countryScenarios(viewContext(), scenariosData, selected)}</section>
     ${country ? neighboursCard(country) : ''}
     <section class="section" id="country-links">${linksSection(viewContext(), selected, chainEvent, neighbourCodes(selected), linksData)}</section>
@@ -1113,11 +1115,13 @@ function changesPage() {
     <section class="section"><div class="section-head"><h2>${t().changesData}</h2></div>${data}</section></div>`;
 }
 
-function assistantPage() {
-  const country = byIso().get(selected);
-  return `<section class="page-head"><h1>${t().assistantTitle}</h1></section>
-    <div class="assistant-page"><label class="select compact"><span>${t().selectCountry}</span><select data-field="country">${countryOptions()}</select></label>
-    ${assistantPanel(lang, countryName(country, selected), escape)}</div>`;
+/** On a country page: the floating chat, set to this country (the chat itself is not repeated here). */
+function askCard(country: CountryEntry) {
+  const name = escape(countryName(country));
+  const ru = lang === 'ru';
+  return `<section class="section ask-card" id="assistant"><div><h2>${ru ? 'Спросить ИИ об этой стране' : 'Ask AI about this country'}</h2>
+    <p class="muted-text">${ru ? `Помощник объяснит цифры по стране «${name}» простыми словами. Он видит только данные этой страницы.` : `The assistant explains the figures for ${name} in plain words. It sees only the data on this page.`}</p></div>
+    <button type="button" class="button" data-ask-ai>${ru ? 'Спросить ИИ об этой стране' : 'Ask AI about this country'}</button></section>`;
 }
 
 // Compact summary of the selected country for the assistant (the only data it sees).
@@ -1158,11 +1162,23 @@ function assistantContext() {
   };
 }
 
-function rerenderChat() {
-  const node = root.querySelector<HTMLElement>('#assistant');
-  if (!node) return;
-  node.outerHTML = assistantPanel(lang, countryName(byIso().get(selected), selected), escape, currentPage() === 'country');
-  root.querySelector<HTMLElement>('#assistant .chat-log')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+/** Context outside a country page: only what the home page and the world map show. */
+function generalContext() {
+  if (!snapshot) return {};
+  const entries = dangerEntries().map(([iso3, d]) => ({ name: nameOf(iso3), d }));
+  const ratio = (x: number) => Math.round(x * 10) / 10;
+  const up = entries.filter((e) => e.d.trend.direction === 'up').sort((a, b) => b.d.trend.ratio - a.d.trend.ratio);
+  return {
+    scope: 'general (no country selected): the world map and the home page', page: currentPage(),
+    data_date: snapshot.generated_at.slice(0, 10), model_version: modelVersion(), countries_covered: snapshot.countries.length,
+    map_colour: 'the higher of the GeoIntel conflict level (1 normal, 2 elevated, 3 high, 4 very high; 5 extreme only for regions) and the median of foreign-ministry advice for visitors (1-4)',
+    countries_by_map_colour: Object.fromEntries([4, 3, 2, 1].map((l) => [`level_${l}`, entries.filter((e) => (e.d.map_level ?? e.d.level) === l).map((e) => e.name)])),
+    colour_set_by_ministries_geointel_level: Object.fromEntries(entries.filter((e) => e.d.map_by === 'ministries').map((e) => [e.name, e.d.level])),
+    regions_at_level_5: Object.fromEntries(entries.filter((e) => fiveRegions(e.d)).map((e) => [e.name, fiveRegions(e.d)])),
+    worse_than_usual: up.slice(0, 8).map((e) => ({ country: e.name, times_usual: ratio(e.d.trend.ratio), risk: e.d.trend.risk ? labelOf(e.d.trend.risk) : undefined })),
+    also_worse_than_usual: up.slice(8).map((e) => e.name),
+    notes: 'For per-country probabilities the user should open the country page; this summary has none. "worse than usual" compares a country with its own usual state and does not change its level.',
+  };
 }
 
 function methodPage() {
@@ -1190,7 +1206,6 @@ function body(page: Page) {
   if (page === 'signals') return signalsPage(viewContext(), signalsData);
   if (page === 'migration') return migrationPage(viewContext(), linksData, migMode);
   if (page === 'changes') return changesPage();
-  if (page === 'assistant') return assistantPage();
   if (page === 'method') return methodPage();
   return overview();
 }
@@ -1201,13 +1216,13 @@ function render() {
   regionNames = undefined;
   const label = (key: Page) => t()[pages.find(([k]) => k === key)![1]];
   const inMore = MORE_NAV.includes(page);
-  root.innerHTML = `<header class="topbar">
-      <a class="brand" href="#overview" aria-label="${t().brand}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><path d="M2 12h20"/></svg><span>${t().brand}</span></a>
+  root.innerHTML = `<header class="topbar">${skyLayer()}${garland()}
+      <a class="brand" href="#overview" aria-label="${t().brand}">${brandHat()}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><path d="M2 12h20"/></svg><span>${t().brand}</span></a>
       <nav class="main-nav" aria-label="${t().navLabel}">${MAIN_NAV.map((key) =>
         `<a href="#${key}"${key === page ? ' aria-current="page"' : ''}>${label(key)}</a>`).join('')}
         <details class="nav-more"><summary${inMore ? ' class="is-current"' : ''}>${inMore ? `${t().navMore}: ${label(page)}` : t().navMore}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-          <div class="nav-more-panel">${MORE_NAV.map((key) => `<a href="#${key}"${key === page ? ' aria-current="page"' : ''}>${label(key)}</a>`).join('')}</div></details></nav>
-      <div class="topbar-meta">${snapshot ? searchBox(lang) : ''}${themeSwitch(theme, lang)}<button type="button" class="lang" data-lang lang="${lang === 'ru' ? 'en' : 'ru'}"><span class="lang-full">${t().langSwitch}</span><span class="lang-short" aria-hidden="true">${lang === 'ru' ? 'EN' : 'RU'}</span></button></div>
+          <div class="nav-more-panel">${MORE_NAV.map((key) => key === 'assistant' ? `<a href="#assistant" data-ask-ai>${label(key)}</a>` : `<a href="#${key}"${key === page ? ' aria-current="page"' : ''}>${label(key)}</a>`).join('')}</div></details></nav>
+      <div class="topbar-meta">${snapshot ? searchBox(lang) : ''}${themeSwitch(theme, lang)}${animationToggle(lang)}<button type="button" class="lang" data-lang lang="${lang === 'ru' ? 'en' : 'ru'}"><span class="lang-full">${t().langSwitch}</span><span class="lang-short" aria-hidden="true">${lang === 'ru' ? 'EN' : 'RU'}</span></button></div>
     </header>
     <main id="workspace" tabindex="-1">${body(page)}</main>
     <footer class="footer"><p>${t().brand}. ${t().summaryCaveat} Natural Earth.</p>${snapshot ? `<p>${t().updated} ${formatDate(snapshot.generated_at)}${modelVersion() ? ` · ${t().modelVersion} ${escape(modelVersion()!)}` : ''}</p>` : ''}</footer>`;
@@ -1220,6 +1235,8 @@ function render() {
     const iso = selected;
     void fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share);
   }
+  introHeading(root);
+  refreshAssistant();
   drawExtraMaps();
   const map = root.querySelector<HTMLElement>('#map');
   if (map && snapshot) {
@@ -1325,11 +1342,16 @@ function selectCountry(iso3: string) {
 
 root.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
-  const suggestion = target.closest<HTMLElement>('[data-ask]')?.dataset.ask;
-  if (suggestion) { void ask(suggestion, lang, assistantContext(), rerenderChat); return; }
-  if (target.closest('[data-chat-clear]')) { clearChat(); rerenderChat(); return; }
+  const askAi = target.closest<HTMLElement>('[data-ask-ai], a[href="#assistant"]');
+  if (askAi) {
+    event.preventDefault();
+    root.querySelector<HTMLDetailsElement>('.nav-more[open]')?.removeAttribute('open');
+    openAssistant(askAi.closest('.nav-more') ? root.querySelector<HTMLElement>('.nav-more summary') : askAi);
+    return;
+  }
   const themeKey = target.closest<HTMLElement>('[data-theme-set]')?.dataset.themeSet as Theme | undefined;
-  if (themeKey) { theme = setTheme(themeKey); applyTheme(theme); markTheme(); return; }
+  if (themeKey) { themeFade(); theme = setTheme(themeKey); applyTheme(theme); markTheme(); return; }
+  if (target.closest('[data-anim-toggle]')) { toggleMotion(); return; }
   if (!target.closest('.nav-more')) root.querySelector<HTMLDetailsElement>('.nav-more[open]')?.removeAttribute('open');
   if (target.closest('[data-picker-toggle]')) { togglePicker(root); return; }
   const pick = target.closest<HTMLElement>('[data-pick]')?.dataset.pick;
@@ -1387,13 +1409,6 @@ root.addEventListener('click', (event) => {
 });
 
 root.addEventListener('submit', (event) => {
-  const chat = (event.target as HTMLElement).closest<HTMLFormElement>('[data-chat]');
-  if (chat) {
-    event.preventDefault();
-    const q = (chat.elements.namedItem('q') as HTMLTextAreaElement).value;
-    void ask(q, lang, assistantContext(), rerenderChat);
-    return;
-  }
   const form = (event.target as HTMLElement).closest<HTMLFormElement>('#expert-form');
   if (!form) return;
   event.preventDefault();
@@ -1438,7 +1453,18 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
   theme = currentTheme(); applyTheme(theme); markTheme();
 });
 
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true }); });
+// Old links to the assistant page open the floating chat over the page the visitor came from.
+function assistantRoute(previous = '#overview') {
+  if (location.hash !== '#assistant') return false;
+  const back = previous.includes('#') && !previous.endsWith('#assistant') ? previous.slice(previous.indexOf('#')) : '#overview';
+  history.replaceState(null, '', location.pathname + location.search + back);
+  return true;
+}
+
+window.addEventListener('hashchange', (event) => {
+  if (assistantRoute(event.oldURL)) { render(); openAssistant(); return; }
+  render(); window.scrollTo(0, 0); root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+});
 
 async function start() {
   loadError = false;
@@ -1470,4 +1496,11 @@ async function start() {
   render();
 }
 
+initMotion();
+mountAssistant({
+  lang: () => lang,
+  country: () => (currentPage() === 'country' && byIso().has(selected) ? countryName(byIso().get(selected)) : null),
+  context: () => (currentPage() === 'country' ? assistantContext() : generalContext()),
+});
+if (assistantRoute()) openAssistant();
 void start();

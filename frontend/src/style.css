@@ -158,7 +158,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
 .lang:hover { border-color: var(--ink-2); }
 /* Theme labels only where there is room; the icons and the accessible names stay. */
 @media (max-width: 1599px) {
-  .theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .theme-label, .anim-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (max-width: 1100px) {
   .topbar { padding: 10px 24px; }
@@ -677,13 +677,9 @@ td.up, td.down { margin-left: 0; }
 
 
 /* ---------------------------------------------------------------- New Year accents
-   A garland strip under the header and a gold accent; no falling snow, nothing moves. */
+   A garland under the header and a gold accent; the moving parts are in "Decorative motion" below. */
 :root[data-theme="newyear"] .topbar { border-bottom-color: transparent; }
-:root[data-theme="newyear"] .topbar::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; pointer-events: none;
-  background: repeating-linear-gradient(90deg, #e2483d 0 18px, #f2c94c 18px 36px, #3fae6a 36px 54px, #4c8df6 54px 72px);
-}
-:root[data-theme="newyear"] .brand svg { stroke: #f2c94c; }
+:root[data-theme="newyear"] .brand > svg:not(.brand-hat) { stroke: #f2c94c; }
 #app { position: relative; z-index: 1; }
 
 /* ---------------------------------------------------------------- Search */
@@ -744,9 +740,7 @@ td.up, td.down { margin-left: 0; }
 .hum-card.hum-3 { border-top-color: var(--d3); } .hum-card.hum-4 { border-top-color: var(--d4); }
 
 /* Assistant */
-.assistant { border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; background: var(--surface); display: grid; gap: 10px; }
-.assistant-page { max-width: 860px; margin: 0 auto; padding: 0 24px 40px; display: grid; gap: 14px; }
-.chat-log { display: grid; gap: 10px; max-height: 520px; overflow-y: auto; }
+.chat-log { display: grid; gap: 10px; }
 .chat-msg { padding: 10px 14px; border-radius: 14px; max-width: 85%; line-height: 1.5; }
 .chat-msg p + p { margin-top: 6px; }
 .chat-msg.user { justify-self: end; background: var(--ink); color: var(--paper); border-bottom-right-radius: 4px; }
@@ -961,7 +955,6 @@ a.mfa:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
   .ev-p { font-size: 22px; }
   .ev-groups { grid-template-columns: 1fr; }
 }
-.section > .assistant { border: 0; padding: 0; background: none; }
 .ev-warn { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
 .ev-warn a { color: var(--muted); }
 
@@ -1059,3 +1052,174 @@ a.mfa:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
   *, *::before, *::after { animation: none !important; }
 }
 .note-line.unplaced { margin-top: 10px; color: var(--ink-2); font-size: 14px; }
+
+/* ---------------------------------------------------------------- Floating AI chat
+   A round launcher in the bottom-right corner on every page; the panel above it on wide
+   screens, full screen on phones. Lives outside #app, so page re-renders keep the conversation. */
+.ai-launcher {
+  position: fixed; z-index: 40; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom));
+  width: 56px; height: 56px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-ink);
+  box-shadow: 0 6px 18px rgba(20, 33, 47, .28), 0 1px 3px rgba(20, 33, 47, .2);
+}
+.ai-launcher:hover { filter: brightness(1.08); }
+.ai-launcher:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 50%; }
+.ai-launcher svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.ai-launcher svg .spark { fill: currentColor; stroke: none; }
+.ai-launcher-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ai-panel {
+  position: fixed; z-index: 41; right: max(20px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 68px);
+  width: min(400px, calc(100vw - 40px)); height: min(620px, calc(100vh - 120px)); height: min(620px, calc(100dvh - 120px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(20, 33, 47, .25), 0 2px 6px rgba(20, 33, 47, .12); transform-origin: 100% 100%;
+}
+.ai-panel:focus { outline: none; }
+.ai-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 10px 12px 18px; border-bottom: 1px solid var(--line); }
+.ai-head-text { flex: 1; min-width: 0; display: grid; gap: 6px; justify-items: start; }
+.ai-head h2 { font-size: 16px; }
+.ai-context { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.ai-context.is-country { color: var(--ink); font-weight: 600; background: var(--chip); border-radius: 999px; padding: 3px 12px; }
+.ai-close { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); display: grid; place-items: center; }
+.ai-close:hover { background: var(--hover); }
+.ai-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ai-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px; display: grid; align-content: start; gap: 12px; }
+.ai-panel .chat-msg { max-width: 92%; font-size: 15px; overflow-wrap: anywhere; }
+.ai-panel .chat-suggest button { text-align: left; }
+.ai-panel .chat-form { padding: 12px 18px 14px; border-top: 1px solid var(--line); }
+.ai-panel .chat-form textarea { resize: none; font-size: 16px; max-height: 140px; }
+.ai-note { font-size: 12px; line-height: 1.4; }
+html.ai-open .ai-launcher { background: var(--ink); color: var(--paper); }
+/* Keep the launcher clear of the last lines of the page. */
+.footer { padding-bottom: 100px; }
+@media (max-width: 480px) {
+  .ai-launcher { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+  .ai-panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; }
+  .ai-head { padding-top: max(12px, env(safe-area-inset-top)); }
+  .ai-panel .chat-form { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  html.ai-open .ai-launcher { display: none; }
+  html.ai-open body { overflow: hidden; }
+}
+/* Country page: the chat set to this country. */
+.ask-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px 22px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.ask-card h2 { font-size: 18px; margin-bottom: 4px; }
+.ask-card p { max-width: 62ch; }
+
+/* ---------------------------------------------------------------- Animation switch */
+.anim-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 40px; padding: 0 10px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--ink); font-size: 14px;
+}
+.anim-toggle:hover { border-color: var(--ink-2); }
+.anim-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+.anim-toggle[aria-pressed="false"] { color: var(--muted); }
+.anim-toggle:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ---------------------------------------------------------------- Decorative motion
+   Header band only (behind the header's text and controls), never on the map, never over
+   page text. Only transform and opacity animate. Runs with data-anim="on" (the switch and the
+   system "reduce motion" setting) and pauses while the tab is hidden. */
+.topbar > .sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky > div { display: none; position: absolute; inset: 0; }
+:root[data-theme="light"] .sky-light, :root[data-theme="dark"] .sky-stars,
+:root[data-theme="newyear"] .sky-stars, :root[data-theme="newyear"] .sky-ny { display: block; }
+.sun { position: absolute; right: 8%; top: -80px; width: 220px; height: 150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(244, 186, 64, .26), rgba(244, 186, 64, 0)); opacity: .8; }
+.cloud {
+  position: absolute; left: -170px; top: 8px; width: 150px; height: 36px; transform: translateX(var(--x));
+  background:
+    radial-gradient(closest-side, rgba(116, 146, 186, .16), rgba(116, 146, 186, 0)) 0 12px / 64px 24px no-repeat,
+    radial-gradient(closest-side, rgba(116, 146, 186, .18), rgba(116, 146, 186, 0)) 34px 0 / 74px 36px no-repeat,
+    radial-gradient(closest-side, rgba(116, 146, 186, .15), rgba(116, 146, 186, 0)) 82px 9px / 66px 27px no-repeat;
+}
+.cloud.c1 { --x: 34vw; }
+.cloud.c2 { --x: 62vw; top: 26px; scale: .8; }
+.cloud.c3 { --x: 88vw; top: 2px; scale: .65; }
+.sky-stars i { position: absolute; border-radius: 50%; background: #fff; opacity: .32; }
+.flakes i { display: none; position: absolute; top: 0; height: 100%; width: 5px; }
+.flakes i::before { content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 4px; border-radius: 50%; background: #fff; opacity: .75; }
+.flakes i:nth-child(3n)::before { width: 3px; height: 3px; opacity: .55; }
+.sleigh-path { display: none; position: absolute; left: 0; top: 2px; width: 106px; height: 24px; transform: translateX(-160px); }
+.sleigh { display: block; width: 106px; height: 24px; overflow: visible; }
+.sleigh .deer path { fill: #cfb089; }
+.sleigh .deer .leg, .sleigh .deer .antler { fill: none; stroke: #cfb089; stroke-width: 1.3; stroke-linecap: round; }
+.sleigh .deer .antler { stroke: #eadbc0; }
+.sleigh .rein { fill: none; stroke: #f2c94c; stroke-width: .8; }
+.sleigh .santa circle { fill: #f3d7c2; }
+.sleigh .santa .coat { fill: #d8423a; }
+.sleigh .santa .pom { fill: #fff; }
+.sleigh .sled { fill: #c2342c; }
+.sleigh .runner { fill: none; stroke: #f2c94c; stroke-width: 1.6; stroke-linecap: round; }
+.garland { display: none; position: absolute; left: 0; right: 0; bottom: -10px; height: 11px; pointer-events: none; }
+:root[data-theme="newyear"] .garland { display: block; }
+.garland::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: #2f6b47; }
+.garland i { position: absolute; inset: 0; background: radial-gradient(3px 3.8px at 9px 6px, var(--c) 88%, transparent 100%) var(--o) 0 / 72px 11px repeat-x,
+  radial-gradient(7px 6px at 9px 6px, var(--g) 0%, transparent 100%) var(--o) 0 / 72px 11px repeat-x; }
+.garland i:nth-child(1) { --c: #ff5a4e; --g: rgba(255, 90, 78, .45); --o: 0px; }
+.garland i:nth-child(2) { --c: #f7d04f; --g: rgba(247, 208, 79, .45); --o: 18px; }
+.garland i:nth-child(3) { --c: #4fd17f; --g: rgba(79, 209, 127, .45); --o: 36px; }
+.garland i:nth-child(4) { --c: #64a6ff; --g: rgba(100, 166, 255, .45); --o: 54px; }
+.brand { position: relative; }
+.brand-hat { display: none; position: absolute; left: -7px; top: -1px; width: 22px; height: 16px; transform: rotate(-12deg); pointer-events: none; }
+:root[data-theme="newyear"] .brand-hat { display: block; }
+.brand-hat .hat { fill: #d8423a; }
+.brand-hat .brim, .brand-hat .pom { fill: #f4f1e6; }
+/* New Year: a little snow settled on the top edge of the cards (static). */
+:root[data-theme="newyear"] :is(.home-cards .card, .trust, .ask-card) { position: relative; }
+:root[data-theme="newyear"] :is(.home-cards .card, .trust, .ask-card)::before {
+  content: ""; position: absolute; left: 16px; right: 16px; top: -6px; height: 10px; pointer-events: none; opacity: .92;
+  background:
+    radial-gradient(circle at 12px 7px, #edf2f9 5px, transparent 5.6px) 0 0 / 31px 10px repeat-x,
+    radial-gradient(circle at 6px 8px, #edf2f9 4px, transparent 4.6px) 9px 0 / 23px 10px repeat-x,
+    linear-gradient(#edf2f9, #edf2f9) 0 7px / 100% 3px no-repeat;
+}
+/* "Updated" line on the home page: a small live dot. */
+.live-dot { position: relative; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--good); vertical-align: 1px; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--good); opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-anim="on"] h1.intro { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+  :root[data-anim="on"] .live-dot::after { animation: live 2.8s ease-out infinite; }
+  :root[data-anim="on"] .sun { animation: glint 9s ease-in-out infinite alternate; }
+  :root[data-anim="on"] .cloud { animation: drift 160s linear infinite; animation-delay: calc(var(--phase) - var(--d, 0s)); }
+  :root[data-anim="on"] .cloud.c1 { --d: 55s; }
+  :root[data-anim="on"] .cloud.c2 { --d: 100s; animation-duration: 210s; }
+  :root[data-anim="on"] .cloud.c3 { --d: 150s; animation-duration: 260s; }
+  :root[data-anim="on"] .sky-stars i { animation: twinkle 4.2s ease-in-out infinite alternate; }
+  :root[data-anim="on"] .sky-stars i:nth-child(3n) { animation-duration: 5.6s; }
+  :root[data-anim="on"] .sky-stars i:nth-child(3n+1) { animation-duration: 3.3s; }
+  :root[data-anim="on"] .flakes i { display: block; animation: snow 8s linear infinite; }
+  :root[data-anim="on"] .sleigh-path { display: block; animation: sleigh 45s linear infinite; animation-delay: calc(var(--phase) + 6s); will-change: transform; }
+  :root[data-anim="on"] .garland i { animation: bulb 2.8s ease-in-out infinite; }
+  :root[data-anim="on"] .garland i:nth-child(2) { animation-delay: -.7s; }
+  :root[data-anim="on"] .garland i:nth-child(3) { animation-delay: -1.4s; }
+  :root[data-anim="on"] .garland i:nth-child(4) { animation-delay: -2.1s; }
+  :root[data-anim="on"] .ai-panel:not([hidden]) { animation: ai-in .18s ease-out; }
+  :root[data-anim="on"].theme-fade, :root[data-anim="on"].theme-fade body, :root[data-anim="on"].theme-fade *:not(svg *) {
+    transition: background-color .4s ease, color .4s ease, border-color .4s ease, box-shadow .4s ease !important;
+  }
+  :root[data-paused] :is(.sky *, .garland i, .live-dot) , :root[data-paused] .live-dot::after { animation-play-state: paused !important; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes live { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes glint { from { opacity: .55; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 170px)); } }
+@keyframes twinkle { from { opacity: .1; } to { opacity: .75; } }
+@keyframes snow { from { transform: translate(0, -6px); } 50% { transform: translate(6px, 50%); } to { transform: translate(-2px, calc(100% + 2px)); } }
+@keyframes sleigh {
+  0% { transform: translate(-160px, 10px); }
+  7% { transform: translate(calc(50vw - 53px), 0); }
+  14%, 100% { transform: translate(calc(100vw + 20px), 6px); }
+}
+@keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@keyframes ai-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Phones: brand, theme switch, animation switch and language fit on one row (360 px and up). */
+@media (max-width: 760px) {
+  .search input { width: 100%; }
+}
+@media (max-width: 400px) {
+  .topbar { column-gap: 8px; }
+  .brand { font-size: 18px; gap: 7px; }
+  .theme-switch button { min-width: 34px; padding: 0 7px; }
+  .anim-toggle { min-width: 36px; padding: 0 6px; }
+  .lang { min-width: 40px; padding: 0 8px; }
+}

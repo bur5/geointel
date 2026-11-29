@@ -74,8 +74,9 @@ test('country, changes, assistant and method pages; language switch', async ({ p
   await page.goto('/#changes');
   await expect(page.locator('.changes li')).toHaveCount(1);
   await shoot(page, 'changes');
+  // The old assistant page opens the floating chat.
   await page.goto('/#assistant');
-  await expect(page.locator('#assistant textarea')).toBeVisible();
+  await expect(page.locator('#ai-panel textarea')).toBeVisible();
   await page.goto('/#method');
   await expect(page.getByRole('heading', { name: 'Источники данных' })).toBeVisible();
   await shoot(page, 'method');
