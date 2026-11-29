@@ -1,9 +1,9 @@
 // Results of the time machine for the base model (docs/backtest-rules.md).
 import type { Lang } from './data';
 
-type Skill = [number, number, number] | null;
-interface Summary { n: number; events: number; brier: number; bss_vs_base?: Skill; bss_vs_world: Skill; bss_vs_last_year: Skill }
-interface DangerCheck { levels: Record<string, { n: number; rate: number }>; order_ok: boolean; band_level3: { n: number; rate: number; low: number; high: number; promised: [number, number]; inside: boolean } | null }
+export type Skill = [number, number, number] | null;
+export interface Summary { n: number; events: number; brier: number; bss_vs_base?: Skill; bss_vs_world: Skill; bss_vs_last_year: Skill }
+interface DangerCheck { levels: Record<string, { n: number; rate: number; low?: number; high?: number }>; order_ok: boolean; bands?: Record<string, { promised: [number, number]; inside: boolean }>; band_level3: { n: number; rate: number; low: number; high: number; promised: [number, number]; inside: boolean } | null }
 export interface TimeMachineFile {
   generated_at: string; model_version: string; holdout_opened: boolean;
   periods: Record<string, [number, number]>;
@@ -11,7 +11,7 @@ export interface TimeMachineFile {
   danger: Record<string, DangerCheck>;
 }
 
-const NAMES: Record<string, [string, string]> = {
+export const NAMES: Record<string, [string, string]> = {
   internal_armed_conflict: ['Внутренний вооружённый конфликт', 'Internal armed conflict'],
   interstate_conflict: ['Межгосударственный конфликт', 'Interstate conflict'],
   coup_attempt: ['Попытка переворота', 'Coup attempt'],
@@ -21,7 +21,7 @@ const NAMES: Record<string, [string, string]> = {
   economic_crisis: ['Экономический кризис', 'Economic crisis'],
   humanitarian_crisis: ['Гуманитарный кризис', 'Humanitarian crisis'],
 };
-const STATES: Record<string, [string, string]> = {
+export const STATES: Record<string, [string, string]> = {
   onset: ['начало', 'onset'], continuation: ['продолжение', 'continuation'], all: ['', ''],
 };
 
@@ -81,4 +81,10 @@ export function timeMachineSection(file: TimeMachineFile | undefined, lang: Lang
     <p>${ru ? 'Доля стран, где в следующем году шёл вооружённый конфликт:' : 'Share of countries with an armed conflict in the next year:'} ${levels}. ${d.order_ok ? (ru ? 'Доля растёт с уровнем, как и должна.' : 'It rises with the level, as it should.') : (ru ? 'Доля растёт с уровнем не везде — это нужно исправить.' : 'It does not rise with every level — this needs fixing.')}</p>
     ${band ? `<p>${ru ? `Уровень 3 обещает 5–20% в год; на деле ${pct(band.rate)} (${pct(band.low)}–${pct(band.high)}), ${band.inside ? 'в пределах обещанного' : 'вне обещанного'}.` : `Level 3 promises 5–20% a year; observed ${pct(band.rate)} (${pct(band.low)}–${pct(band.high)}), ${band.inside ? 'within the promise' : 'outside the promise'}.`}</p>` : ''}` : ''}
   </section>`;
+}
+
+/** Primary skill of one event type and state on the validation period (null when unknown). */
+export function skillOf(file: TimeMachineFile | undefined, key: string, state: string): Skill {
+  const s = file?.types[key]?.periods.validation?.[state];
+  return s ? (s.bss_vs_base ?? s.bss_vs_world) : null;
 }

@@ -20,7 +20,7 @@ import { humanitarianCard, humanitarianLine } from './humanitarian';
 import { ask, assistantPanel, clearChat } from './assistant';
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
-import { timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
+import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
 import { applyTheme, currentTheme, picker, pins, searchBox, setTheme, themeSaved, themeSwitch, togglePicker, togglePin, wireSearch } from './ui';
 import type { Theme } from './ui';
 import { dangerBadge, dangerName, dangerTexts, dangerTile, dangerWhy, levelHero, ministriesCard, trendChip } from './danger';
@@ -708,6 +708,15 @@ function audienceTiles(country: CountryEntry) {
   </div>`;
 }
 
+/** Warning next to a forecast that did worse than a simple rule on past data. */
+function worseNote(key: string, state: string) {
+  const b = skillOf(timeMachineData, key, state);
+  if (!b || b[2] >= 0) return '';
+  return `<span class="ev-warn">${lang === 'ru'
+    ? (state === 'continuation' ? 'На прошлом этот прогноз был хуже правила «идёт — значит продолжится».' : 'На прошлом этот прогноз был хуже простого правила.')
+    : (state === 'continuation' ? 'On past data this forecast did worse than the rule "if it is going on, it continues".' : 'On past data this forecast did worse than a simple rule.')} <a href="#accuracy">${lang === 'ru' ? 'Подробнее' : 'More'}</a></span>`;
+}
+
 /** "What could happen": event types grouped by how honestly they can be shown. */
 function eventsSection(country: CountryEntry) {
   const c = cp();
@@ -722,7 +731,7 @@ function eventsSection(country: CountryEntry) {
     const r = risk(e);
     const v = r.horizons[h];
     return `<div class="ev-now"><div class="ev-now-head"><b>${escape(typeLabel(e))}</b><span class="pill-active">${c.goingOn}</span></div>
-      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>`}</div>`;
+      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>${worseNote(e.key, 'continuation')}`}</div>`;
   });
   const hum = humanitarianLine(country.humanitarian_severity, lang);
   if (hum) ongoing.push(`<div class="ev-now"><div class="ev-now-head"><b>${escape(hum.title)}</b><span class="hum-pill hum-${hum.band}">${escape(hum.state.toLowerCase())}</span></div>
@@ -742,7 +751,7 @@ function eventsSection(country: CountryEntry) {
     const v = r.horizons[h];
     return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><span class="ev-p">${pct(v.p)}</span>
       <span class="ev-bar" role="img" aria-label="${escape(range(v))}">${rangeBar(v, band(v.p))}</span>
-      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span></div>`;
+      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
     ${shown.map(row).join('')}
@@ -1081,7 +1090,7 @@ function body(page: Page) {
   if (page === 'country') return countryPage();
   if (page === 'scenarios') return scenariosPage(viewContext(), scenariosData, currentScenario, horizonLabels());
   if (page === 'lenses') return lensesPage(viewContext(), scenariosData);
-  if (page === 'accuracy') return accuracyPage(viewContext(), accuracyData, backtestData, realBacktestData, btCase, timeMachineSection(timeMachineData, lang, escape, holdoutData) + anomaliesSection() + trainedSection(trainedData, lang, escape));
+  if (page === 'accuracy') return accuracyPage(viewContext(), accuracyData, backtestData, realBacktestData, btCase, timeMachineSection(timeMachineData, lang, escape, holdoutData) + anomaliesSection() + trainedSection(trainedData, lang, escape), timeMachineData);
   if (page === 'signals') return signalsPage(viewContext(), signalsData);
   if (page === 'migration') return migrationPage(viewContext(), linksData, migMode);
   if (page === 'changes') return changesPage();
@@ -1350,7 +1359,7 @@ async function start() {
     void loadRealBacktest().then((data) => { realBacktestData = data; if (currentPage() === 'accuracy') render(); });
     void loadAccuracy().then((data) => { accuracyData = data; if (currentPage() === 'accuracy') render(); });
     void fetch(import.meta.env.BASE_URL + 'data/backtest_holdout.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<HoldoutFile> : undefined)).then((data) => { holdoutData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
-    void fetch(import.meta.env.BASE_URL + 'data/backtest_base.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TimeMachineFile> : undefined)).then((data) => { timeMachineData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
+    void fetch(import.meta.env.BASE_URL + 'data/backtest_base.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TimeMachineFile> : undefined)).then((data) => { timeMachineData = data; if (['accuracy', 'country'].includes(currentPage())) render(); }).catch(() => undefined);
     void fetch(import.meta.env.BASE_URL + 'data/trained.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TrainedFile> : undefined)).then((data) => { trainedData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
     if (!isView(eventType) && !typeEntry(eventType)?.available) eventType = snapshot.event_types.find((e) => e.available)?.key ?? eventType;
     if (!byIso().has(selected)) selected = snapshot.countries[0]?.iso3 ?? '';
