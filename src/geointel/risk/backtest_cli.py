@@ -42,7 +42,7 @@ def _experiment_data(raw_dir: Path) -> tuple[dict, dict, dict, list]:
     return violence, rivals, monthly, cells
 
 
-def _regional(cells: list, periods: dict) -> dict:
+def _regional(cells: list, periods: dict) -> tuple[dict, dict]:
     """Regional check (backtest_regional): Natural Earth regions and the GHSL population
     grid from the published cache. Failures leave the check out."""
     import httpx
@@ -61,10 +61,12 @@ def _regional(cells: list, periods: dict) -> dict:
         print(
             f"[backtest] regional: {len(regions)} countries, {len(deaths)} region-years with deaths"
         )
-        return backtest_regional.check(deaths, regions, grid.regions, periods)
+        vs_rule = backtest_regional.against_last_year(deaths, regions, grid.regions, periods)
+        print(f"[backtest] regional levels vs 'fighting last year': {vs_rule}")
+        return backtest_regional.check(deaths, regions, grid.regions, periods), vs_rule
     except Exception as exc:  # noqa: BLE001
         print(f"[backtest] regional check failed: {type(exc).__name__} {exc}")
-        return {}
+        return {}, {}
 
 
 def _months(
@@ -164,6 +166,37 @@ def _monthly_model(ged_monthly: dict, histories: dict, first_years: dict) -> dic
     return result
 
 
+def _danger_broad(violence: dict, histories: dict, first_years: dict) -> dict | None:
+    """Experiment D: the country level against 25+ deaths of any type (from 1 December)."""
+    from geointel.risk import backtest_base, backtest_danger
+
+    if not violence or datetime.now(UTC).date().isoformat() < MONTHLY_MODEL_FROM:
+        return None
+    periods = {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
+    years = [y for lo, hi in periods.values() for y in range(lo, hi + 1)]
+    records = {
+        key: backtest_base.run_type(
+            key, h, first_years, True, years, None, {"lag": backtest_base.SITE_LAG}
+        )
+        for key, h in histories.items()
+        if key in backtest_base.CLASS_A and h is not None
+    }
+    result = backtest_danger.check(records, violence, periods, backtest_base.SITE_LAG)
+    for name in periods:
+        part = result.get(name) or {}
+        print(
+            f"[backtest] danger vs any violence {name}: violations={part.get('order_violations')} "
+            f"events at 1-2={part.get('share_of_events_at_1_2')} "
+            f"minor internal at 2={part.get('minor_internal_at_2')} "
+            + "; ".join(
+                f"L{k} {v['events']}/{v['n']}={v['rate']}"
+                for k, v in (part.get("levels") or {}).items()
+            )
+        )
+    print(f"[backtest] danger vs any violence decision: {result['decision']}")
+    return result
+
+
 def run(out: Path, raw_dir: Path) -> int:
     from geointel.risk import MODEL_VERSION, backtest_base
     from geointel.risk.__main__ import load_histories
@@ -214,7 +247,8 @@ def run(out: Path, raw_dir: Path) -> int:
     except OSError:
         commit = ""
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
-    result["regional"] = _regional(
+    result["danger_broad"] = _danger_broad(violence, wanted, first_years)
+    result["regional"], result["regional_vs_last_year"] = _regional(
         ged_cells, {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
     )
     result.update(
