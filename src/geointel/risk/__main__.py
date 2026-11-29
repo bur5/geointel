@@ -1061,6 +1061,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"[network] {item['key']}: {top}")
     scenarios["model_version"] = MODEL_VERSION
+    from geointel.risk.scenarios import consistency as scenario_consistency
+
+    scenarios["consistency"] = scenario_consistency(scenarios["scenarios"])
+    print(f"[scenarios] consistency problems: {scenarios['consistency'] or 'none'}")
     (args.out.parent / "scenarios.json").write_text(
         json.dumps(scenarios, ensure_ascii=False, separators=(",", ":"))
     )
