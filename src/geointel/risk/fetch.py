@@ -4,8 +4,6 @@ Every source is fetched independently; a failure is recorded in ``manifest.json`
 only that source's event types unavailable.
 """
 
-import csv
-import io
 import json
 import os
 import time
@@ -572,7 +570,7 @@ def _gdelt(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     return (
         json.dumps({"days": days}).encode(),
         "http://data.gdeltproject.org/",
-        f"{len(days)} new days",
+        f"{len(days)} new days; latest {max([*days, *cached], default='none')}",
     )
 
 
@@ -593,7 +591,12 @@ def _gpsjam(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
                 errors.append(f"{day}: {type(exc).__name__}")
     if not files and not cached:
         raise RuntimeError("; ".join(errors[:4]) or "no GPSJam data")
-    return json.dumps({"files": files}).encode(), "https://gpsjam.org/", f"{len(files)} new days"
+    latest = max([*files, *cached], default="none")
+    return (
+        json.dumps({"files": files}).encode(),
+        "https://gpsjam.org/",
+        f"{len(files)} new days; latest {latest}",
+    )
 
 
 def _metaculus(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
@@ -785,28 +788,38 @@ def _firms(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     if not key:
         raise RuntimeError("not configured (FIRMS_MAP_KEY secret missing)")
     today = datetime.now(UTC).date()
-    cached = _read_cache("firms.json").get("days", {})
+    # A cached day with no detections is a failed day (the world always has fires), not zero.
+    cached = {d: v for d, v in _read_cache("firms.json").get("days", {}).items() if v}
     wanted = [today - timedelta(days=i) for i in range(1, 46)]
     days: dict[str, dict] = {}
+    errors: list[str] = []
+    used = early.FIRMS_SOURCES[0]
     for day in [d for d in wanted if d.isoformat() not in cached][:12]:
-        response = client.get(early.FIRMS_URL.format(key=key, day=day.isoformat()), timeout=180)
-        response.raise_for_status()
         cells: dict[str, int] = {}
-        for row in csv.DictReader(io.StringIO(response.text)):
-            try:
-                lat, lon = float(row["latitude"]), float(row["longitude"])
-            except (KeyError, ValueError):
+        for source in early.FIRMS_SOURCES:
+            response = client.get(
+                early.FIRMS_URL.format(key=key, source=source, day=day.isoformat()), timeout=180
+            )
+            if response.status_code >= 400:
+                errors.append(f"{day} {source}: HTTP {response.status_code}")
                 continue
-            if str(row.get("confidence", "")).lower() in ("l", "low"):
-                continue
-            cell = f"{round(lat * 4) / 4},{round(lon * 4) / 4}"
-            cells[cell] = cells.get(cell, 0) + 1
-        days[day.isoformat()] = cells
+            cells = early.firms_cells(response.text)
+            if cells:
+                used = source
+                break
+            errors.append(f"{day} {source}: no rows ({response.text[:40]!r})")
+        if cells:
+            days[day.isoformat()] = cells
         time.sleep(1)
+    if errors:
+        print(f"[firms] {errors[:6]}")
+    if not days and not cached:
+        raise RuntimeError("; ".join(errors[:3]) or "no FIRMS data")
+    latest = max([*days, *cached], default="none")
     return (
         json.dumps({"days": days}).encode(),
-        "https://firms.modaps.eosdis.nasa.gov/api/area/",
-        f"{len(days)} new days",
+        f"https://firms.modaps.eosdis.nasa.gov/api/area/ ({used})",
+        f"{len(days)} new days; latest {latest}",
     )
 
 

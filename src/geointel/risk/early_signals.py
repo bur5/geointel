@@ -91,12 +91,26 @@ def build(
                 if code:
                     counts[code] = counts.get(code, 0) + n
             firms_days[day] = counts
+    # A day with no detections anywhere is a failed day (Suomi NPP stopped in 2026 and its
+    # empty answers were stored as zero fires): drop it so missing data never reads as zero.
+    firms_days = {d: v for d, v in firms_days.items() if v}
     firms_days = early.merge_series(firms_days, {}, 60, today)
     _save(cache_out / "firms.json", {"days": firms_days})
     for code in conflict_countries:
         series = {d: float(v.get(code, 0)) for d, v in firms_days.items()}
         stats = early.ratio_to_baseline(series, today, recent_days=7, min_base=14)
-        if stats:
+        if not stats:
+            add(
+                code,
+                make_sign(
+                    "fires_anomaly",
+                    "no_data",
+                    "нет данных со спутника",
+                    "no satellite data",
+                    source="NASA FIRMS (VIIRS)",
+                ),
+            )
+        else:
             active = stats["ratio"] >= 1.8 and stats["recent"] >= 20
             add(
                 code,
@@ -120,6 +134,17 @@ def build(
         series = {d: float(v.get(box, 0)) for d, v in mil_days.items()}
         stats = early.ratio_to_baseline(series, today, recent_days=3, min_base=10)
         if not stats:
+            for code in early.BOX_COUNTRIES[box]:
+                add(
+                    code,
+                    make_sign(
+                        "military_air",
+                        "no_data",
+                        f"{ru}: мало дней наблюдений",
+                        f"{en}: too few days observed",
+                        source="airplanes.live (ADS-B)",
+                    ),
+                )
             continue
         active = stats["ratio"] >= 1.6 and stats["recent"] >= 5
         for code in early.BOX_COUNTRIES[box]:

@@ -21,7 +21,11 @@ IODA_URLS = (
     "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary",
     "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events",
 )
-FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/VIIRS_SNPP_NRT/world/1/{day}"
+# Suomi NPP stopped delivering VIIRS fire data in 2026: its feed is a header with no rows,
+# which GeoIntel read for weeks as "no fires anywhere" (Fable round 6, finding 5). NOAA-20
+# first, NOAA-21 as the fallback; an answer without rows is an error, never zero fires.
+FIRMS_SOURCES = ("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT")
+FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{source}/world/1/{day}"
 MIL_URL = "https://api.airplanes.live/v2/mil"
 MIL_URLS = (MIL_URL, "https://api.adsb.lol/v2/mil")
 DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
@@ -106,6 +110,22 @@ def ioda_countries(payload: Mapping) -> dict[str, dict]:
 
 # --------------------------------------------------------------------------------------
 # NASA FIRMS fires
+
+
+def firms_cells(text: str) -> dict[str, int]:
+    """Detections per 0.25° cell from a FIRMS CSV answer, low-confidence ones left out.
+    An answer without data rows (a stopped satellite, an error text) gives an empty dict."""
+    cells: dict[str, int] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        try:
+            lat, lon = float(row["latitude"]), float(row["longitude"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if str(row.get("confidence", "")).lower() in ("l", "low"):
+            continue
+        cell = f"{round(lat * 4) / 4},{round(lon * 4) / 4}"
+        cells[cell] = cells.get(cell, 0) + 1
+    return cells
 
 
 def firms_counts(text: str, locate: Callable[[float, float], str | None]) -> dict[str, int]:

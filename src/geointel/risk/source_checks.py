@@ -13,10 +13,19 @@ Problems go into ``signals["source_checks"]``, the oddity list and the weekly Te
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
+from datetime import date
 
 MIN_BYTES = 200
 DROP = 0.5
+# Incremental sources (GDELT, GPSJam, FIRMS) fetch only days missing from their cache, so a
+# second run on the same day legitimately answers "0 new days" in a few bytes. They are judged
+# by the age of the latest day they hold instead (Fable round 6, finding 5).
+INCREMENTAL = re.compile(r"new days; latest (\d{4}-\d{2}-\d{2}|none)")
+STALE_DAYS = 3
+# Sources whose whole answer is a small table of counts: a few hundred bytes is normal.
+SMALL_BY_DESIGN = ("military",)
 
 
 def volume(manifest: Mapping, previous: Mapping | None) -> dict[str, list[str]]:
@@ -28,7 +37,20 @@ def volume(manifest: Mapping, previous: Mapping | None) -> dict[str, list[str]]:
         if not isinstance(size, int | float):
             continue
         problems = []
-        if size < MIN_BYTES:
+        incremental = INCREMENTAL.search(str(item.get("version") or ""))
+        if incremental:
+            latest = incremental.group(1)
+            today = str(item.get("retrieved_at") or "")[:10]
+            if latest == "none":
+                problems.append("нет ни одного дня данных")
+            elif today:
+                age = (date.fromisoformat(today) - date.fromisoformat(latest)).days
+                if age > STALE_DAYS:
+                    problems.append(f"последний день данных {latest} ({age} дн. назад)")
+            if problems:
+                out[key] = problems
+            continue
+        if size < MIN_BYTES and key not in SMALL_BY_DESIGN:
             problems.append(f"ответ почти пустой ({int(size)} байт)")
         before = ((previous or {}).get(key) or {}).get("bytes")
         if isinstance(before, int | float) and before >= MIN_BYTES and size < DROP * before:

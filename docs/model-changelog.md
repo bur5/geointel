@@ -3,6 +3,25 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.19.1 — 2026-11-28 (silent data error: satellite fire data empty for weeks)
+- The four sources flagged as "almost empty" (Fable round 6, finding 5), one by one:
+  - **NASA FIRMS — a real failure.** GeoIntel asked for Suomi NPP VIIRS detections. That
+    satellite's feed now answers with a header and no rows, and every day since October was
+    stored as "no fires", so the fire sign read "normal, 0 a day" in conflict countries: no
+    data shown as zero. Now NOAA-20 is asked first and NOAA-21 second; an answer without
+    rows is an error; stored empty days are dropped and fetched again; until 14 days of real
+    data exist the sign says "no satellite data".
+  - **GDELT and GPSJam — false alarm.** They fetch only days missing from their cache, so a
+    second run on the same day answers "0 new days" in 12 bytes. Their data runs to
+    yesterday. The daily check now judges them by the age of the latest stored day (alarm
+    after 3 days) instead of the answer size.
+  - **Military aircraft — false alarm.** The answer is a small table of counts per watched
+    region (144 bytes is normal; 183 positions were read). It is no longer flagged for size.
+    A region without 10 days of observations now shows "too few days observed" instead of
+    no sign.
+- The signs page says that the effect of signs is not yet checked and that their factors
+  are damped (Fable round 6, finding 8).
+
 ## 1.19.0 — 2026-11-28 (ministry rule checked on the archive)
 - Foreign-ministry advice no longer raises the danger level (it could by one step since
   1.2.0). On the archived US State Department levels for 2019–2020 the rule kept the order
