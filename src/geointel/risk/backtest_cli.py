@@ -197,6 +197,23 @@ def _danger_broad(violence: dict, histories: dict, first_years: dict) -> dict | 
     return result
 
 
+def _group_labels(histories: dict, first_years: dict, regime_series: dict) -> dict:
+    """Does "elevated" (2x the mean) hold on history for coups and economic crises?"""
+    from geointel.risk import backtest_base, backtest_danger
+    from geointel.risk.taxonomy import EventType
+
+    periods = {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
+    years = [y for lo, hi in periods.values() for y in range(lo, hi + 1)]
+    records = {
+        key: backtest_base.run_type(key, h, first_years, False, years, regime_series or None)
+        for key, h in histories.items()
+        if key in (EventType.COUP_ATTEMPT, EventType.ECONOMIC_CRISIS) and h is not None
+    }
+    result = backtest_danger.group_label_check(records, periods)
+    print(f"[backtest] group labels: {result}")
+    return result
+
+
 def _views_comparison(ged_monthly: dict, first_years: dict) -> dict | None:
     """GeoIntel's monthly model against the ViEWS archive, 2022-2025 (holdout job only)."""
     import httpx
@@ -266,6 +283,7 @@ def run(out: Path, raw_dir: Path) -> int:
         commit = ""
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["danger_broad"] = _danger_broad(violence, wanted, first_years)
+    result["group_labels"] = _group_labels(wanted, first_years, regime_series)
     if holdout:
         result["views_comparison"] = _views_comparison(ged_monthly, first_years)
     result["regional"], result["regional_vs_last_year"] = _regional(

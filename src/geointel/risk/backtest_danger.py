@@ -120,3 +120,49 @@ def decision(result: Mapping) -> dict:
         "country_level_takes_all_violence": not ordered,
         "minor_internal_to_3": raise_minor,
     }
+
+
+def group_label_check(
+    records_by_type: Mapping[EventType, list[dict]],
+    periods: Mapping[str, tuple[int, int]],
+    elevated_ratio: float = 2.0,
+) -> dict:
+    """Does "elevated" mean what it says? (Fable round 7, #8; written before the run in
+    docs/backtest-rules.md.) For coups and economic crises each country-year is "elevated" when
+    its forecast is at least twice that year's mean forecast, as on the site; the event rate in
+    the elevated and background groups is compared."""
+    out: dict = {}
+    for key in (EventType.COUP_ATTEMPT, EventType.ECONOMIC_CRISIS):
+        records = records_by_type.get(key) or []
+        if not records:
+            continue
+        means: dict[int, float] = {}
+        for year in {r["year"] for r in records}:
+            ps = [r["p"] for r in records if r["year"] == year]
+            means[year] = sum(ps) / len(ps)
+        out[key.value] = {}
+        for name, (lo, hi) in periods.items():
+            groups: dict[str, list[int]] = {"elevated": [], "background": []}
+            for r in records:
+                if lo <= r["year"] <= hi:
+                    g = "elevated" if r["p"] >= elevated_ratio * means[r["year"]] else "background"
+                    groups[g].append(int(r["y"]))
+            part = {}
+            for g, ys in groups.items():
+                low, high = _wilson(sum(ys), len(ys))
+                part[g] = {
+                    "n": len(ys),
+                    "events": sum(ys),
+                    "rate": round(sum(ys) / len(ys), 4) if ys else None,
+                    "low": round(low, 4),
+                    "high": round(high, 4),
+                }
+            e, b = part["elevated"], part["background"]
+            part["ratio"] = round(e["rate"] / b["rate"], 2) if e["rate"] and b["rate"] else None
+            # The label holds if the elevated rate is at least twice the background rate and
+            # the two intervals do not overlap.
+            part["label_holds"] = bool(
+                part["ratio"] is not None and part["ratio"] >= 2.0 and e["low"] > b["high"]
+            )
+            out[key.value][name] = part
+    return out
