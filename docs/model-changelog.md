@@ -3,6 +3,17 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.20.2 — 2026-11-29 (Fable round 7: intensity, onset vs continuation, advice bounds)
+- **Conflict intensity** is the latest UCDP yearly value raised to war where GED shows 1,000+
+  state-based deaths in the last 12 months; a conflict with no known intensity is no longer
+  read as minor (level 3, "intensity not yet known"). Deaths on the territory (for "fights
+  abroad") count all events, including those located only to the country.
+- **"Will start" and "still going on"** (the same field means different events for countries
+  at peace and at war) are no longer mixed in rankings, the typical-country median and the
+  "any member of the bloc" figure.
+- **Advice bounds** come from the map colour: a country coloured 4 never gets relocation or
+  travel advice below 3; the "+1" ceiling is counted from the map colour.
+
 ## 1.20.1 — 2026-11-29 (audit of how numbers become levels and advice)
 An audit agent re-ran every rule that turns a number into a level, advice or text on the live
 data. Backend fixes (frontend fixes in the same release):
