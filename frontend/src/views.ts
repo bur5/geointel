@@ -1,5 +1,5 @@
 // Scenario, links and migration views (rendered into the shell built by main.ts).
-import { band, scenarioText, shownScenarios } from './data';
+import { band, roundRange, scenarioHidesNumber, scenarioText, scenarioWord, shownScenarios } from './data';
 import { alertCard } from './alerts';
 import type { HorizonKey, Lang, LinksFile, Probability, Scenario, ScenarioFile, ScenarioRole } from './data';
 import { CHAIN_EVENTS, effect, formatPeople, linksOf } from './chains';
@@ -234,6 +234,20 @@ function scenarioValue(ctx: ViewContext, s: Scenario, h: HorizonKey, size: 'lg' 
   return `<div class="value value-${size} value-word"><span class="num">${ctx.esc(x.exact ?? x.word)}</span>${x.exact ? bar(band, probClass(s, v.p)) : `<span class="bar" aria-hidden="true"><span class="bar-range ${shownClass(s, h)}" style="left:${d.low * 100}%;width:${Math.max((d.high - d.low) * 100, 0.6)}%"></span></span>`}<span class="range">${x.exact ? ctx.esc(x.word) + ', ' : ''}${x.range}</span></div>`;
 }
 
+// Any scenario-derived number in the detail tables: a word (and a rounded range) unless the
+// scenario may show exact numbers. Outside forecasts (markets, Metaculus) keep their own numbers.
+const sv = (ctx: ViewContext, s: Scenario, p: number) => (scenarioHidesNumber(s) ? scenarioWord(p, ctx.lang) : ctx.pct(p));
+const sr = (ctx: ViewContext, s: Scenario, low: number, high: number) => (scenarioHidesNumber(s) ? roundRange(low, high) : `${ctx.pct(low)} – ${ctx.pct(high)}`);
+const OUTSIDE = new Set(['market', 'community']);
+// The expert prior's prose carries its own number ("Оценка GeoIntel: около 3% в год"): as a word
+// where the scenario shows no exact numbers. Ranges and outside sources in the prose stay.
+function detailText(s: Scenario, text: string, lang: Lang) {
+  if (!scenarioHidesNumber(s)) return text;
+  const word = (x: string) => scenarioWord(parseFloat(x.replace(',', '.')) / 100, lang);
+  return text.replace(/(Оценка GeoIntel: )около ([\d.,]+)% в год/g, (_m, head: string, x: string) => head + word(x))
+    .replace(/(GeoIntel judgement: )about ([\d.,]+)% a year/g, (_m, head: string, x: string) => head + word(x));
+}
+
 const arrow = (d: number) => (d > 0 ? '▲' : d < 0 ? '▼' : '•');
 
 export function scenarioTabs(ctx: ViewContext, file: ScenarioFile, current: string) {
@@ -250,8 +264,8 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
   const horizons = (Object.keys(horizonLabels) as HorizonKey[]).map((h) =>
     `<div><span class="h-label">${esc(horizonLabels[h])}</span>${scenarioValue(ctx, s, h, 'lg')}</div>`).join('');
   const rows = s.components.map((c) => `<tr class="main-row"><th scope="row">${esc(d.kind[c.kind])}</th>
-      <td class="numcell">${ctx.pct(c.annual)}</td><td class="numcell">${ctx.pct(c.low)} – ${ctx.pct(c.high)}</td><td class="numcell">${num(c.weight, lang)}</td></tr>
-      <tr class="detail-row"><td colspan="4" class="detail">${esc(lang === 'ru' ? c.detail_ru : c.detail_en)}${c.url ? ` <a href="${esc(c.url)}" rel="noreferrer">${lang === 'ru' ? 'источник' : 'source'}</a>` : ''}</td></tr>`).join('');
+      <td class="numcell">${OUTSIDE.has(c.kind) ? ctx.pct(c.annual) : sv(ctx, s, c.annual)}</td><td class="numcell">${OUTSIDE.has(c.kind) ? `${ctx.pct(c.low)} – ${ctx.pct(c.high)}` : sr(ctx, s, c.low, c.high)}</td><td class="numcell">${num(c.weight, lang)}</td></tr>
+      <tr class="detail-row"><td colspan="4" class="detail">${esc(detailText(s, lang === 'ru' ? c.detail_ru : c.detail_en, lang))}${c.url ? ` <a href="${esc(c.url)}" rel="noreferrer">${lang === 'ru' ? 'источник' : 'source'}</a>` : ''}</td></tr>`).join('');
   const communityRow = s.community_status === 'matched' ? '' : `<tr class="main-row muted-row"><th scope="row">${esc(d.kind.community)}</th><td colspan="3">${s.community_status === 'no_match' ? d.communityNone : d.communityOff}</td></tr>`;
   const marketRow = s.market_status === 'matched' ? '' : `<tr class="main-row muted-row"><th scope="row">${esc(d.kind.market)}</th><td colspan="3">${s.market_status === 'unavailable' ? d.marketOff : d.marketNone}</td></tr>`;
   const indicators = s.indicators.map((i) => `<li class="ind dir-${i.direction > 0 ? 'up' : i.direction < 0 ? 'down' : 'flat'}">
@@ -274,7 +288,7 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
   const candidates = s.market_candidates.length ? `<details><summary>${d.candidates}</summary><ul class="candidates">${s.market_candidates.map((m) =>
     `<li><a href="https://polymarket.com/event/${esc(m.slug)}" rel="noreferrer" lang="en">${esc(m.question)}</a> — ${m.inverse ? d.inverse + ' ' : ''}${ctx.pct(m.p)}, ${esc(m.end)}</li>`).join('')}</ul></details>` : '';
   const tree = s.tree ? treeSection(ctx, s) : '';
-  const alert = s.alert ? alertCard(s.alert, lang, ctx.pct, esc) : '';
+  const alert = s.alert ? alertCard(scenarioHidesNumber(s) ? { ...s.alert, p1m: null } : s.alert, lang, ctx.pct, esc) : '';
   const extra = ladderSection(ctx, s) + profileSection(ctx, s) + networkSection(ctx, s);
   return `<article class="scenario" id="scenario-detail">
     <div class="scenario-head"><h2>${esc(title(s, lang))}</h2>
@@ -285,7 +299,7 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
     <div class="scenario-cols">
       <section class="sub-section"><h3>${d.componentsTitle}</h3><p class="muted-text">${d.componentsLead}</p>
         <div class="table-wrap"><table class="table comp"><thead><tr><th>${d.colSource}</th><th>${d.colAnnual}</th><th>${d.colRange}</th><th>${d.colWeight}</th></tr></thead>
-        <tbody>${rows}${marketRow}${communityRow}<tr class="main-row pooled"><th scope="row">${d.pooled}</th><td class="numcell">${s.display && !s.display.number ? esc(scenarioText(s, '1y', lang).word) : ctx.pct(s.annual.p)}</td><td class="numcell">${ctx.pct(s.annual.low)} – ${ctx.pct(s.annual.high)}</td><td></td></tr>
+        <tbody>${rows}${marketRow}${communityRow}<tr class="main-row pooled"><th scope="row">${d.pooled}</th><td class="numcell">${sv(ctx, s, s.annual.p)}</td><td class="numcell">${sr(ctx, s, s.annual.low, s.annual.high)}</td><td></td></tr>
         <tr class="detail-row"><td colspan="4" class="detail">${esc(d.factor(num(s.indicator_factor, lang, 2)))}</td></tr></tbody></table></div>${candidates}</section>
       <section class="sub-section"><h3>${d.indicatorsTitle}</h3><p class="muted-text">${d.indicatorsLead}</p><ul class="indicators">${indicators}</ul>${s.sign_combo ? `<p class="muted-text small">${d.combo}</p>` : ''}
         ${warnings ? `<h3>${d.warningsTitle}</h3><ul class="warnings">${warnings}</ul>` : ''}</section>
@@ -306,8 +320,8 @@ const LADDER = {
   en: { title: 'Stage of preparation', lead: 'An attack is usually preceded by stages. The higher the stage, the closer the event.', stages: ['No signs of preparation', 'Troops, equipment, rhetoric, cyberattacks', 'Mobilisation, logistics, leave cancelled', 'Last signs: embassy evacuations, airspace closures, hospitals'] },
 };
 const PROFILE = {
-  ru: { title: 'Риск по месяцам', lead: 'Риск не делится поровну по месяцам: сегодняшние признаки сильнее всего говорят о ближайших неделях, а известные даты (решения судов, окончание перемирий, распутица) поднимают или опускают отдельные месяцы.', month: 'Месяц', p: 'Вероятность', why: 'Почему' },
-  en: { title: 'Risk by month', lead: "Risk is not split evenly across months: today's signs say most about the coming weeks, and known dates (court rulings, truce deadlines, mud season) raise or lower particular months.", month: 'Month', p: 'Probability', why: 'Why' },
+  ru: { title: 'Риск по месяцам', lead: 'Риск не делится поровну по месяцам: сегодняшние признаки сильнее всего говорят о ближайших неделях, а известные даты (решения судов, окончание перемирий, распутица) поднимают или опускают отдельные месяцы.', month: 'Месяц', p: 'Вероятность', relative: 'Риск относительно других месяцев', why: 'Почему' },
+  en: { title: 'Risk by month', lead: "Risk is not split evenly across months: today's signs say most about the coming weeks, and known dates (court rulings, truce deadlines, mud season) raise or lower particular months.", month: 'Month', p: 'Probability', relative: 'Risk compared with other months', why: 'Why' },
 };
 const NETWORK = {
   ru: { title: 'Кого ещё затронет: сеть связей', lead: 'Если сценарий произойдёт: вероятность военного участия других стран (по договорам об обороне, базам на их территории и положению на передовой) и экономический удар (торговля со сторонами, энергия; второй круг — торговля со странами, которых сильно задело). Правило GeoIntel, а не прогноз решений правительств.', country: 'Страна', involve: 'Военное участие', econ: 'Экономический удар', why: 'Почему', ring2: 'второй круг' },
@@ -325,17 +339,18 @@ function profileSection(ctx: ViewContext, s: Scenario) {
   if (!s.profile?.length) return '';
   const d = PROFILE[ctx.lang];
   const top = Math.max(...s.profile.map((r) => r.p), 1e-6);
-  const rows = s.profile.map((r) => `<tr><th scope="row">${ctx.esc(r.month)}</th><td><span class="tree-bar" style="width:${Math.round((r.p / top) * 100)}%"></span>${ctx.pct(r.p)}</td>
+  const hide = scenarioHidesNumber(s);
+  const rows = s.profile.map((r) => `<tr><th scope="row">${ctx.esc(r.month)}</th><td><span class="tree-bar" style="width:${Math.round((r.p / top) * 100)}%"></span>${hide ? '' : ctx.pct(r.p)}</td>
     <td class="muted-text">${ctx.esc((ctx.lang === 'ru' ? r.why_ru : r.why_en).join('; '))}</td></tr>`).join('');
   return `<section class="sub-section tree" id="scenario-profile"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
-    <div class="table-wrap"><table class="table"><thead><tr><th>${d.month}</th><th>${d.p}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    <div class="table-wrap"><table class="table"><thead><tr><th>${d.month}</th><th>${hide ? d.relative : d.p}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 function networkSection(ctx: ViewContext, s: Scenario) {
   if (!s.network?.length) return '';
   const d = NETWORK[ctx.lang];
   const rows = s.network.slice(0, 20).map((n) => `<tr><th scope="row"><button type="button" class="link" data-select="${n.iso3}">${ctx.esc(ctx.name(n.iso3))}</button>${n.ring === 2 ? ` <span class="muted-text small">(${d.ring2})</span>` : ''}</th>
-    <td class="numcell">${n.involve ? ctx.pct(n.involve) : '—'}</td><td class="numcell">${n.econ ? ctx.pct(n.econ) : '—'}</td>
+    <td class="numcell">${n.involve ? sv(ctx, s, n.involve) : '—'}</td><td class="numcell">${n.econ ? sv(ctx, s, n.econ) : '—'}</td>
     <td class="muted-text small">${ctx.esc((ctx.lang === 'ru' ? n.why_ru : n.why_en).join(' · '))}</td></tr>`).join('');
   return `<section class="sub-section" id="scenario-network"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
     <div class="table-wrap"><table class="table"><thead><tr><th>${d.country}</th><th>${d.involve}</th><th>${d.econ}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -347,16 +362,16 @@ function treeSection(ctx: ViewContext, s: Scenario) {
   const start = new Date().getFullYear();
   const top = Math.max(...t.yearly.map((y) => y.annual), 1e-6);
   const years = t.yearly.map((y) => `<tr><th scope="row">${start + y.year - 1}</th>
-    <td><span class="tree-bar" style="width:${Math.round((y.annual / top) * 100)}%"></span>${ctx.pct(y.annual)}</td><td class="numcell">${ctx.pct(y.cumulative)}</td></tr>`).join('');
+    <td><span class="tree-bar" style="width:${Math.round((y.annual / top) * 100)}%"></span>${sv(ctx, s, y.annual)}</td><td class="numcell">${sv(ctx, s, y.cumulative)}</td></tr>`).join('');
   const branches = [...t.branches].sort((a, b) => b.weight - a.weight).map((b) => `<tr><th scope="row">${ctx.esc(d.ukraine[b.ukraine])}; ${ctx.esc(d.us[b.us])}</th>
-    <td class="numcell">${ctx.pct(b.weight)}</td><td class="numcell">${ctx.pct(b.p5y)}</td><td class="numcell">${ctx.pct(b.p10y)}</td></tr>`).join('');
+    <td class="numcell">${sv(ctx, s, b.weight)}</td><td class="numcell">${sv(ctx, s, b.p5y)}</td><td class="numcell">${sv(ctx, s, b.p10y)}</td></tr>`).join('');
   return `<section class="sub-section tree" id="scenario-tree"><h3>${d.treeTitle}</h3>
     <p class="muted-text">${ctx.esc(ctx.lang === 'ru' ? t.basis_ru : t.basis_en)}</p>
-    <p class="muted-text">${ctx.esc(d.treeInputs(ctx.pct(t.inputs.annual_now), ctx.pct(t.inputs.annual_base ?? t.inputs.annual_now), ctx.pct(t.inputs.ceasefire_annual), ctx.pct(t.inputs.us_weak_annual)))}</p>
+    <p class="muted-text">${ctx.esc(d.treeInputs(sv(ctx, s, t.inputs.annual_now), sv(ctx, s, t.inputs.annual_base ?? t.inputs.annual_now), sv(ctx, s, t.inputs.ceasefire_annual), sv(ctx, s, t.inputs.us_weak_annual)))}</p>
     <div class="scenario-cols"><div class="table-wrap"><table class="table"><thead><tr><th>${d.treeYear}</th><th>${d.treeAnnual}</th><th>${d.treeCum}</th></tr></thead><tbody>${years}</tbody></table></div>
     <div class="table-wrap"><table class="table"><caption>${d.treeBranches}</caption><thead><tr><th>${d.treeBranch}</th><th>${d.treeWeight}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${branches}</tbody></table></div></div>
     ${t.sensitivity?.length ? `<div class="table-wrap"><table class="table"><caption>${ctx.lang === 'ru' ? 'Насколько результат зависит от допущений (каждое меняется отдельно, от низкого к высокому значению)' : 'How much the result depends on assumptions (each varied alone, low to high)'}</caption>
-      <thead><tr><th>${ctx.lang === 'ru' ? 'Допущение' : 'Assumption'}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${t.sensitivity.map((r) => `<tr><th scope="row">${ctx.esc(ctx.lang === 'ru' ? r.label_ru : r.label_en)}</th><td class="numcell">${ctx.pct(r.p5y[0])} – ${ctx.pct(r.p5y[1])}</td><td class="numcell">${ctx.pct(r.p10y[0])} – ${ctx.pct(r.p10y[1])}</td></tr>`).join('')}</tbody></table>
+      <thead><tr><th>${ctx.lang === 'ru' ? 'Допущение' : 'Assumption'}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${t.sensitivity.map((r) => `<tr><th scope="row">${ctx.esc(ctx.lang === 'ru' ? r.label_ru : r.label_en)}</th><td class="numcell">${sr(ctx, s, r.p5y[0], r.p5y[1])}</td><td class="numcell">${sr(ctx, s, r.p10y[0], r.p10y[1])}</td></tr>`).join('')}</tbody></table>
       <p class="muted-text small">${ctx.lang === 'ru' ? 'Диапазоны на 5 и 10 лет на этой странице включают эти разбросы. Горизонты 5 и 10 лет — сценарная оценка: проверить её в обозримый срок нельзя.' : 'The 5- and 10-year ranges on this page include these spreads. The 5- and 10-year horizons are a scenario estimate that cannot be checked any time soon.'}</p></div>` : ''}</section>`;
 }
 

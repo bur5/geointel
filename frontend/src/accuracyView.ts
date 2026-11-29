@@ -1,5 +1,6 @@
 // "How accurate are we" page: historical checks, the live forecast record and honest status.
-import type { AccuracyFile, BacktestFile, RealBacktestFile } from './data';
+import type { AccuracyFile, BacktestFile, RealBacktestFile, Scenario, ScenarioFile } from './data';
+import { scenarioHidesNumber, scenarioWord } from './data';
 import type { ViewContext } from './views';
 import { backtestSection, realBacktestSection } from './signalsView';
 import { NAMES, STATES, type Skill, type TimeMachineFile } from './timeMachineView';
@@ -54,6 +55,8 @@ const ru = {
   seriesTitle: 'Как менялась годовая вероятность сценариев',
   seriesNone: 'История пока короткая — график появится, когда накопится несколько дней.',
   unavailable: 'Файл с историей прогнозов ещё не опубликован. Он появится после ближайшего ежедневного обновления.',
+  hiddenScen: (n: number) => `Ещё ${n} сценариев на сайте не показываются; их прогнозы тоже сохраняются и входят в общую оценку выше.`,
+  wordNote: 'Для сценариев без внешнего прогноза средний прогноз показан словом, как и на странице сценариев: это экспертная оценка, не проверенная на истории. Ошибка Брайера — мера точности, она показана числом.',
 };
 type Dict = typeof ru;
 const en: Dict = {
@@ -106,6 +109,8 @@ const en: Dict = {
   seriesTitle: 'How the scenarios\' yearly probability changed',
   seriesNone: 'The history is still short — the chart appears once a few days have accumulated.',
   unavailable: 'The forecast history file is not published yet. It will appear after the next daily update.',
+  hiddenScen: (n: number) => `${n} more scenarios are not shown on the site; their forecasts are stored too and are part of the overall score above.`,
+  wordNote: 'For scenarios without an outside forecast the mean forecast is shown as a word, as on the scenarios page: it is expert judgement, not checked against history. The Brier error is an accuracy measure and is shown as a number.',
 };
 const at = (lang: string) => (lang === 'ru' ? ru : en);
 
@@ -126,9 +131,9 @@ function casesTable(ctx: ViewContext, data: RealBacktestFile | undefined) {
     <div class="table-wrap"><table class="table"><thead><tr><th>${d.colCase}</th><th>${d.colLead}</th><th>${d.colMax}</th><th>${d.colBrier}</th><th>${d.colBase}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
-function seriesChart(ctx: ViewContext, acc: AccuracyFile) {
+function seriesChart(ctx: ViewContext, acc: AccuracyFile, scen: Map<string, Scenario>) {
   const d = at(ctx.lang);
-  const keys = Object.keys(acc.series).filter((k) => acc.series[k].length >= 2);
+  const keys = Object.keys(acc.series).filter((k) => acc.series[k].length >= 2 && isShown(scen, k));
   if (!keys.length) return `<p class="muted-text">${d.seriesNone}</p>`;
   const rows = keys.map((k) => {
     const pts = acc.series[k];
@@ -139,33 +144,39 @@ function seriesChart(ctx: ViewContext, acc: AccuracyFile) {
     const last = pts[pts.length - 1].p1y, first = pts[0].p1y;
     return `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? t?.title_ru : t?.title_en) ?? k)}</th>
       <td><svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${path}" class="bt-year"/></svg></td>
-      <td class="numcell">${ctx.pct(first)} → ${ctx.pct(last)}</td></tr>`;
+      <td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? `${scenarioWord(first, ctx.lang)} → ${scenarioWord(last, ctx.lang)}` : `${ctx.pct(first)} → ${ctx.pct(last)}`}</td></tr>`;
   }).join('');
   return `<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
 }
 
-function liveSection(ctx: ViewContext, acc: AccuracyFile | undefined) {
+// Scenarios the site does not show are left out of the per-scenario rows (they stay in the overall score).
+const isShown = (scen: Map<string, Scenario>, key: string) => { const x = scen.get(key); return !x?.display || x.display.shown; };
+
+function liveSection(ctx: ViewContext, acc: AccuracyFile | undefined, scen: Map<string, Scenario>) {
   const d = at(ctx.lang);
   const head = `<div class="section-head"><h2>${d.liveTitle}</h2></div>`;
   if (!acc) return `<section class="section">${head}<p class="muted-text">${d.unavailable}</p></section>`;
   const status = acc.status === 'collecting' || !acc.overall
     ? `<p>${ctx.esc(d.collecting(acc.first_day ?? acc.generated_at, acc.first_score_on ?? '—'))}</p>`
     : `<p>${ctx.esc(d.scoring(acc.overall.n, acc.overall.events, num(acc.overall.brier, ctx.lang)))}</p>`;
-  const summary = Object.entries(acc.summary);
+  const summary = Object.entries(acc.summary).filter(([k]) => isShown(scen, k));
+  const hiddenCount = Object.keys(acc.summary).length - summary.length;
+  const anyWord = summary.some(([k]) => scenarioHidesNumber(scen.get(k)));
   const table = summary.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>${d.colScenario}</th><th>${d.colN}</th><th>${d.colEvents}</th><th>${d.colMeanP}</th><th>${d.colBrier}</th></tr></thead><tbody>${summary.map(([k, s]) =>
-    `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? acc.titles[k]?.title_ru : acc.titles[k]?.title_en) ?? k)}</th><td class="numcell">${s.n}</td><td class="numcell">${s.events}</td><td class="numcell">${ctx.pct(s.mean_p)}</td><td class="numcell">${num(s.brier, ctx.lang)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  return `<section class="section">${head}${status}${table}<p class="muted-text small">${ctx.esc(d.resolutions(acc.resolutions_checked))}</p>
-    <h3>${d.seriesTitle}</h3>${seriesChart(ctx, acc)}</section>`;
+    `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? acc.titles[k]?.title_ru : acc.titles[k]?.title_en) ?? k)}</th><td class="numcell">${s.n}</td><td class="numcell">${s.events}</td><td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? scenarioWord(s.mean_p, ctx.lang) : ctx.pct(s.mean_p)}</td><td class="numcell">${num(s.brier, ctx.lang)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return `<section class="section">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(acc.resolutions_checked))}</p>
+    <h3>${d.seriesTitle}</h3>${seriesChart(ctx, acc, scen)}</section>`;
 }
 
-export function accuracyPage(ctx: ViewContext, acc: AccuracyFile | undefined, bt: BacktestFile | undefined, real: RealBacktestFile | undefined, btCase: string, trainedHtml = '', tm?: TimeMachineFile) {
+export function accuracyPage(ctx: ViewContext, acc: AccuracyFile | undefined, bt: BacktestFile | undefined, real: RealBacktestFile | undefined, btCase: string, trainedHtml = '', tm?: TimeMachineFile, scenarios?: ScenarioFile) {
   const d = at(ctx.lang);
+  const scen = new Map((scenarios?.scenarios ?? []).map((x) => [x.key, x] as const));
   return `<section class="page-head"><h1>${d.title}</h1><p>${d.lead}</p></section>
     ${shortSection(ctx, tm, real, acc)}${skillChart(ctx, tm)}
     <div class="acc-pair">${promiseCard(ctx, tm)}${signsCard(ctx, real)}</div>
     <h2 class="acc-details-title">${d.detailsTitle}</h2>
     <section class="section"><div class="section-head"><h2>${d.statusTitle}</h2></div><ul class="plain">${d.status.map((s) => `<li>${ctx.esc(s)}</li>`).join('')}</ul></section>
-    ${trainedHtml}${casesTable(ctx, real)}${realBacktestSection(ctx, real, btCase)}${liveSection(ctx, acc)}${backtestSection(ctx, bt)}`;
+    ${trainedHtml}${casesTable(ctx, real)}${realBacktestSection(ctx, real, btCase)}${liveSection(ctx, acc, scen)}${backtestSection(ctx, bt)}`;
 }
 
 // ------------------------------------------------------------------ plain-language overview

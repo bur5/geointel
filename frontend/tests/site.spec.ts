@@ -172,6 +172,7 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
     ministries: [{ key: 'us', level: 4, url: null }, { key: 'uk', level: 4, url: null }], ministry_median: 4,
     raised_by_ministries: false, divergence: null, foreigners: [], trend: { direction: 'up', ratio: 2.1, risk: 'internal_armed_conflict' },
     travel: { level: 4, ministries: 2, updated: '2026-11-27', status: 'ok' }, map_level: 4, map_by: 'ministries',
+    regional: { median: 2, max: 3, max_regions: [], max_population_share: null, unplaced_share: 0.91 },
   };
   const sc = JSON.parse(scenarios);
   sc.scenarios.forEach((s: { key: string; horizons: Record<string, { low: number; high: number }>; display?: unknown }, i: number) => {
@@ -184,6 +185,12 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
   await page.route('**/data/scenarios.json', (route) => route.fulfill({ body: JSON.stringify(sc), contentType: 'application/json' }));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
+  // A visit remembered by an older version (GeoIntel level only) must not break "what changed";
+  // the colour moved by the ministries is labelled as such.
+  await page.evaluate((code) => localStorage.setItem('geointel.dangerVisit.v1', JSON.stringify({ at: '2026-11-01T00:00:00Z', levels: { [code]: 3 }, up: [] })), iso);
+  await page.reload();
+  await expect(page.locator('.level-changes li')).toHaveCount(1);
+  await expect(page.locator('.level-changes li')).toContainText('МИДы');
   // Four sections in the menu; the rest stays reachable under "More".
   await expect(page.locator('.main-nav > a')).toHaveCount(4);
   await page.locator('.nav-more summary').click();
@@ -204,6 +211,7 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
   await expect(page.locator('.lh-travel')).toContainText('4 из 4');
   await expect(page.locator('.level-hero')).toContainText('по оценке МИДов');
   await expect(page.locator('.verdict')).toHaveCount(4);
+  await expect(page.locator('.level-hero')).not.toContainText('поднят');
   await shoot(page, 'redesign-country-dark');
   await page.goto('/#scenarios');
   await expect(page.locator('.scenario-tabs button')).toHaveCount(3);

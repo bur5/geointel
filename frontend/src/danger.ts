@@ -17,7 +17,7 @@ export interface DangerInfo {
   travel?: { level: number | null; ministries: number; updated: string | null; status: 'ok' | 'no_data' };
   /** Map colour: the higher of the GeoIntel level and the ministries' level, and which one set it. */
   map_level?: number; map_by?: 'model' | 'ministries';
-  regional?: { median: number; max: number; max_regions: { code: string; en: string; ru: string }[]; max_population_share: number | null };
+  regional?: { median: number; max: number; max_regions: { code: string; en: string; ru: string }[]; max_population_share: number | null; unplaced_share?: number | null };
 }
 
 interface LevelText { name: string; meaning: string; residents: string[]; travel: string[]; business: string[]; relocation: string[] }
@@ -187,7 +187,6 @@ const H = {
     year: (p: string) => `${p} за 12 месяцев`,
     regional: 'Только в отдельных регионах (на уровень страны не влияет)',
     ministries: (m: string, n: number) => `Рекомендации МИД (${n}): нижняя медиана — ${m} из 4. Показаны рядом, на уровень не влияют: на архиве 2019–2020 годов они не помогали предсказывать конфликты.`,
-    raised: 'Уровень поднят на одну ступень по рекомендациям МИД.',
     divergenceUp: (m: number, x: number) => `МИД оценивают опасность выше (${m} из 4), чем наша модель (${x}). Часто это риски для иностранцев, которые модель не считает: задержания, терроризм, преступность.`,
     divergenceDown: (m: number, x: number) => `Наша модель оценивает опасность выше (${x}), чем МИД (${m} из 4).`,
     foreigners: 'Риски для иностранцев (по текстам МИД)',
@@ -206,7 +205,6 @@ const H = {
     year: (p: string) => `${p} within 12 months`,
     regional: 'Only in some regions (does not change the country level)',
     ministries: (m: string, n: number) => `Foreign-ministry advice (${n}): lower median ${m} of 4. Shown alongside, not added to the level: on the 2019–2020 archive it did not help predict conflicts.`,
-    raised: 'The level is raised one step following foreign-ministry advice.',
     divergenceUp: (m: number, x: number) => `Foreign ministries rate the danger higher (${m} of 4) than our model (${x}). Often these are risks to foreigners the model does not measure: detention, terrorism, crime.`,
     divergenceDown: (m: number, x: number) => `Our model rates the danger higher (${x}) than foreign ministries (${m} of 4).`,
     foreigners: 'Risks to foreigners (from ministry texts)',
@@ -238,39 +236,6 @@ export const trendText = (info: DangerInfo, lang: Lang) => H[lang].trend[info.tr
 
 export function trendChip(info: DangerInfo, lang: Lang) {
   return `<span class="trend-chip trend-${info.trend.direction}" title="${H[lang].trendNote}">${H[lang].trend[info.trend.direction]}</span>`;
-}
-
-export function dangerCard(
-  info: DangerInfo | null | undefined, lang: Lang, label: (k: string) => string,
-  pct: (p: number) => string, esc: (s: string) => string,
-) {
-  if (!info) return '';
-  const h = H[lang];
-  const t = dangerTexts(info.level, lang);
-  const list = (items: string[]) => `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
-  const main = info.drivers.filter((d) => !d.regional && d.level > 1).map((d) => {
-    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && (d.intensity ?? 1) < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.p12 !== undefined ? h.year(pct(d.p12)) : '';
-    return `<li>${dangerBadge(d.level, lang)} ${esc(label(d.risk))}${what ? ': ' + esc(what) : ''}</li>`;
-  });
-  const regional = info.drivers.filter((d) => d.regional).map((d) => esc(label(d.risk)));
-  const ministries = info.ministries.length
-    ? `<p class="muted-text">${esc(h.ministries(String(info.ministry_median ?? '—'), info.ministries.length))} ${info.ministries.map((m) => m.url ? `<a href="${esc(m.url)}" rel="noreferrer">${esc(h.ministryNames[m.key] ?? m.key)}: ${m.level}</a>` : `${esc(h.ministryNames[m.key] ?? m.key)}: ${m.level}`).join(' · ')}</p>` : '';
-  const notes = [
-    info.raised_by_ministries ? h.raised : '',
-    info.divergence !== null && info.ministry_median !== null
-      ? (info.divergence > 0 ? h.divergenceUp(info.ministry_median, info.model_level) : h.divergenceDown(info.ministry_median, info.model_level)) : '',
-  ].filter(Boolean).map((n) => `<p class="note-line">${esc(n)}</p>`).join('');
-  const foreigners = info.foreigners.length
-    ? `<p><b>${h.foreigners}:</b> ${info.foreigners.map((f) => esc(lang === 'ru' ? f.ru : f.en)).join(', ')}.</p>` : '';
-  return `<section class="danger-card danger-l${info.level}" id="alert-card">
-    <div class="danger-head"><h3>${h.title}: ${dangerBadge(info.level, lang)}</h3>${trendChip(info, lang)}</div>
-    <p>${esc(t.meaning)}</p>
-    ${main.length ? `<h4 class="sub">${h.drivers}</h4><ul class="driver-list">${main.join('')}</ul>` : ''}
-    ${regional.length ? `<p class="muted-text"><b>${h.regional}:</b> ${regional.join(', ')}.</p>` : ''}
-    ${ministries}${notes}${foreigners}
-    <div class="alert-grid"><div><h4>${h.residents}</h4>${list(t.residents)}</div><div><h4>${h.travel}</h4>${list(t.travel)}</div>
-    <div><h4>${h.business}</h4>${list(t.business)}</div><div><h4>${h.relocation}</h4>${list(t.relocation)}</div></div>
-    <p class="muted-text small">${h.scale} ${h.trendNote}</p></section>`;
 }
 
 // ------------------------------------------------------------------ country page pieces
@@ -317,8 +282,8 @@ export function levelHero(info: DangerInfo, lang: Lang, pct: (p: number) => stri
   const regionName = (x: { en: string; ru: string }) => (lang === 'ru' ? x.ru || x.en : x.en);
   const region = r && r.max > info.level && r.max_regions.length
     ? `<span class="chip-pill"><i class="${r.max === 5 ? 'sw-d5' : `sw-d${r.max}`}" aria-hidden="true"></i>${esc(w.regionChip(r.max_regions.map(regionName).join(', '), r.max, r.max_population_share != null ? pct(r.max_population_share) : ''))}</span>` : '';
+  // Since 1.19.0 the ministries never raise the GeoIntel level, so there is no "raised" note.
   const notes = [
-    info.raised_by_ministries ? h.raised : '',
     info.divergence !== null && info.ministry_median !== null
       ? (info.divergence > 0 ? h.divergenceUp(info.ministry_median, info.model_level) : h.divergenceDown(info.ministry_median, info.model_level)) : '',
   ].filter(Boolean).map((n) => `<p class="note-line">${esc(n)}</p>`).join('');

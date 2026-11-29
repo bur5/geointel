@@ -54,6 +54,7 @@ const T = {
       major_earthquake: 'Сильные землетрясения', tsunami: 'Цунами', tropical_cyclone: 'Тропические циклоны',
       flood: 'Крупные наводнения', volcano: 'Извержения вулканов', drought: 'Засухи', wildfire: 'Лесные пожары',
     } as Record<string, string>,
+    unplaced: (p: string) => `${p} погибших за 12 месяцев UCDP указывает только с точностью до страны — в регионах они не учтены, поэтому уровни регионов могут быть занижены.`,
     source: 'Источники: границы регионов — Natural Earth; население — GeoNames (города от 15 000 жителей); события — USGS, GDACS, NOAA NCEI; вулканы — Smithsonian GVP.',
   },
   en: {
@@ -76,6 +77,7 @@ const T = {
       major_earthquake: 'Strong earthquakes', tsunami: 'Tsunamis', tropical_cyclone: 'Tropical cyclones',
       flood: 'Major floods', volcano: 'Volcanic eruptions', drought: 'Droughts', wildfire: 'Wildfires',
     } as Record<string, string>,
+    unplaced: (p: string) => `UCDP places ${p} of the conflict deaths of the last 12 months only to the country as a whole: they are not counted in any region, so regional levels may be understated.`,
     source: 'Sources: region borders — Natural Earth; population — GeoNames (cities of 15,000+); events — USGS, GDACS, NOAA NCEI; volcanoes — Smithsonian GVP.',
   },
 };
@@ -91,7 +93,7 @@ function rewind(feature: Feature<MultiPolygon>): Feature<MultiPolygon> {
 
 export async function fillRegional(
   root: HTMLElement, iso3: string, lang: Lang, pct: (p: number) => string, esc: (s: string) => string,
-  stillCurrent: () => boolean,
+  stillCurrent: () => boolean, unplacedShare?: number | null,
 ) {
   const node = root.querySelector<HTMLElement>('#regional');
   if (!node) return;
@@ -123,7 +125,7 @@ export async function fillRegional(
   const waves = data.regions.filter((r) => r.tsunami_max).sort((a, b) => b.tsunami_max!.height - a.tsunami_max!.height).slice(0, 3)
     .map((r) => `<li>${esc(name(r))}: ${esc(t.wave(String(r.tsunami_max!.height).replace('.', lang === 'ru' ? ',' : '.'), r.tsunami_max!.place, r.tsunami_max!.year))}</li>`).join('');
   node.innerHTML = `<div class="section-head"><h2>${t.title}</h2><p>${t.lead}</p></div>
-    <div class="regional-grid"><div class="regional-map">${geo ? '<svg viewBox="0 0 600 380" role="img"></svg>' : ''}</div>
+    <div class="regional-grid"><div class="regional-map">${geo ? '<svg viewBox="0 0 600 380" role="img"></svg>' : ''}${unplacedShare != null && unplacedShare >= 0.3 ? `<p class="note-line unplaced">${esc(t.unplaced(pct(unplacedShare)))}</p>` : ''}</div>
     <div class="regional-summary">${summary}${reasons ? `<ul class="region-reasons">${reasons}</ul>` : ''}</div></div>
     ${hazards ? `<h3 class="sub">${t.often}</h3><div class="regional-hazards">${hazards}</div>` : ''}
     ${volcanoes ? `<h3 class="sub">${t.volcanoes}</h3><ul>${volcanoes}</ul>` : ''}

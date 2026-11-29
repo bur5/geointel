@@ -234,8 +234,8 @@ function summarySentences(country: CountryEntry | undefined, h: HorizonKey): str
 }
 
 const dangerNote = () => (lang === 'ru'
-  ? 'Уровень опасности 1–5: насколько опасно в стране сейчас (войны, конфликты, перевороты, кризисы; бедствия — по регионам) с учётом рекомендаций МИД.'
-  : 'Danger level 1–5: how dangerous the country is now (wars, conflicts, coups, crises; hazards by region), with foreign-ministry advice.');
+  ? 'Цвет — более высокая из двух оценок: уровень конфликта по модели GeoIntel (1–5: войны, конфликты, перевороты, кризисы; 5 — только у регионов) и медиана рекомендаций МИДов для приезжих (1–4). Сам уровень GeoIntel рекомендациями МИДов не повышается.'
+  : 'Colour is the higher of two assessments: the conflict level from the GeoIntel model (1–5: wars, conflicts, coups, crises; 5 only for regions) and the median of foreign-ministry advice for visitors (1–4). The GeoIntel level itself is not raised by the ministries.');
 
 function pickGroups() {
   const groups = [['conflict', t().groupConflict], ['natural', t().groupNatural], ['society', t().groupSociety]] as const;
@@ -434,7 +434,8 @@ const HOME = {
     since: (d: string) => `с ${d}`,
     firstVisit: 'Вы здесь впервые с этого браузера. При следующем визите здесь появятся страны, где уровень опасности изменился. Список хранится только в этом браузере.',
     noLevelChanges: 'Уровень опасности ни у одной страны не изменился.',
-    higher: 'выше', lower: 'ниже', became: 'стало',
+    higher: 'выше', lower: 'ниже', became: 'стало', byModel: 'модель GeoIntel', byMinistries: 'МИДы',
+    changesLead: 'Цвет на карте: более высокая из оценок «конфликт» (модель GeoIntel) и «для приезжих» (МИДы). У каждого изменения указано, какая оценка его сдвинула.',
     more: (n: number) => `и ещё ${n}`,
     newUp: (n: number, names: string) => `Ещё у ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'страны' : 'стран'} появилась стрелка «хуже обычного»: ${names}.`,
     newVersion: (v: string) => `За это время вышла новая версия модели (${v}). Часть изменений может быть связана с методикой, а не с событиями.`,
@@ -469,7 +470,8 @@ const HOME = {
     since: (d: string) => `since ${d}`,
     firstVisit: 'This is your first visit from this browser. Next time, countries whose danger level changed will appear here. The list is kept only in this browser.',
     noLevelChanges: 'No country changed its danger level.',
-    higher: 'higher', lower: 'lower', became: 'became',
+    higher: 'higher', lower: 'lower', became: 'became', byModel: 'GeoIntel model', byMinistries: 'ministries',
+    changesLead: 'Map colour: the higher of "conflict" (GeoIntel model) and "for visitors" (ministries). Each change says which assessment moved it.',
     more: (n: number) => `and ${n} more`,
     newUp: (n: number, names: string) => `${n} more ${n === 1 ? 'country' : 'countries'} now show "worse than usual": ${names}.`,
     newVersion: (v: string) => `A new model version (${v}) was released in the meantime. Some changes may come from the method rather than from events.`,
@@ -501,31 +503,54 @@ const HOME = {
 const hl = () => HOME[lang];
 
 // Danger levels remembered per visit, in this browser only, for "what changed since your visit".
-interface DangerMemory { at: string; version?: string; levels: Record<string, number>; up: string[] }
+// `levels` is the GeoIntel level; `map` and `by` (1.20.0+) the map colour and who set it.
+// Before 1.20.0 the map colour was the GeoIntel level, so an old record's `levels` stands for its colour.
+interface DangerMemory { at: string; version?: string; levels: Record<string, number>; map?: Record<string, number>; by?: Record<string, 'model' | 'ministries'>; up: string[] }
 const DANGER_KEY = 'geointel.dangerVisit.v1';
 const DANGER_PREV = 'geointel.dangerPrev.v1';
 let dangerPrev: DangerMemory | undefined;
 let dangerRemembered = false;
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+function readMemory(key: string): DangerMemory | undefined {
+  try {
+    const m: unknown = JSON.parse(stored(key) ?? 'null');
+    if (!isRecord(m) || typeof m.at !== 'string' || !isRecord(m.levels)) return undefined;
+    return { at: m.at, version: typeof m.version === 'string' ? m.version : undefined, levels: m.levels as Record<string, number>,
+      map: isRecord(m.map) ? m.map as Record<string, number> : undefined, by: isRecord(m.by) ? m.by as DangerMemory['by'] : undefined,
+      up: Array.isArray(m.up) ? m.up.filter((x): x is string => typeof x === 'string') : [] };
+  } catch { return undefined; }
+}
 function rememberDanger() {
   if (dangerRemembered || !signalsData) return;
   dangerRemembered = true;
-  const now: DangerMemory = { at: signalsData.generated_at, version: modelVersion(), levels: {}, up: [] };
+  const now: DangerMemory = { at: signalsData.generated_at, version: modelVersion(), levels: {}, map: {}, by: {}, up: [] };
   for (const [iso, c] of Object.entries(signalsData.countries)) {
     if (!c.danger) continue;
     now.levels[iso] = c.danger.level;
+    now.map![iso] = c.danger.map_level ?? c.danger.level;
+    now.by![iso] = c.danger.map_by ?? 'model';
     if (c.danger.trend.direction === 'up') now.up.push(iso);
   }
-  const read = (key: string): DangerMemory | undefined => { try { return JSON.parse(stored(key) ?? 'null') ?? undefined; } catch { return undefined; } };
-  const last = read(DANGER_KEY);
-  if (last && last.at === now.at) dangerPrev = read(DANGER_PREV);
+  const last = readMemory(DANGER_KEY);
+  if (last && last.at === now.at) dangerPrev = readMemory(DANGER_PREV);
   else { dangerPrev = last; if (last) store(DANGER_PREV, JSON.stringify(last)); }
   store(DANGER_KEY, JSON.stringify(now));
 }
+/** Map colour level remembered from the previous visit. */
+const prevMapLevel = (iso3: string) => { const v = dangerPrev?.map?.[iso3] ?? dangerPrev?.levels[iso3]; return typeof v === 'number' ? v : undefined; };
 const levelChanged = (iso3: string) => {
-  const before = dangerPrev?.levels[iso3];
-  const now = signalsData?.countries[iso3]?.danger?.level;
-  return before !== undefined && now !== undefined && before !== now;
+  const before = prevMapLevel(iso3);
+  const d = signalsData?.countries[iso3]?.danger;
+  return before !== undefined && !!d && before !== (d.map_level ?? d.level);
 };
+/** Which assessment moved the colour: the GeoIntel model or the ministries. */
+function changedBy(iso3: string, d: DangerInfo): 'model' | 'ministries' {
+  const prevBy = dangerPrev?.by?.[iso3] ?? 'model';
+  const nowBy = d.map_by ?? 'model';
+  const modelMoved = dangerPrev?.levels[iso3] !== undefined && dangerPrev.levels[iso3] !== d.level;
+  if (nowBy === 'ministries') return 'ministries';
+  return prevBy === 'ministries' && !modelMoved ? 'ministries' : 'model';
+}
 const dangerEntries = () => Object.entries(signalsData?.countries ?? {})
   .map(([iso3, c]) => [iso3, c.danger] as const).filter((x): x is readonly [string, DangerInfo] => !!x[1]);
 const fiveRegions = (d: DangerInfo) => (d.regional?.max === 5 ? d.regional.max_regions.length : 0);
@@ -539,17 +564,17 @@ function changesAside() {
   if (!signalsData) return `<aside class="changes-aside" aria-labelledby="changes-h">${head()}<p class="muted-text">…</p>${all}</aside>`;
   if (!dangerPrev) return `<aside class="changes-aside" aria-labelledby="changes-h">${head()}<p class="muted-text">${h.firstVisit}</p>${all}</aside>`;
   const prev = dangerPrev;
-  const moved = dangerEntries().filter(([iso3, d]) => prev.levels[iso3] !== undefined && prev.levels[iso3] !== d.level)
-    .map(([iso3, d]) => ({ iso3, from: prev.levels[iso3], to: d.level }))
+  const moved = dangerEntries().filter(([iso3]) => levelChanged(iso3))
+    .map(([iso3, d]) => ({ iso3, from: prevMapLevel(iso3)!, to: d.map_level ?? d.level, by: changedBy(iso3, d) }))
     .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from) || b.to - a.to || nameOf(a.iso3).localeCompare(nameOf(b.iso3), lang));
   const shown = moved.slice(0, 8);
   const rows = shown.map((m) => `<li><span class="chg-dot" aria-hidden="true"></span>${openLink(m.iso3)}
     ${dangerTile(m.from, lang)}<svg class="arrow" viewBox="0 0 18 12" aria-label="${h.became}" role="img"><path d="M1 6h15M11 1l5 5-5 5"/></svg>${dangerTile(m.to, lang)}
-    <span class="chg-word">${m.to > m.from ? h.higher : h.lower}</span></li>`).join('');
+    <span class="chg-word">${m.to > m.from ? h.higher : h.lower}<small>${m.by === 'ministries' ? h.byMinistries : h.byModel}</small></span></li>`).join('');
   const newUp = dangerEntries().filter(([iso3, d]) => d.trend.direction === 'up' && !prev.up.includes(iso3)).map(([iso3]) => iso3);
   const version = modelVersion();
   return `<aside class="changes-aside" aria-labelledby="changes-h">${head(h.since(formatDate(prev.at)))}
-    ${moved.length ? `<ul class="level-changes">${rows}</ul>${moved.length > shown.length ? `<p class="muted-text small">${h.more(moved.length - shown.length)}</p>` : ''}` : `<p class="muted-text">${h.noLevelChanges}</p>`}
+    ${moved.length ? `<p class="muted-text small">${h.changesLead}</p><ul class="level-changes">${rows}</ul>${moved.length > shown.length ? `<p class="muted-text small">${h.more(moved.length - shown.length)}</p>` : ''}` : `<p class="muted-text">${h.noLevelChanges}</p>`}
     ${newUp.length ? `<p>${escape(h.newUp(newUp.length, newUp.slice(0, 8).map(nameOf).join(', ')))}</p>` : ''}
     ${version && prev.version && prev.version !== version ? `<p class="version-note">${escape(h.newVersion(version))} <a href="#method">${h.methodLink}</a></p>` : ''}
     ${all}</aside>`;
@@ -586,7 +611,7 @@ function homeCards() {
   const mine = list.length
     ? `<section class="card" aria-labelledby="mine-h"><h2 id="mine-h">${h.mine}</h2><ul class="mine-list">${list.map((c) => {
       const d = dangerOf(c);
-      return `<li>${openLink(c.iso3)}${d ? `<span class="mine-level">${levelChanged(c.iso3) && dangerPrev ? `<span class="chg-dot" title="${h.changesTitle}"></span>${dangerTile(dangerPrev.levels[c.iso3], lang)}→` : ''}${dangerTile(d.level, lang)}${d.trend.direction !== 'flat' ? trendChip(d, lang) : ''}</span>` : ''}</li>`;
+      return `<li>${openLink(c.iso3)}${d ? `<span class="mine-level">${levelChanged(c.iso3) ? `<span class="chg-dot" title="${h.changesTitle}"></span>${dangerTile(prevMapLevel(c.iso3)!, lang)}→` : ''}${dangerTile(d.map_level ?? d.level, lang)}${d.trend.direction !== 'flat' ? trendChip(d, lang) : ''}</span>` : ''}</li>`;
     }).join('')}</ul></section>`
     : `<section class="card card-dashed" aria-labelledby="mine-h"><h2 id="mine-h">${h.mine}</h2><p class="muted-text">${h.mineEmpty}</p><a class="button" href="#country">${h.mineCta}</a></section>`;
   return `<div class="home-cards">${veryHigh}${worse}${mine}</div>`;
@@ -1117,7 +1142,7 @@ function body(page: Page) {
   if (page === 'country') return countryPage();
   if (page === 'scenarios') return scenariosPage(viewContext(), scenariosData, currentScenario, horizonLabels());
   if (page === 'lenses') return lensesPage(viewContext(), scenariosData);
-  if (page === 'accuracy') return accuracyPage(viewContext(), accuracyData, backtestData, realBacktestData, btCase, timeMachineSection(timeMachineData, lang, escape, holdoutData) + anomaliesSection() + trainedSection(trainedData, lang, escape), timeMachineData);
+  if (page === 'accuracy') return accuracyPage(viewContext(), accuracyData, backtestData, realBacktestData, btCase, timeMachineSection(timeMachineData, lang, escape, holdoutData) + anomaliesSection() + trainedSection(trainedData, lang, escape), timeMachineData, scenariosData);
   if (page === 'signals') return signalsPage(viewContext(), signalsData);
   if (page === 'migration') return migrationPage(viewContext(), linksData, migMode);
   if (page === 'changes') return changesPage();
@@ -1149,7 +1174,7 @@ function render() {
   if (page === 'country' && snapshot) {
     void fillHazards(selected);
     const iso = selected;
-    void fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso);
+    void fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share);
   }
   drawExtraMaps();
   const map = root.querySelector<HTMLElement>('#map');
@@ -1379,7 +1404,7 @@ async function start() {
     }
     writeVisit(snapshot);
     void loadHazards().then((data) => { hazardsData = data; if (currentPage() === 'overview') render(); });
-    void loadScenarios().then((data) => { scenariosData = data; if (['scenarios', 'country', 'lenses'].includes(currentPage())) render(); });
+    void loadScenarios().then((data) => { scenariosData = data; if (['scenarios', 'country', 'lenses', 'accuracy'].includes(currentPage())) render(); });
     void loadLinks().then((data) => { linksData = data; if (['migration', 'country', 'overview'].includes(currentPage())) render(); });
     void loadSignals().then((data) => { signalsData = data; rememberDanger(); if (['signals', 'country', 'overview', 'accuracy'].includes(currentPage())) render(); });
     void loadBacktest().then((data) => { backtestData = data; if (currentPage() === 'accuracy') render(); });

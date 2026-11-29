@@ -201,6 +201,14 @@ export interface ScenarioDisplay {
 }
 /** Scenarios to show: those marked shown; all of them with older data that has no display rule. */
 export const shownScenarios = (file: ScenarioFile | undefined) => (file?.scenarios ?? []).filter((s) => !s.display || s.display.shown);
+/** Scenario word for a probability, with the same limits as the model (1.20.0): below 15% unlikely,
+ * below 50% possible, otherwise likely. */
+export function scenarioWord(p: number, lang: Lang) {
+  return p < 0.15 ? (lang === 'ru' ? 'маловероятно' : 'unlikely') : p < 0.5 ? (lang === 'ru' ? 'возможно' : 'possible') : (lang === 'ru' ? 'вероятно' : 'likely');
+}
+/** True when a scenario's numbers are shown as words and ranges only. */
+export const scenarioHidesNumber = (s: Scenario | undefined) => !!s?.display && !s.display.number;
+export const roundRange = (low: number, high: number) => `${roundPct(low)}–${roundPct(high)}%`;
 const roundPct = (v: number) => (v > 0 && v < 0.01 ? '<1' : String(Math.round(v * 100)));
 /** One horizon of a scenario as text: "возможно, 1–18%", or the exact number where it may be shown. */
 export function scenarioText(s: Scenario, h: HorizonKey, lang: Lang): { word: string; range: string; exact: string | null; text: string } {
