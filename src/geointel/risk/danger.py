@@ -261,14 +261,17 @@ def country_danger(
         kind = WAR_KIND.get(risk)
         if kind and state.get("active"):
             abroad = kind == "interstate" and fought_abroad(iso3, home_deaths)
-            level = war_level(iso3, kind, intensity.get(kind, 1), abroad)
+            # Unknown intensity is not "minor" (Fable round 7, #3): a conflict active this year
+            # but missing from last year's UCDP release gets level 3 and is shown as unknown.
+            known = intensity.get(kind)
+            level = war_level(iso3, kind, known, abroad) if known else (2 if abroad else 3)
             drivers.append(
                 {
                     "risk": risk,
                     "class": CLASS[risk],
                     "level": level,
                     "active": True,
-                    "intensity": intensity.get(kind, 1),
+                    "intensity": known,
                     "abroad": abroad,
                 }
             )

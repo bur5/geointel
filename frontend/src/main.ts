@@ -138,7 +138,7 @@ const ongoingOf = (c: CountryEntry): Ongoing => {
   const humanitarian = drivers.find((d) => d.risk === 'humanitarian_crisis' && d.active);
   const home = drivers.filter((d) => d.active && !d.abroad && (d.risk === 'internal_armed_conflict' || d.risk === 'interstate_conflict'));
   return {
-    warIntensity: internal ? internal.intensity ?? 1 : undefined,
+    warIntensity: internal ? internal.intensity ?? undefined : undefined, // unknown counts as war
     humanitarianLevel: humanitarian?.level,
     homeWarLevel: home.length ? Math.max(...home.map((d) => d.level)) : 0,
   };
@@ -150,7 +150,7 @@ const homeFloor = (c: CountryEntry) => Math.max(1, ...(dangerOf(c)?.drivers ?? [
 const travelOf = (c: CountryEntry) => {
   const v = travelVerdict(c, labelOf, lang, hazardsData, t().months, undefined, ongoingOf(c));
   const tr = dangerOf(c)?.travel;
-  if (tr?.status === 'ok' && tr.level) return { ...v, level: Math.max(tr.level, homeFloor(c)) as 1 | 2 | 3 | 4 };
+  if (tr?.status === 'ok' && tr.level) return { ...v, level: Math.max(tr.level, homeFloor(c), mapLevelOf(c) >= 4 ? 3 : 1) as 1 | 2 | 3 | 4 };
   return { ...v, level: floorLevel(v.level, c) };
 };
 const businessOf = (c: CountryEntry) => { const v = businessVerdict(c, labelOf, lang, hazardsData, undefined, ongoingOf(c)); return { ...v, level: floorLevel(v.level, c) }; };
@@ -343,7 +343,8 @@ function groupStats(g: Group) {
   // Group-only types have no shown probability: no "any member" figure, members ranked by how
   // far above the world average they are (audit F5).
   const grouped = withRisk.some((c) => c.risks[eventType].display?.mode === 'group');
-  const any = grouped ? null : 1 - withRisk.reduce((acc, c) => acc * (1 - c.risks[eventType].horizons[horizon].p), 1);
+  // "At least one member sees it start": only members not already in it (a different event).
+  const any = grouped ? null : 1 - withRisk.filter((c) => !c.risks[eventType].active).reduce((acc, c) => acc * (1 - c.risks[eventType].horizons[horizon].p), 1);
   const score = (c: CountryEntry) => (grouped ? c.risks[eventType].display?.ratio ?? 0 : c.risks[eventType].horizons[horizon].p);
   const top = [...withRisk].sort((a, b) => score(b) - score(a));
   return { members, withRisk, active, any, top };
@@ -447,7 +448,10 @@ function ranking() {
     .map((c) => ({ c, r: c.risks[eventType] }))
     // Group-only types are ranked by how far above the world average they are, not by the
     // hidden probability (audit F5).
-    .sort((a, b) => (a.r.display?.mode === 'group' ? (b.r.display?.ratio ?? 0) - (a.r.display?.ratio ?? 0) : b.r.horizons[horizon].p - a.r.horizons[horizon].p))
+    // Countries where the event is under way first (their number means "still going on", not
+    // "will start"), then the rest by their own measure (Fable round 7, #2).
+    .sort((a, b) => Number(!!b.r.active) - Number(!!a.r.active)
+      || (a.r.display?.mode === 'group' ? (b.r.display?.ratio ?? 0) - (a.r.display?.ratio ?? 0) : b.r.horizons[horizon].p - a.r.horizons[horizon].p))
     .slice(0, 20);
   return `<section class="section"><div class="section-head"><h2>${t().rankingTitle}</h2>
       <p>${escape(typeLabel(typeEntry(eventType)))}, ${escape(horizonLabel(horizon).toLowerCase())}. ${t().rankingHint}</p></div>
@@ -857,7 +861,10 @@ const medianCache = new Map<string, number | null>();
 function typeMedian(key: string, h: HorizonKey): number | null {
   const id = `${snapshot?.generated_at}|${key}|${h}`;
   if (!medianCache.has(id)) {
-    const values = (snapshot?.countries ?? []).map((c) => c.risks[key]?.horizons[h]?.p).filter((v): v is number => typeof v === 'number').sort((a, b) => a - b);
+    // Only "will it start" values: for a country at war the same field means "will it still be
+    // going on", a different event (Fable round 7, #2).
+    const values = (snapshot?.countries ?? []).filter((c) => !c.risks[key]?.active && c.risks[key]?.question !== 'active_at_end')
+      .map((c) => c.risks[key]?.horizons[h]?.p).filter((v): v is number => typeof v === 'number').sort((a, b) => a - b);
     medianCache.set(id, values.length ? values[Math.floor(values.length / 2)] : null);
   }
   return medianCache.get(id)!;
@@ -975,9 +982,12 @@ function relocationParts(country: CountryEntry) {
       text: (h: '1y' | '5y' | '10y') => scenarioText(s, h, lang).text })));
   // The headline may sit at most one step above the danger level, which already counts every
   // ongoing event; the short horizon is never below it (audit F1).
+  // Bounds come from the map colour (the higher of the two assessments): a red country is never
+  // "suitable", a green one never above "plan B" (Fable round 7, #5).
   const danger = Math.min(4, dangerOf(country)?.level ?? 1);
+  const map = Math.min(4, dangerOf(country) ? mapLevelOf(country) : 1);
   return relocationVerdict(country, scen, labelOf, lang, ongoingOf(country)).map((p) => ({
-    ...p, level: Math.max(p.horizon === 'short' ? danger : 1, Math.min(p.level, danger + 1)) as 1 | 2 | 3 | 4,
+    ...p, level: Math.max(p.horizon === 'short' ? danger : 1, map >= 4 ? 3 : 1, Math.min(p.level, map + 1)) as 1 | 2 | 3 | 4,
   }));
 }
 
@@ -1504,3 +1514,16 @@ mountAssistant({
 });
 if (assistantRoute()) openAssistant();
 void start();
+
+/** Advice levels for every country, for the automatic consistency checks (Fable round 7, 3.4):
+ * the daily site build and the tests read them; nothing on the page uses this. */
+(window as unknown as { __geointelAdvice?: () => unknown }).__geointelAdvice = () => (snapshot?.countries ?? []).map((c) => {
+  const d = dangerOf(c);
+  const reloc = relocationParts(c);
+  return {
+    iso3: c.iso3, level: d?.level ?? null, map_level: d ? mapLevelOf(c) : null, map_by: d?.map_by ?? null,
+    travel: travelOf(c).level, business: businessOf(c).level,
+    relocation: reloc.map((p) => p.level), relocation_reasons: reloc[1].reasons,
+    travel_reasons: travelOf(c).reasons, business_reasons: businessOf(c).reasons,
+  };
+});

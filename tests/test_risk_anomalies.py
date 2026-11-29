@@ -66,7 +66,7 @@ def test_imprecise_events_kept_out_of_regions():
         {"iso3": "AAA", "lat": 1.0, "lon": 2.0, "month": "2026-10", "type": 1, "deaths": 10.0},
     ]
     totals = ucdp_ged.country_totals(items, date(2026, 11, 28))
-    assert totals["AAA"] == {"deaths_12m": 40.0, "imprecise": 30.0}
+    assert totals["AAA"] == {"deaths_12m": 40.0, "imprecise": 30.0, "state_12m": 40.0}
     seen = []
     ucdp_ged.region_levels(
         items, lambda c, la, lo: seen.append((la, lo)) or None, date(2026, 11, 28)

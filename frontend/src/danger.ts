@@ -5,7 +5,7 @@ import type { Lang } from './data';
 export type DangerLevel = 1 | 2 | 3 | 4 | 5;
 export interface DangerDriver {
   risk: string; class: 'A' | 'B' | 'C'; level: number; p12?: number; active?: boolean; group?: 'elevated' | 'background'; ratio?: number | null;
-  intensity?: number; abroad?: boolean; regional?: boolean; regional_level?: number;
+  intensity?: number | null; abroad?: boolean; regional?: boolean; regional_level?: number;
 }
 export interface DangerInfo {
   level: DangerLevel; model_level: number; drivers: DangerDriver[];
@@ -181,7 +181,7 @@ const H = {
     drivers: 'Что определяет уровень',
     trend: { up: '↑ хуже обычного', flat: '→ как обычно', down: '↓ спокойнее обычного' },
     trendNote: 'Стрелка сравнивает текущий риск с обычным уровнем этой страны; на уровень опасности она не влияет.',
-    war: (i?: number) => (i && i >= 2 ? 'идёт война (больше 1000 погибших в боях за год)' : 'идёт вооружённый конфликт (25–999 погибших в год)'),
+    war: (i?: number | null) => (i == null ? 'идёт вооружённый конфликт (сила по последним данным неизвестна)' : i >= 2 ? 'идёт война (больше 1000 погибших в боях за год)' : 'идёт вооружённый конфликт (25–999 погибших в год)'),
     abroad: 'страна воюет за рубежом',
     regionalWar: 'идёт локально, в отдельных регионах',
     year: (p: string) => `${p} за 12 месяцев`,
@@ -200,7 +200,7 @@ const H = {
     drivers: 'What sets the level',
     trend: { up: '↑ worse than usual', flat: '→ as usual', down: '↓ calmer than usual' },
     trendNote: "The arrow compares current risk with this country's usual level; it does not change the danger level.",
-    war: (i?: number) => (i && i >= 2 ? 'a war is under way (1,000+ battle deaths a year)' : 'an armed conflict is under way (25–999 deaths a year)'),
+    war: (i?: number | null) => (i == null ? 'an armed conflict is under way (intensity not yet known)' : i >= 2 ? 'a war is under way (1,000+ battle deaths a year)' : 'an armed conflict is under way (25–999 deaths a year)'),
     abroad: 'the country fights abroad',
     regionalWar: 'local, in some regions',
     year: (p: string) => `${p} within 12 months`,
@@ -314,7 +314,7 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
   const h = H[lang];
   const w = W[lang];
   const main = info.drivers.filter((d) => !d.regional && d.level > 1).sort((a, b) => b.level - a.level).map((d) => {
-    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && (d.intensity ?? 1) < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) : '';
+    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) : '';
     return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>${what ? ': ' + esc(what) : ''}</span></li>`;
   });
   const regional = info.drivers.filter((d) => d.regional).map((d) => esc(label(d.risk).toLowerCase()));

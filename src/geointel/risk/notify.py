@@ -232,7 +232,8 @@ def build(
     odd = [
         f"• {a.get('iso3', '')} {a['ru']}".replace("•  ", "• ")
         for a in (signals.get("anomalies") or {}).get("items", [])
-        if a["kind"] in ("level_jump", "regime_inversion", "identical", "probability_jump")
+        if a["kind"]
+        in ("level_jump", "regime_inversion", "identical", "probability_jump", "invariant_hard")
     ]
     if odd:
         parts.append(
