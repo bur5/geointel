@@ -317,3 +317,17 @@ current" not below zero). Group definitions:
   raised 60 country-years. The order is kept either way, but the share of conflicts at
   levels 3–4 does not rise, so by the rule written before the check **ministry advice is
   shown next to the level without changing it** (1.19.0).
+- 2026-11-28, **limits of the ministry check** (Fable round 6, findings 1 and 2; no rerun).
+  (a) *Covid.* The State Department issued a global Level 4 health advisory on 19 March 2020
+  and lifted it on 6 August 2020; about 30 countries stayed at Level 4 afterwards, partly for
+  health; in April 2021 about 80% of countries were moved to Level 4 on CDC health grounds.
+  The check used only the level on **1 January** of 2019 and 2020, both before these
+  advisories, so it is not affected. Any later use of the archive must leave out
+  March 2020 – mid-2022 or keep only advisories with security reasons. (b) *Ministries.* The
+  site uses the median of four ministries (US, UK, Canada, Germany); the check used the
+  State Department with partial UK data. (c) *Two years and one outcome.* The check answers
+  only "does the rule help predict class-A conflict"; it says nothing about terrorism,
+  kidnapping or state collapse, which ministries also warn about. The result therefore
+  supports switching the rule off, not the claim that ministry advice is useless.
+- 2026-11-28, regional check: confirmed that it ran **after** the 1.18.1 fix (Fable round 6,
+  finding 6). A comparison with the rule "25+ deaths in the region last year" is still to do.
