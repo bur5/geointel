@@ -197,6 +197,24 @@ def _danger_broad(violence: dict, histories: dict, first_years: dict) -> dict | 
     return result
 
 
+def _views_comparison(ged_monthly: dict, first_years: dict) -> dict | None:
+    """GeoIntel's monthly model against the ViEWS archive, 2022-2025 (holdout job only)."""
+    import httpx
+
+    from geointel.risk import backtest_views
+
+    try:
+        with httpx.Client(follow_redirects=True) as client:
+            views = backtest_views.fetch_archive(client)
+        print(f"[backtest] ViEWS archive: {len(views)} country-months")
+        result = backtest_views.compare(ged_monthly, first_years, views)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[backtest] ViEWS comparison failed: {type(exc).__name__} {exc}")
+        return None
+    print(f"[backtest] ViEWS comparison: {result}")
+    return result
+
+
 def run(out: Path, raw_dir: Path) -> int:
     from geointel.risk import MODEL_VERSION, backtest_base
     from geointel.risk.__main__ import load_histories
@@ -248,6 +266,8 @@ def run(out: Path, raw_dir: Path) -> int:
         commit = ""
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["danger_broad"] = _danger_broad(violence, wanted, first_years)
+    if holdout:
+        result["views_comparison"] = _views_comparison(ged_monthly, first_years)
     result["regional"], result["regional_vs_last_year"] = _regional(
         ged_cells, {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
     )
