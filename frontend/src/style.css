@@ -664,6 +664,7 @@ td.up, td.down { margin-left: 0; }
 .regional-map svg { width: 100%; height: auto; background: var(--water); border-radius: 12px; }
 .regional-map .region { stroke: var(--surface); stroke-width: 0.8; }
 .region.d-1 { fill: var(--d1); } .region.d-2 { fill: var(--d2); } .region.d-3 { fill: var(--d3); } .region.d-4 { fill: var(--d4); } .region.d-5 { fill: url(#rhatch5); }
+.region.nodata { fill: var(--land); opacity: 0.55; }
 .rh-bg { fill: var(--d5); } .rh-line { stroke: var(--d5-stripe); }
 .regional-summary { display: grid; gap: 8px; }
 .region-reasons { list-style: none; margin: 6px 0 0; padding: 0; display: grid; }

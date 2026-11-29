@@ -13,7 +13,8 @@ import { lensesPage, surveyAnswer } from './lensesView';
 import type { ChainEvent } from './chains';
 import { dictionaries } from './i18n';
 import { drawCountryMap, drawMap, neighboursOf } from './map';
-import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationVerdict, spillover, travelVerdict } from './insights';
+import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationRegional, relocationVerdict, spillover, travelVerdict } from './insights';
+import type { Ongoing } from './insights';
 import { alertCard } from './alerts';
 import { fillRegional } from './regionalView';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
@@ -128,8 +129,29 @@ const labelOf = (key: string) => typeLabel(typeEntry(key));
 // Advice must never contradict the danger level: verdicts are floored by it (capped at 4).
 const dangerOf = (c: CountryEntry) => signalsData?.countries[c.iso3]?.danger;
 const floorLevel = (level: number, c: CountryEntry) => Math.max(level, Math.min(4, dangerOf(c)?.level ?? 1)) as 1 | 2 | 3 | 4;
-const travelOf = (c: CountryEntry) => { const v = travelVerdict(c, labelOf, lang, hazardsData, t().months); return { ...v, level: floorLevel(v.level, c) }; };
-const businessOf = (c: CountryEntry) => { const v = businessVerdict(c, labelOf, lang, hazardsData); return { ...v, level: floorLevel(v.level, c) }; };
+/** Ongoing events as the danger level sees them: conflict intensity and humanitarian severity. */
+const ongoingOf = (c: CountryEntry): Ongoing => {
+  const drivers = dangerOf(c)?.drivers ?? [];
+  const internal = drivers.find((d) => d.risk === 'internal_armed_conflict' && d.active);
+  const humanitarian = drivers.find((d) => d.risk === 'humanitarian_crisis' && d.active);
+  const home = drivers.filter((d) => d.active && !d.abroad && (d.risk === 'internal_armed_conflict' || d.risk === 'interstate_conflict'));
+  return {
+    warIntensity: internal ? internal.intensity ?? 1 : undefined,
+    humanitarianLevel: humanitarian?.level,
+    homeWarLevel: home.length ? Math.max(...home.map((d) => d.level)) : 0,
+  };
+};
+/** Visitor advice follows the ministries' median (the "for visitors" assessment, 1.20.0) and is
+ * floored only by fighting on the country's own territory, not by its whole danger level. */
+const homeFloor = (c: CountryEntry) => Math.max(1, ...(dangerOf(c)?.drivers ?? [])
+  .filter((d) => d.active && !d.abroad && d.risk !== 'humanitarian_crisis').map((d) => Math.min(4, d.level)));
+const travelOf = (c: CountryEntry) => {
+  const v = travelVerdict(c, labelOf, lang, hazardsData, t().months, undefined, ongoingOf(c));
+  const tr = dangerOf(c)?.travel;
+  if (tr?.status === 'ok' && tr.level) return { ...v, level: Math.max(tr.level, homeFloor(c)) as 1 | 2 | 3 | 4 };
+  return { ...v, level: floorLevel(v.level, c) };
+};
+const businessOf = (c: CountryEntry) => { const v = businessVerdict(c, labelOf, lang, hazardsData, undefined, ongoingOf(c)); return { ...v, level: floorLevel(v.level, c) }; };
 const viewVerdict = (c: CountryEntry): Verdict => (eventType === 'view_travel' ? travelOf(c) : businessOf(c));
 const viewKind = () => (eventType === 'view_travel' ? 'travel' : 'business') as 'travel' | 'business';
 // Map colour: the higher of the two assessments (1.20.0+); the GeoIntel level with older data.
@@ -222,7 +244,8 @@ function summarySentences(country: CountryEntry | undefined, h: HorizonKey): str
     lines.push(t().summaryActive(typeLabel(e), pct(r.horizons[h].p), t().horizonAccusative[h]));
   }
   const elevated = items
-    .filter(({ e, r }) => r.question === 'onset_within' && r.horizons[h].p >= (worldAverage(e.key, h) ?? 1) * 1.5)
+    .filter(({ e, r }) => r.question === 'onset_within' && (r.display?.mode === 'group'
+      ? r.display.group === 'elevated' : r.horizons[h].p >= (worldAverage(e.key, h) ?? 1) * 1.5))
     .sort((a, b) => b.r.horizons[h].p - a.r.horizons[h].p);
   for (const { e, r } of elevated) {
     if (r.display?.mode === 'group') { lines.push(`${typeLabel(e)}: ${groupText(r)}.`); continue; }
@@ -315,8 +338,12 @@ function groupStats(g: Group) {
   const members = (snapshot?.countries ?? []).filter((c) => g.members.includes(c.iso3));
   const withRisk = members.filter((c) => c.risks[eventType] && !isHidden(c.risks[eventType], horizon));
   const active = withRisk.filter((c) => c.risks[eventType].active);
-  const any = 1 - withRisk.reduce((acc, c) => acc * (1 - c.risks[eventType].horizons[horizon].p), 1);
-  const top = [...withRisk].sort((a, b) => b.risks[eventType].horizons[horizon].p - a.risks[eventType].horizons[horizon].p);
+  // Group-only types have no shown probability: no "any member" figure, members ranked by how
+  // far above the world average they are (audit F5).
+  const grouped = withRisk.some((c) => c.risks[eventType].display?.mode === 'group');
+  const any = grouped ? null : 1 - withRisk.reduce((acc, c) => acc * (1 - c.risks[eventType].horizons[horizon].p), 1);
+  const score = (c: CountryEntry) => (grouped ? c.risks[eventType].display?.ratio ?? 0 : c.risks[eventType].horizons[horizon].p);
+  const top = [...withRisk].sort((a, b) => score(b) - score(a));
   return { members, withRisk, active, any, top };
 }
 
@@ -330,7 +357,7 @@ function groupPanel() {
       `<option value="${x.key}"${x.key === g.key ? ' selected' : ''}>${escape(groupName(x, lang))}</option>`).join('')}</select></label>
     <h2>${escape(groupName(g, lang))}</h2>
     <p class="muted-text">${t().groupMembers(st.members.length)}${note ? ' ' + escape(note) : ''}</p>
-    <div class="group-any"><span>${t().groupAny(escape(typeLabel(typeEntry(eventType)).toLowerCase()), escape(horizonLabel(horizon).toLowerCase()))}</span><strong>${pct(st.any)}</strong></div>
+    <div class="group-any"><span>${t().groupAny(escape(typeLabel(typeEntry(eventType)).toLowerCase()), escape(horizonLabel(horizon).toLowerCase()))}</span><strong>${st.any === null ? groupedNote() : pct(st.any)}</strong></div>
     ${st.active.length ? `<p class="muted-text">${t().groupActive}: ${st.active.map((c) => escape(countryName(c))).join(', ')}</p>` : ''}
     <ul class="brief-list">${st.top.slice(0, 8).map((c) => `<li><button type="button" class="link" data-select="${c.iso3}">${escape(countryName(c))}</button>${c.risks[eventType].active ? ongoingTag() : ''}${value(c.risks[eventType], horizon)}</li>`).join('')}</ul>
     <p class="caveat">${t().groupCaveat}</p>
@@ -343,7 +370,7 @@ function groupGrid() {
     <div class="group-grid">${groupsForLens().map((g) => {
       const st = groupStats(g);
       return `<button type="button" class="group-card${g.key === selectedGroup ? ' is-selected' : ''}" data-group="${g.key}">
-        <span class="g-name">${escape(groupName(g, lang))}</span><span class="g-any ${band(st.any)}">${pct(st.any)}</span>
+        <span class="g-name">${escape(groupName(g, lang))}</span><span class="g-any ${st.any === null ? '' : band(st.any)}">${st.any === null ? '—' : pct(st.any)}</span>
         <span class="g-meta">${t().groupMembers(st.members.length)}${st.active.length ? ' · ' + t().groupActive.toLowerCase() + ': ' + st.active.length : ''}</span>
         <span class="g-top">${st.top.slice(0, 3).map((c) => escape(countryName(c))).join(', ')}</span></button>`;
     }).join('')}</div></section>`;
@@ -416,7 +443,9 @@ function ranking() {
   const rows = (snapshot?.countries ?? [])
     .filter((c) => c.risks[eventType] && !isHidden(c.risks[eventType], horizon))
     .map((c) => ({ c, r: c.risks[eventType] }))
-    .sort((a, b) => b.r.horizons[horizon].p - a.r.horizons[horizon].p)
+    // Group-only types are ranked by how far above the world average they are, not by the
+    // hidden probability (audit F5).
+    .sort((a, b) => (a.r.display?.mode === 'group' ? (b.r.display?.ratio ?? 0) - (a.r.display?.ratio ?? 0) : b.r.horizons[horizon].p - a.r.horizons[horizon].p))
     .slice(0, 20);
   return `<section class="section"><div class="section-head"><h2>${t().rankingTitle}</h2>
       <p>${escape(typeLabel(typeEntry(eventType)))}, ${escape(horizonLabel(horizon).toLowerCase())}. ${t().rankingHint}</p></div>
@@ -750,7 +779,7 @@ function audienceTiles(country: CountryEntry) {
     <article class="verdict aud relocation"><h3>${c.who.relocation}</h3><div class="aud-verdict">${relocBadge(parts[1].level)}</div>
       ${list(texts ? dangerTexts(parts[1].level, lang).relocation.slice(0, 2) : [])}${why(`${parts.map((p) => `<div class="reloc-part"><h4 class="sub">${escape(relocationHorizon(p.horizon, lang))}</h4>
         <span class="level level-${levelClass(p.level)}"><b>${p.level}</b>${escape(relocationLevelLabel(p.level, lang))}</span><ul>${p.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul></div>`).join('')}
-        ${relocationPolicy(country.iso3)}<p class="muted-text small">${escape(relocationNote(lang))}</p>`)}</article>
+        ${relocationHazards(country)}${relocationPolicy(country.iso3)}<p class="muted-text small">${escape(relocationNote(lang))}</p>`)}</article>
   </div>`;
 }
 
@@ -835,7 +864,8 @@ function typeMedian(key: string, h: HorizonKey): number | null {
 function explainBlock(entry: EventTypeEntry, risk: CountryEntry['risks'][string]) {
   const h = (snapshot?.horizons ?? []).find((x) => x.key === '1y');
   const cell = risk.horizons['1y'];
-  if (!h || !cell) return '';
+  // No "1 in N" comparisons for numbers the site does not show (audit F4).
+  if (!h || !cell || risk.display || isHidden(risk, '1y')) return '';
   const lines = explain({
     key: entry.key, sphere: (entry.group ?? 'conflict') as 'conflict' | 'natural' | 'society', p: cell.p,
     horizonLabel: lang === 'ru' ? h.label_ru : h.label_en, median: typeMedian(entry.key, '1y'),
@@ -934,10 +964,25 @@ function countryAlert(country: CountryEntry) {
 }
 
 function relocationParts(country: CountryEntry) {
-  const scen = (scenariosData?.scenarios ?? []).flatMap((s) => s.affected.filter((a) => a.iso3 === country.iso3)
-    .map((a) => ({ title: lang === 'ru' ? s.title_ru : s.title_en, role: a.role, horizons: s.horizons as Record<string, { p: number }>,
+  // Only scenarios the site shows (audit F6); good-news scenarios are skipped in the verdict.
+  // A country that fights only abroad (e.g. strikes from afar) is not a battleground: its
+  // "party" scenarios do not make a move there riskier.
+  const abroad = (dangerOf(country)?.drivers ?? []).some((d) => d.risk === 'interstate_conflict' && d.active && d.abroad);
+  const scen = shownScenarios(scenariosData).flatMap((s) => s.affected.filter((a) => a.iso3 === country.iso3 && !(abroad && a.role === 'party'))
+    .map((a) => ({ title: lang === 'ru' ? s.title_ru : s.title_en, role: a.role, polarity: s.polarity, horizons: s.horizons as Record<string, { p: number }>,
       text: (h: '1y' | '5y' | '10y') => scenarioText(s, h, lang).text })));
-  return relocationVerdict(country, scen, labelOf, lang).map((p) => (p.horizon === 'short' ? { ...p, level: floorLevel(p.level, country) } : p));
+  // The headline may sit at most one step above the danger level, which already counts every
+  // ongoing event; the short horizon is never below it (audit F1).
+  const danger = Math.min(4, dangerOf(country)?.level ?? 1);
+  return relocationVerdict(country, scen, labelOf, lang, ongoingOf(country)).map((p) => ({
+    ...p, level: Math.max(p.horizon === 'short' ? danger : 1, Math.min(p.level, danger + 1)) as 1 | 2 | 3 | 4,
+  }));
+}
+
+function relocationHazards(country: CountryEntry) {
+  const r = relocationRegional(country, hazardsData, labelOf, lang, t().months);
+  if (!r.notes.length) return '';
+  return `<div class="reloc-part"><p class="small">${escape(r.lead)}</p><ul>${r.notes.map((n) => `<li>${escape(n)}</li>`).join('')}</ul></div>`;
 }
 
 function relocationPolicy(iso3: string) {
@@ -1191,6 +1236,8 @@ function render() {
         const risk = country?.risks[eventType];
         if (!risk) return country ? 'nodata' : '';
         if (isHidden(risk, horizon)) return '';
+        // Group-only types (coups, economic crises): coloured by group, not by the hidden number.
+        if (risk.display?.mode === 'group' && risk.question === 'onset_within') return risk.display.group === 'elevated' ? 'elevated' : 'minimal';
         return risk.question === 'active_at_end' ? 'active' : band(risk.horizons[horizon].p);
       },
       (key, fallback) => {
@@ -1202,6 +1249,7 @@ function render() {
         if (country && isView(eventType)) return `${label}: ${viewVerdict(country).level} — ${levelLabel(viewKind(), viewVerdict(country).level, lang)}`;
         if (!risk) return label + ': ' + t().legendNoData.toLowerCase();
         if (isHidden(risk, horizon)) return `${label}: ${hiddenNote()}`;
+        if (risk.display?.mode === 'group' && risk.question === 'onset_within') return `${label}: ${groupText(risk)}`;
         const v = risk.horizons[horizon];
         return `${label}: ${pct(v.p)} (${pct(v.low)} – ${pct(v.high)})${risk.active ? ', ' + t().ongoing : ''}`;
       },

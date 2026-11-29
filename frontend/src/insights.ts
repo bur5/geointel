@@ -6,6 +6,14 @@ import type { CountryEntry, HazardDetails, Lang } from './data';
 
 export type Level = 1 | 2 | 3 | 4;
 export interface Verdict { level: Level; official: boolean; reasons: string[]; regional: string[] }
+/** What the danger level already knows about ongoing events (from its drivers): the
+ * intensity of an internal conflict (2 = war, 1 = minor, regional) and the level of an active
+ * humanitarian crisis from INFORM severity (2 or 3). Advice follows these, so one event has
+ * one meaning everywhere (audit 2026-11-29, F2 and F8). */
+export interface Ongoing { warIntensity?: number; humanitarianLevel?: number; homeWarLevel?: number }
+const isWar = (o: Ongoing | undefined) => (o?.warIntensity ?? 2) >= 2;
+const humanitarianLevel = (o: Ongoing | undefined): Level => ((o?.humanitarianLevel ?? 3) >= 3 ? 3 : 2);
+const elevated = (c: CountryEntry, key: string) => c.risks[key]?.display?.mode === 'group' && c.risks[key]?.display?.group === 'elevated';
 
 const T = {
   ru: {
@@ -27,7 +35,8 @@ const T = {
     noOfficial: 'Официальных оценок нет — уровень рассчитан моделью GeoIntel.',
     interstateBusiness: 'Страна — сторона межгосударственного конфликта: риски санкций, ответных ударов, кибератак и перебоев в экспорте.',
     internalBusiness: 'Идёт внутренний вооружённый конфликт: угроза активам, персоналу и логистике в затронутых районах.',
-    economic: (p: string) => `Вероятность экономического кризиса (падение ВВП или инфляция выше 40%) в ближайший год — ${p}.`,
+    internalBusinessMinor: 'В отдельных районах идёт вооружённый конфликт малой интенсивности: проверьте, затронуты ли ваши площадки и маршруты (раздел «Регионы»).',
+    economicElevated: 'Риск экономического кризиса повышен — заметно выше среднего по миру (точной вероятности нет).',
     imf: (parts: string) => `Прогноз МВФ: ${parts}.`,
     imfGrowth: (y: string, v: string) => `рост ВВП в ${y} г. ${v}`,
     imfInfl: (y: string, v: string) => `инфляция в ${y} г. ${v}`,
@@ -64,7 +73,8 @@ const T = {
     noOfficial: 'No official advisory — level estimated by the GeoIntel model.',
     interstateBusiness: 'Party to an interstate conflict: risks of sanctions, retaliation, cyberattacks and export disruption.',
     internalBusiness: 'Internal armed conflict: threats to assets, staff and logistics in affected areas.',
-    economic: (p: string) => `${p} probability of an economic crisis (GDP fall or inflation above 40%) within a year.`,
+    internalBusinessMinor: 'A low-intensity armed conflict in parts of the country: check whether your sites and routes are affected (see Regions).',
+    economicElevated: 'Economic-crisis risk is elevated, well above the world average (no exact probability).',
     imf: (parts: string) => `IMF projection: ${parts}.`,
     imfGrowth: (y: string, v: string) => `GDP growth in ${y} ${v}`,
     imfInfl: (y: string, v: string) => `inflation in ${y} ${v}`,
@@ -111,7 +121,7 @@ export function regionalNotes(
 
 export function travelVerdict(
   country: CountryEntry, label: (key: string) => string, lang: Lang,
-  hazards?: HazardDetails, monthNames: string[] = [], now = new Date(),
+  hazards?: HazardDetails, monthNames: string[] = [], now = new Date(), ongoing?: Ongoing,
 ): Verdict {
   const t = T[lang];
   const reasons: string[] = [];
@@ -120,9 +130,9 @@ export function travelVerdict(
   if (us) reasons.push(t.usLevel(us, t.travel[us]));
   if (uk) reasons.push(uk.level >= 3 ? t.ukWhole(uk.level) : uk.partial ? t.ukParts : t.ukNone);
   let model: Level = 1;
-  if (country.risks.internal_armed_conflict?.active) { reasons.push(t.internalActive); model = 3; }
+  if (country.risks.internal_armed_conflict?.active) { reasons.push(t.internalActive); model = isWar(ongoing) ? 3 : 2; }
   if (country.risks.interstate_conflict?.active) reasons.push(t.interstateActive);
-  if (country.risks.humanitarian_crisis?.active) { reasons.push(t.humanitarian); model = Math.max(model, 3) as Level; }
+  if (country.risks.humanitarian_crisis?.active) { reasons.push(t.humanitarian); model = Math.max(model, humanitarianLevel(ongoing)) as Level; }
   const officialLevels = [us, uk?.level].filter((x): x is Level => !!x);
   const official = officialLevels.length > 0;
   if (!official) reasons.push(t.noOfficial);
@@ -137,7 +147,7 @@ export function travelVerdict(
 
 export function businessVerdict(
   country: CountryEntry, label: (key: string) => string, lang: Lang,
-  hazards?: HazardDetails, now = new Date(),
+  hazards?: HazardDetails, now = new Date(), ongoing?: Ongoing,
 ): Verdict {
   const t = T[lang];
   const reasons: string[] = [];
@@ -145,12 +155,17 @@ export function businessVerdict(
   const raise = (to: Level) => { level = Math.max(level, to) as Level; };
   const internal = country.risks.internal_armed_conflict;
   const humanitarian = country.risks.humanitarian_crisis?.active;
-  if (internal?.active) { reasons.push(t.internalBusiness); raise(humanitarian ? 4 : 3); }
-  else if (internal && internal.horizons['1y'].p >= 0.1) { reasons.push(t.onset(label('internal_armed_conflict'), percent(internal.horizons['1y'].p, lang))); raise(2); }
+  if (internal?.active) {
+    const war = isWar(ongoing);
+    reasons.push(war ? t.internalBusiness : t.internalBusinessMinor);
+    raise(war ? (humanitarian && humanitarianLevel(ongoing) >= 3 ? 4 : 3) : 2);
+  } else if (internal && !internal.display && internal.horizons['1y'] && internal.horizons['1y'].p >= 0.1) {
+    reasons.push(t.onset(label('internal_armed_conflict'), percent(internal.horizons['1y'].p, lang))); raise(2);
+  }
   if (country.risks.interstate_conflict?.active) { reasons.push(t.interstateBusiness); raise(2); }
-  if (humanitarian) { reasons.push(t.humanitarian); raise(3); }
-  const econ = country.risks.economic_crisis?.horizons['1y'].p;
-  if (econ !== undefined && econ >= 0.12) { reasons.push(t.economic(percent(econ, lang))); raise(econ >= 0.25 ? 3 : 2); }
+  if (humanitarian) { reasons.push(t.humanitarian); raise(humanitarianLevel(ongoing)); }
+  // Economic crisis is shown as a group without a percentage (no skill over the world rate).
+  if (elevated(country, 'economic_crisis')) { reasons.push(t.economicElevated); raise(2); }
   const o = country.outlook;
   if (o?.projects_crisis?.length) {
     const parts = o.projects_crisis.flatMap((y) => [
@@ -165,7 +180,7 @@ export function businessVerdict(
     const p = country.risks[key]?.horizons['1y'].p ?? 0;
     if (p >= 0.5) {
       const where = (data?.[key]?.regions ?? []).slice(0, 3).map((r) => (lang === 'ru' ? r.ru : r.en)).join(', ');
-      reasons.push(t.hazardBusiness(label(key), where || percent(p, lang)));
+      reasons.push(t.hazardBusiness(label(key), where || t.regionalNoPlace));
     }
   }
   const soon = (country.elections ?? []).find((e) => {
@@ -206,7 +221,7 @@ export function spillover(
 // --------------------------------------------------------------------------------------
 // Relocation: for people moving for a few months, for 1–5 years, or for longer.
 
-export interface RelocationScenario { title: string; role: string; horizons: Record<string, { p: number }>; text?: (h: '1y' | '5y' | '10y') => string }
+export interface RelocationScenario { title: string; role: string; polarity?: number; horizons: Record<string, { p: number }>; text?: (h: '1y' | '5y' | '10y') => string }
 export interface RelocationPart { horizon: 'short' | 'mid' | 'long'; level: Level; reasons: string[] }
 
 const R = {
@@ -214,39 +229,56 @@ const R = {
     levels: ['', 'Подходит для переезда', 'Можно, с планом Б', 'Серьёзные риски', 'Не рекомендуется'],
     horizon: { short: 'На несколько месяцев (до года)', mid: 'На 1–5 лет', long: 'На 5 лет и больше' },
     activeWar: 'Сейчас в стране идёт вооружённый конфликт.',
+    activeMinor: 'В отдельных регионах идёт вооружённый конфликт малой интенсивности: выбирайте регион (см. «Регионы»).',
     activeHumanitarian: 'Действует гуманитарный план ООН: перебои с услугами и безопасностью.',
     risk: (name: string, p: string, h: string) => `${name}: ${p} ${h}.`,
     within: { short: 'в течение года', mid: 'за 5 лет', long: 'за 10 лет' },
     scenario: (title: string, role: string, p: string, h: string) => `Сценарий «${title}» (${role}): ${p} ${h}.`,
     roles: { party: 'страна — сторона', frontline: 'страна на передовой', ally: 'союзник сторон', economic: 'экономическая связь' } as Record<string, string>,
     calm: 'Существенных рисков на этом горизонте по имеющимся данным не видно.',
-    note: 'Долгий срок — это не только войны: учитываются перевороты, политические и экономические кризисы и стихийные бедствия. Для визы, налогов и стоимости жизни нужны отдельные источники.',
+    elevated: (name: string) => `${name}: повышенный риск — заметно выше среднего по миру (точной вероятности нет: модель здесь не точнее простого правила).`,
+    regionalLead: 'Стихийные бедствия бьют по регионам, а не по всей стране: это повод выбрать регион, а не отказаться от страны.',
+    note: 'Долгий срок — это не только войны: учитываются перевороты, политические и экономические кризисы; стихийные бедствия показаны по регионам. Для визы, налогов и стоимости жизни нужны отдельные источники.',
   },
   en: {
     levels: ['', 'Suitable for a move', 'Possible, with a plan B', 'Serious risks', 'Not advised'],
     horizon: { short: 'For a few months (up to a year)', mid: 'For 1–5 years', long: 'For 5 years or more' },
     activeWar: 'An armed conflict is under way in the country.',
+    activeMinor: 'A low-intensity armed conflict in some regions: choose the region (see Regions).',
     activeHumanitarian: 'A UN humanitarian plan is active: disrupted services and security.',
     risk: (name: string, p: string, h: string) => `${name}: ${p} ${h}.`,
     within: { short: 'within a year', mid: 'within 5 years', long: 'within 10 years' },
     scenario: (title: string, role: string, p: string, h: string) => `Scenario "${title}" (${role}): ${p} ${h}.`,
     roles: { party: 'the country is a party', frontline: 'front-line country', ally: 'ally of the parties', economic: 'economic link' } as Record<string, string>,
     calm: 'No significant risks at this horizon in the available data.',
-    note: 'A long stay is not only about war: coups, political and economic crises and natural hazards are included. Visas, taxes and living costs need separate sources.',
+    elevated: (name: string) => `${name}: elevated risk, well above the world average (no exact probability: the model is not more accurate than a simple rule here).`,
+    regionalLead: 'Natural hazards strike regions, not the whole country: a reason to choose the region, not to rule out the country.',
+    note: 'A long stay is not only about war: coups, political and economic crises are included; natural hazards are shown by region. Visas, taxes and living costs need separate sources.',
   },
 };
 
-const RELOCATION_RISKS: [string, number[]][] = [
-  // risk type, thresholds for levels 2 / 3 / 4 at the given horizon
-  ['interstate_conflict', [0.05, 0.15, 0.4]],
-  ['internal_armed_conflict', [0.05, 0.2, 0.5]],
-  ['coup_attempt', [0.05, 0.2, 0.5]],
-  ['political_crisis', [0.1, 0.3, 0.6]],
-  ['economic_crisis', [0.1, 0.3, 0.6]],
-  ['major_earthquake', [0.3, 0.7, 1.1]],
-  ['tropical_cyclone', [0.5, 0.9, 1.1]],
+const RELOCATION_RISKS: [string, [number[], number[]]][] = [
+  // risk type, thresholds for levels 2 / 3 / 4 within one year and within five years. Natural
+  // hazards are not here: they strike regions, so they are named by region
+  // (relocationRegional) and never make a whole country unsuitable (an earthquake somewhere in
+  // the USA within 5 years is near-certain, which says nothing about Iowa). Interstate war,
+  // coups and economic crises have no shown probability: status or group only (below).
+  // Internal conflict: the lowest band sits above the model's floor for a peaceful country
+  // (about 1.3% a year, 6% in five years), so a quiet country is not "level 2" by default.
+  ['internal_armed_conflict', [[0.05, 0.2, 0.5], [0.15, 0.4, 0.7]]],
+  ['interstate_conflict', [[0.05, 0.15, 0.4], [0.15, 0.4, 0.7]]],
+  ['coup_attempt', [[0.05, 0.2, 0.5], [0.15, 0.4, 0.7]]],
+  ['economic_crisis', [[0.1, 0.3, 0.6], [0.3, 0.6, 0.9]]],
 ];
 const HORIZON_KEY = { short: '1y', mid: '5y', long: '10y' } as const;
+
+/** Natural hazards for a move: named by region and season, never raising the country verdict. */
+export function relocationRegional(
+  country: CountryEntry, hazards: HazardDetails | undefined, label: (key: string) => string,
+  lang: Lang, monthNames: string[], now = new Date(),
+): { lead: string; notes: string[] } {
+  return { lead: R[lang].regionalLead, notes: regionalNotes(country, hazards, label, lang, monthNames, now) };
+}
 
 export const relocationLevelLabel = (level: Level, lang: Lang) => R[lang].levels[level];
 export const relocationNote = (lang: Lang) => R[lang].note;
@@ -254,6 +286,7 @@ export const relocationHorizon = (h: 'short' | 'mid' | 'long', lang: Lang) => R[
 
 export function relocationVerdict(
   country: CountryEntry, scenarios: RelocationScenario[], label: (key: string) => string, lang: Lang,
+  ongoing?: Ongoing,
 ): RelocationPart[] {
   const t = R[lang];
   return (['short', 'mid', 'long'] as const).map((horizon) => {
@@ -261,23 +294,40 @@ export function relocationVerdict(
     const reasons: string[] = [];
     let level: Level = 1;
     const raise = (to: Level) => { level = Math.max(level, to) as Level; };
-    if (country.risks.internal_armed_conflict?.active) { reasons.push(t.activeWar); raise(horizon === 'long' ? 3 : 4); }
-    if (country.risks.humanitarian_crisis?.active) { reasons.push(t.activeHumanitarian); raise(3); }
+    // Fighting on the country's own territory, internal or interstate, as the danger level sees
+    // it: war intensity 4, a minor interstate conflict at home 3, a minor internal one 2.
+    const home = ongoing?.homeWarLevel ?? (country.risks.internal_armed_conflict?.active ? (isWar(ongoing) ? 4 : 2) : 0);
+    if (home >= 3) { reasons.push(t.activeWar); raise(home >= 4 ? (horizon === 'long' ? 3 : 4) : 3); }
+    else if (home === 2 && country.risks.internal_armed_conflict?.active) { reasons.push(t.activeMinor); raise(2); }
+    if (country.risks.humanitarian_crisis?.active) { reasons.push(t.activeHumanitarian); raise(humanitarianLevel(ongoing)); }
     for (const [key, limits] of RELOCATION_RISKS) {
       const risk = country.risks[key];
       if (!risk || risk.active) continue;
-      // A hidden 10-year horizon (not checked) falls back to five years, labelled as such.
+      // Numbers the site does not show are not used here either (1.17-1.20): interstate onset
+      // is a status only; coups and economic crises are a group without a percentage.
+      if (risk.display?.mode === 'status') continue;
+      if (risk.display?.mode === 'group') {
+        if (risk.display.group === 'elevated') { raise(2); reasons.push(t.elevated(label(key))); }
+        continue;
+      }
+      // A hidden 10-year horizon (not checked) falls back to five years, labelled as such;
+      // a horizon the site does not show is not used.
       const useMid = horizon === 'long' && !!risk.hidden_horizons?.includes(hk);
-      const p = risk.horizons[useMid ? '5y' : hk]?.p;
+      const used = useMid ? '5y' : hk;
+      if (risk.hidden_horizons?.includes(used)) continue;
+      const p = risk.horizons[used]?.p;
       if (p === undefined) continue;
-      const lvl = (limits.filter((x) => p >= x).length + 1) as Level;
+      const lvl = (limits[used === '1y' ? 0 : 1].filter((x) => p >= x).length + 1) as Level;
       if (lvl > 1) { raise(lvl); reasons.push(t.risk(label(key), percent(p, lang), t.within[useMid ? 'mid' : horizon])); }
     }
     for (const s of scenarios) {
       if (!['party', 'frontline'].includes(s.role)) continue;
+      if ((s.polarity ?? 1) < 0) continue; // a ceasefire or a reopening is good news, not a threat
       const p = s.horizons[hk]?.p;
-      if (p === undefined || p < 0.05) continue;
-      raise(p >= 0.3 ? 3 : 2);
+      if (p === undefined || p < 0.15) continue; // "unlikely" in the site's words
+      // A party is not necessarily where the fighting happens (it may strike abroad); a
+      // front-line country is. So a party gets at most "with a plan B".
+      raise(p >= 0.5 && s.role === 'frontline' ? 3 : 2);
       reasons.push(t.scenario(s.title, t.roles[s.role] ?? s.role, s.text ? s.text(hk) : percent(p, lang), t.within[horizon]));
     }
     if (!reasons.length) reasons.push(t.calm);
