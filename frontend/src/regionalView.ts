@@ -139,8 +139,10 @@ export async function fillRegional(
     const path = geoPath(projection);
     svg.innerHTML = `<defs><pattern id="rhatch5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="rh-bg" width="6" height="6"/><line class="rh-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern></defs>` + features.map((f) => {
       const row = byCode.get(String(f.properties?.code ?? ''));
-      const level = row?.level ?? 1;
-      const label = `${row ? name(row) : ''}: ${level}`;
+      // A region without a data row is "no data", never level 1 (audit L4).
+      if (!row) return `<path class="region nodata" d="${path(f) ?? ''}"><title>${esc(String(f.properties?.name ?? ''))}: —</title></path>`;
+      const level = row.level;
+      const label = `${name(row)}: ${level}`;
       return `<path class="region d-${level}" d="${path(f) ?? ''}"><title>${esc(label)}</title></path>`;
     }).join('');
   }

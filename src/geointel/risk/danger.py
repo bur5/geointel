@@ -8,8 +8,9 @@ Rules (review rounds 2–3, model 1.2.0):
 
 * each event type has a severity class: A (threat to many lives), B (sharp disruption),
   C (inconvenience or local danger);
-* the level of a type follows its 12-month probability with class-specific thresholds; the
-  1-month probability ×12 is used when higher, so short spikes show;
+* the level of a type follows its 12-month probability with class-specific thresholds;
+  types shown only as a group (coups, economic crises) give level 2 when "elevated" and no
+  level otherwise, and their hidden probability is not published in the drivers;
 * natural hazards are regional, so at country scale they do not raise the level; they are
   listed as regional notes until regional estimates exist;
 * an ongoing war is a fact, not a probability: a war-intensity conflict (1,000+ battle
@@ -141,9 +142,11 @@ def _horizons(country: Mapping, adjusted: Mapping, risk: str) -> Mapping | None:
 
 
 def annualised(horizons: Mapping) -> float:
-    year = horizons.get("1y", {}).get("p", 0.0)
-    month = horizons.get("1m", {}).get("p", 0.0)
-    return max(year, min(1.0, 12 * month))
+    """The 12-month probability. Until 1.20.1 the 1-month value ×12 was used when higher, so
+    that short spikes showed; but the 1-month value is the yearly chance split over twelve
+    months, so ×12 only inflated the yearly one (audit 2026-11-29: Djibouti and Zambia went
+    from level 2 to 3, hazards to 100%). Restored once a real monthly model exists."""
+    return horizons.get("1y", {}).get("p", 0.0)
 
 
 def fought_abroad(iso3: str, home_deaths: Mapping[str, float] | None) -> bool:
@@ -289,6 +292,21 @@ def country_danger(
                 }
             )
             continue
+        display = ((country.get("risks") or {}).get(risk) or {}).get("display") or {}
+        if display.get("mode") == "group":
+            # Shown without a percentage (no skill over the world rate on the time machine):
+            # the hidden probability neither sets a level nor reaches the page (audit F3).
+            if display.get("group") == "elevated":
+                drivers.append(
+                    {
+                        "risk": risk,
+                        "class": CLASS[risk],
+                        "level": 2,
+                        "group": "elevated",
+                        "ratio": display.get("ratio"),
+                    }
+                )
+            continue
         horizons = _horizons(country, adjusted, risk)
         if not horizons:
             continue
@@ -300,7 +318,11 @@ def country_danger(
             # 4 comes from a war actually being fought (Fable round 4, #4; 1.10.0).
             level = min(level, ONSET_CAP)
         if risk in HAZARDS:
-            raw = 1 + sum(1 for x in THRESHOLDS[CLASS[risk]] if p12 >= x)
+            # The same bands as the regional page (regional.BANDS), so a hazard's regional
+            # level reads the same in both places (audit L3).
+            from geointel.risk.regional import _band
+
+            raw = _band(risk, p12)
             if raw > 1:
                 drivers.append(
                     {
