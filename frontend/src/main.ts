@@ -632,6 +632,7 @@ function pinButton(iso3: string) {
 const CP = {
   ru: {
     other: 'Другая страна', updated: 'обновлено', onPage: 'На этой странице',
+    noLevel: 'Уровень опасности для этой страны пока не рассчитан, поэтому советов жителям нет.',
     who: { residents: 'Жителям', travel: 'Путешественникам', business: 'Бизнесу', relocation: 'Переезжающим' },
     whyAdvice: 'Почему такой совет', moreAdvice: 'Ещё советы',
     eventsTitle: 'Что может случиться',
@@ -659,6 +660,7 @@ const CP = {
   },
   en: {
     other: 'Another country', updated: 'updated', onPage: 'On this page',
+    noLevel: 'No danger level has been computed for this country yet, so there is no advice for residents.',
     who: { residents: 'Residents', travel: 'Travellers', business: 'Business', relocation: 'Relocating' },
     whyAdvice: 'Why this advice', moreAdvice: 'More advice',
     eventsTitle: 'What could happen',
@@ -714,7 +716,8 @@ function audienceTiles(country: CountryEntry) {
   const business = businessOf(country);
   const parts = relocationParts(country);
   const residents = texts ? `<article class="verdict aud"><h3>${c.who.residents}</h3><div class="aud-verdict">${dangerBadge(d!.level, lang)}</div>
-      ${list(texts.residents.slice(0, 2))}${more(texts.residents.slice(2))}</article>` : '';
+      ${list(texts.residents.slice(0, 2))}${more(texts.residents.slice(2))}</article>`
+    : `<article class="verdict aud"><h3>${c.who.residents}</h3><p class="muted-text">${signalsData ? c.noLevel : t().loading}</p></article>`;
   return `<div class="aud-grid">${residents}
     <article class="verdict aud"><h3>${c.who.travel}</h3><div class="aud-verdict">${levelBadge('travel', travel.level)}</div>
       ${list(texts ? dangerTexts(travel.level, lang).travel.slice(0, 2) : [])}${why(`<ul>${travel.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>${travelExtra}`)}</article>
