@@ -5,7 +5,7 @@ import type { ViewContext } from './views';
 
 const ru = {
   title: 'Признаки и сигналы',
-  lead: 'Что сейчас сдвигает риск: признаки подготовки к войне, кризису или беспорядкам. У каждого признака свой коэффициент: во сколько раз он повышает шансы события. Базовая вероятность из истории умножается на эти коэффициенты.',
+  lead: 'Что сейчас сдвигает риск: признаки подготовки к войне, кризису или беспорядкам. У каждого признака свой коэффициент: во сколько раз он повышает шансы события. Базовая вероятность из истории умножается на эти коэффициенты. Влияние признаков на историю пока не проверено, поэтому их коэффициенты ослаблены: берётся квадратный корень из исходного. Проверка начнётся летом 2027 года на сохранённых прогнозах.',
   none: 'Активных признаков нет — оценки равны базовым.',
   base: 'база',
   withSigns: 'с учётом признаков',
@@ -67,7 +67,7 @@ const ru = {
 type Dict = typeof ru;
 const en: Dict = {
   title: 'Warning signs',
-  lead: 'What is moving the risk now: signs of preparation for war, crisis or unrest. Each sign has a factor: how many times it raises the odds of the event. The historical base probability is multiplied by these factors.',
+  lead: 'What is moving the risk now: signs of preparation for war, crisis or unrest. Each sign has a factor: how many times it raises the odds of the event. The historical base probability is multiplied by these factors. The effect of the signs has not yet been checked against history, so their factors are damped (the square root of the original is used). The check starts in summer 2027 on stored forecasts.',
   none: 'No active signs: estimates equal the base rates.',
   base: 'base',
   withSigns: 'with signs',
