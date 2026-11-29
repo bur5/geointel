@@ -953,6 +953,12 @@ def main(argv: list[str] | None = None) -> int:
         home_deaths,
     )
     print(f"[danger] levels: {histogram}")
+    # Share of a country's conflict deaths (12 months) that UCDP locates only to the country:
+    # they are in no region, so regional levels may be too low (Ukraine ~90% in Nov 2026).
+    for code, total in ged_totals.items():
+        d = signals["countries"].get(code, {}).get("danger")
+        if d and d.get("regional") and total.get("deaths_12m", 0) >= 25:
+            d["regional"]["unplaced_share"] = round(total["imprecise"] / total["deaths_12m"], 3)
     for code in ("RUS", "UKR", "USA", "IND", "SDN", "NOR", "ISR", "MEX"):
         d = signals["countries"].get(code, {}).get("danger")
         if d:
