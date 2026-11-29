@@ -346,11 +346,18 @@ function profileSection(ctx: ViewContext, s: Scenario) {
     <div class="table-wrap"><table class="table"><thead><tr><th>${d.month}</th><th>${hide ? d.relative : d.p}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
+// The economic hit is an exposure score (trade shares plus role weights), not a chance, so it
+// gets a strength word rather than the probability words used for scenarios.
+function econWord(lang: 'ru' | 'en', x: number) {
+  const words = lang === 'ru' ? ['слабый', 'заметный', 'сильный'] : ['weak', 'noticeable', 'strong'];
+  return words[x < 0.1 ? 0 : x < 0.3 ? 1 : 2];
+}
+
 function networkSection(ctx: ViewContext, s: Scenario) {
   if (!s.network?.length) return '';
   const d = NETWORK[ctx.lang];
   const rows = s.network.slice(0, 20).map((n) => `<tr><th scope="row"><button type="button" class="link" data-select="${n.iso3}">${ctx.esc(ctx.name(n.iso3))}</button>${n.ring === 2 ? ` <span class="muted-text small">(${d.ring2})</span>` : ''}</th>
-    <td class="numcell">${n.involve ? sv(ctx, s, n.involve) : '—'}</td><td class="numcell">${n.econ ? sv(ctx, s, n.econ) : '—'}</td>
+    <td class="numcell">${n.involve ? sv(ctx, s, n.involve) : '—'}</td><td class="numcell">${n.econ ? econWord(ctx.lang, n.econ) : '—'}</td>
     <td class="muted-text small">${ctx.esc((ctx.lang === 'ru' ? n.why_ru : n.why_en).join(' · '))}</td></tr>`).join('');
   return `<section class="sub-section" id="scenario-network"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
     <div class="table-wrap"><table class="table"><thead><tr><th>${d.country}</th><th>${d.involve}</th><th>${d.econ}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
