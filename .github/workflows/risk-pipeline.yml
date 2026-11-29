@@ -209,6 +209,14 @@ jobs:
             git show FETCH_HEAD:models/backtest_holdout_latest.json > public/data/backtest_holdout.json 2>/dev/null || rm -f public/data/backtest_holdout.json
           fi
           npm run build
+      - name: Advice invariants on the live data (warn only; Fable round 7, 3.4)
+        working-directory: frontend
+        continue-on-error: true
+        env:
+          GEOINTEL_LIVE_DATA: "1"
+        run: |
+          npx playwright install chromium
+          npx playwright test tests/invariants.spec.ts --reporter=line
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
