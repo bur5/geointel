@@ -945,10 +945,24 @@ def main(argv: list[str] | None = None) -> int:
                 )
     from geointel.risk.danger import apply_danger
 
+    # Conflict intensity: the latest UCDP yearly release, raised to war (2) where GED shows
+    # 1,000+ state-based deaths in the last 12 months, so a war that flared up this year is not
+    # read as minor (Fable round 7, #3). Deaths on the territory count all events, including
+    # those located only to the country.
+    intensity = {k: dict(v) for k, v in (extras.get("war_intensity") or {}).items()}
+    for code, total in ged_totals.items():
+        if total.get("state_12m", 0) >= 1000:
+            for kind in ("internal", "interstate"):
+                intensity.setdefault(code, {})[kind] = 2
+        elif total.get("state_12m", 0) >= 25:
+            for kind in ("internal", "interstate"):
+                intensity.setdefault(code, {}).setdefault(kind, 1)
+    if ged_totals:
+        home_deaths = {code: float(t.get("deaths_12m", 0)) for code, t in ged_totals.items()}
     histogram = apply_danger(
         snapshot,
         signals,
-        extras.get("war_intensity"),
+        intensity,
         regional,
         home_deaths,
     )

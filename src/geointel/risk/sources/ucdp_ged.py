@@ -94,9 +94,11 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
 
 
 def country_totals(items: Iterable[Mapping], today: date) -> dict[str, dict[str, float]]:
-    """iso3 -> deaths in the last 12 months (all events) and those located only to the
-    country, for the daily oddity checks."""
-    out: dict[str, dict[str, float]] = defaultdict(lambda: {"deaths_12m": 0.0, "imprecise": 0.0})
+    """iso3 -> deaths in the last 12 months (all events), those located only to the country,
+    and state-based ones (for the current intensity of a conflict)."""
+    out: dict[str, dict[str, float]] = defaultdict(
+        lambda: {"deaths_12m": 0.0, "imprecise": 0.0, "state_12m": 0.0}
+    )
     for item in items:
         y, m = int(item["month"][:4]), int(item["month"][5:7])
         age = (today.year - y) * 12 + today.month - m
@@ -104,6 +106,8 @@ def country_totals(items: Iterable[Mapping], today: date) -> dict[str, dict[str,
             continue
         deaths = float(item["deaths"])
         out[item["iso3"]]["deaths_12m"] += deaths
+        if int(item.get("type", STATE_BASED)) == STATE_BASED:
+            out[item["iso3"]]["state_12m"] += deaths
         if item.get("imprecise"):
             out[item["iso3"]]["imprecise"] += deaths
     return dict(out)

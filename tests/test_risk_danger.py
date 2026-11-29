@@ -259,3 +259,11 @@ def test_digest_scenarios_follow_the_site_rule():
     assert any("a: в течение года маловероятно → возможно" in x for x in lines)
     assert not any(x.split()[1].startswith("b") for x in lines)
     assert any("10,0% → 20,0%" in x for x in lines)
+
+
+def test_unknown_intensity_is_not_minor():
+    internal = {"internal_armed_conflict": _risk(0.9, active=True)}
+    d = country_danger(_country("NGA", internal))
+    driver = [x for x in d["drivers"] if x["risk"] == "internal_armed_conflict"][0]
+    assert d["level"] == 3 and driver["intensity"] is None
+    assert country_danger(_country("NGA", internal), intensity={"internal": 1})["level"] == 2
