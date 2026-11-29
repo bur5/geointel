@@ -85,3 +85,25 @@ def test_regional_levels_against_last_year_rule():
         deaths, regions, None, {"tuning": (2000, 2015), "validation": (2016, 2020)}
     )
     assert out["tuning"]["region_years"] > 0 and "bss_levels_vs_rule" in out["validation"]
+
+
+def test_group_label_check():
+    from geointel.risk import backtest_danger as bd
+    from geointel.risk.taxonomy import EventType
+
+    recs = []
+    for year in range(2000, 2016):
+        for i in range(10):
+            hot = i < 2
+            recs.append(
+                {
+                    "iso3": f"C{i}",
+                    "year": year,
+                    "p": 0.2 if hot else 0.02,
+                    "y": int(hot and year % 2 == 0),
+                }
+            )
+    out = bd.group_label_check({EventType.COUP_ATTEMPT: recs}, {"tuning": (2000, 2015)})
+    part = out["coup_attempt"]["tuning"]
+    assert part["elevated"]["n"] == 32 and part["background"]["events"] == 0
+    assert part["label_holds"] is False  # background rate 0: ratio undefined

@@ -264,6 +264,16 @@ model: nothing in GeoIntel is tuned on it.
   not made more complex. Otherwise GeoIntel's own number is shown (if the monthly model was
   adopted) and ViEWS stays a comparison figure.
 
+## Check of the "elevated" label (written 2026-11-29, before the run; Fable round 7, #8)
+Not an experiment with the model: it checks a label on the site. Coups and economic crises are
+shown as "elevated" when a country's forecast is at least twice the mean, else "background",
+and since 1.20.1 "elevated" gives danger level 2. On tuning and validation (current model,
+records as in the time machine), the event rate is compared between the two groups. The label
+holds if the elevated rate is at least twice the background rate and the Wilson intervals do
+not overlap, on both periods. If it does not hold for a type, its "elevated" no longer gives a
+level (shown as information only) and the wording on the site is changed to what the rates
+support.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
