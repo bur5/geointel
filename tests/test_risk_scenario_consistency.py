@@ -33,3 +33,15 @@ def test_subset_keys_exist_in_catalogue():
     keys = {s.key for s in scenarios.CATALOGUE}
     for part, whole in scenarios.SUBSET_OF.items():
         assert part in keys and whole in keys
+
+
+def test_display_words_and_numbers():
+    item = _s("russia_nato", [0.01, 0.05, 0.2, 0.6])
+    shown = scenarios.display({**item, "market_status": "no_match"})
+    assert shown["shown"] and not shown["number"]
+    assert shown["horizons"]["1y"]["word_ru"] == "маловероятно"
+    assert shown["horizons"]["5y"]["word_ru"] == "возможно"
+    assert shown["horizons"]["10y"]["word_en"] == "likely"
+    assert scenarios.display({**item, "key": "x", "market_status": "matched"})["number"]
+    assert len(scenarios.SHOWN) == 10
+    assert set(scenarios.SHOWN) <= {s.key for s in scenarios.CATALOGUE}

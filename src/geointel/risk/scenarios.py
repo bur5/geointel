@@ -1381,6 +1381,8 @@ def build_scenarios(
 
     apply_profiles(result, {s.key: s for s in catalogue}, today)
     apply_trees(result)
+    for item in result:
+        item["display"] = display(item)
     return {"schema": SCHEMA, "generated_at": now.isoformat(), "scenarios": result}
 
 
@@ -1414,3 +1416,57 @@ def consistency(items: Iterable[Mapping]) -> list[str]:
             if pa is not None and pb is not None and pa > pb + 1e-9:
                 problems.append(f"{part} {h}: more likely than {whole}")
     return problems
+
+
+# Shown on the site (owner's decision 2026-11-28, Fable round 6, 3.2): ten scenarios, chosen
+# for the site's readers (the post-Soviet region first, then the largest world flashpoints).
+# The others are still computed (scenario trees and resolution use them) but not shown.
+SHOWN = (
+    "russia_nato",
+    "ukraine_ceasefire",
+    "belarus_front",
+    "moldova_transnistria",
+    "armenia_azerbaijan",
+    "georgia_crisis",
+    "china_taiwan",
+    "iran_strikes",
+    "israel_hezbollah",
+    "us_guarantee",
+)
+WORDS = (
+    (0.15, "маловероятно", "unlikely"),
+    (0.5, "возможно", "possible"),
+    (1.01, "вероятно", "likely"),
+)
+
+
+def word(p: float) -> tuple[str, str]:
+    for limit, ru, en in WORDS:
+        if p < limit:
+            return ru, en
+    return WORDS[-1][1], WORDS[-1][2]
+
+
+def display(item: Mapping) -> dict:
+    """How the site shows a scenario: a word and a range for each horizon; an exact number
+    only where an outside forecast (a matched prediction market) is shown next to it. Expert
+    weights were never checked on history, so a percentage with decimals would claim more
+    than is known (the per-country chance of interstate war was removed for the same reason).
+    """
+    horizons = {}
+    for h, v in (item.get("horizons") or {}).items():
+        ru, en = word(float(v.get("p", 0.0)))
+        horizons[h] = {
+            "word_ru": ru,
+            "word_en": en,
+            "low": round(float(v.get("low", 0.0)), 2),
+            "high": round(float(v.get("high", 0.0)), 2),
+        }
+    anchored = item.get("market_status") == "matched" or item.get("community_status") == "matched"
+    return {
+        "shown": item.get("key") in SHOWN,
+        "number": anchored,
+        "horizons": horizons,
+        "note_ru": "экспертная оценка, не проверена на истории",
+        "note_en": "expert judgement, not checked against history",
+    }
