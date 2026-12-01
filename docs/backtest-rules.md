@@ -421,3 +421,33 @@ support.
   supports switching the rule off, not the claim that ministry advice is useless.
 - 2026-11-28, regional check: confirmed that it ran **after** the 1.18.1 fix (Fable round 6,
   finding 6). A comparison with the rule "25+ deaths in the region last year" is still to do.
+- 2026-12-01, **December run** (model 1.21.0, commit 0200a20, run 46557908338; tuning and
+  validation only, control period not opened; result `models/backtest_base.json` on
+  risk-data). Decisions by the rules written before the run:
+  - **Monthly conflict model: adopted.** Brier skill against the primary reference (world
+    rate by last known year state), 95% interval: tuning +0.35 (+0.28…+0.44), validation
+    +0.28 (+0.17…+0.40). Observed / expected on validation 1.07 (rule 0.8–1.25; tuning 1.01).
+    Against the world rate by month state without the country term: +0.08 / +0.09; against
+    the site's current 1-month number (yearly split into twelve): +0.68 / +0.71. By state,
+    validation observed / expected: 0 deaths 115 / 104; 1–24 479 / 450; 25–99 396 / 362;
+    100+ 785 / 747. By the rule, the site's 1-month conflict number becomes this model's
+    number for this event in the next version, labelled as such; a yearly number built from
+    months is a later step. The ViEWS comparison (control period, the owner's approval)
+    then decides whether the ViEWS number is shown instead.
+  - **Experiment D: order does not hold.** Share of country-years with 25+ deaths of any
+    violence type by level 1–4, tuning: 4.6%, 63%, 21%, 94%; validation: 2.5%, 56%, 39%,
+    100%. Level 2 is above level 3 in both periods (non-overlapping intervals). Events at
+    levels 1–2: 65% / 64%. The cause is the level-2 rows held by a minor ongoing internal
+    conflict: 83% (78–87%) on tuning, 89% (82–93%) on validation. Decisions: (a) the country
+    level will also use other deadly violence, as the regional level does — **the exact rule
+    is written here before it is built**; (b) its lower bound 78% is above the upper bound of
+    level 3 (25%), so **a minor ongoing internal conflict gives level 3 instead of 2**.
+  - **"Elevated" label check.** Coups: tuning elevated 7.2% vs background 1.8% (×4.1,
+    intervals apart) holds; validation 2.3% (0.8–6.5%) vs 1.3% (×1.8, intervals overlap)
+    **does not hold**, so by the rule coup "elevated" no longer gives a level (shown as
+    information only) and the wording is changed to what the rates support. Economic crises:
+    tuning 13.0% vs 5.8% (×2.3), validation 31.7% vs 14.4% (×2.2), intervals apart in both:
+    **holds**, the label keeps giving level 2.
+  - **Regional levels vs "25+ deaths in the region last year"** (open item from 2026-11-28):
+    skill of the five levels against that rule +0.06 (+0.04…+0.09) on tuning, +0.09
+    (+0.04…+0.14) on validation. The levels add information beyond last year; kept.
