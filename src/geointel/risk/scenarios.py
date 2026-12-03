@@ -1101,10 +1101,13 @@ def indicator_list(signs: list[dict], near: dict | None) -> list[dict]:
         )
         lr = spec.lr ** sign.get("strength", 1.0)
         if abs(math.log(lr)) > abs(math.log(row["lr"])):
+            # The shown entry's text, link and source must all come from the same record.
             row.update(
                 lr=round(lr, 3),
                 value_ru=sign.get("value_ru", ""),
                 value_en=sign.get("value_en", ""),
+                value=sign.get("value_en", ""),
+                source=sign.get("source", ""),
                 url=sign.get("url"),
             )
         if sign.get("country") and sign["country"] not in row["countries"]:

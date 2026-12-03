@@ -458,3 +458,33 @@ def test_digest_chapters_dedupe_and_russian_hazards():
     assert text.index("<b>Война между странами</b>") < text.index("<b>Бедствия")
     assert text.count("Засуха") == 1 and "<b>Беларусь, Украина</b>" in text
     assert [i["number"] for i in built["items"]] == [1, 2]
+
+
+def test_indicator_row_text_source_and_link_come_from_one_record():
+    signs = [
+        {
+            "key": "posture",
+            "lr": 1.6,
+            "strength": 0.5,
+            "value_ru": "слабая",
+            "value_en": "weak",
+            "source": "news: a.example",
+            "url": "https://a.example/1",
+            "country": "POL",
+        },
+        {
+            "key": "posture",
+            "lr": 1.6,
+            "value_ru": "сильная",
+            "value_en": "strong",
+            "source": "news: b.example",
+            "url": "https://b.example/2",
+            "country": "EST",
+        },
+    ]
+    row = scenarios.indicator_list(signs, None)[0]
+    assert row["value_en"] == row["value"] == "strong"
+    assert row["value_ru"] == "сильная"
+    assert row["source"] == "news: b.example"
+    assert row["url"] == "https://b.example/2"
+    assert row["countries"] == ["POL", "EST"]
