@@ -2,4 +2,8 @@ name = "geointel-assistant"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+
+# Morning Telegram digest, every day at 13:00 UTC (05:00 Tijuana in winter, 06:00 in summer).
+[triggers]
+crons = ["0 13 * * *"]
 # [[kv_namespaces]] is added by the deploy workflow (id looked up or created there).

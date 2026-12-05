@@ -1,8 +1,12 @@
 name: Risk snapshot
 
 on:
+  # Daily data run early, so the morning digest is ready before the Worker sends it at
+  # 13:00 UTC (2026-12-05). GitHub delays or drops scheduled runs at busy times, so a second slot
+  # catches up; it stops at once if today's snapshot is already published.
   schedule:
-    - cron: "17 5 * * *" # daily, 05:17 UTC
+    - cron: "17 2 * * *" # daily, 02:17 UTC
+    - cron: "47 8 * * *" # catch-up, 08:47 UTC (only if 02:17 did not publish)
   workflow_dispatch:
     inputs:
       send_digest:
@@ -27,7 +31,28 @@ permissions:
   id-token: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.today.outputs.run }}
+    steps:
+      - id: today
+        env:
+          REPO: ${{ github.repository }}
+          SLOT: ${{ github.event.schedule }}
+        run: |
+          day=$(date -u +%Y-%m-%d)
+          if [ "$SLOT" = "47 8 * * *" ] && git ls-remote --exit-code "https://github.com/$REPO" refs/heads/risk-data >/dev/null 2>&1 \
+             && curl -sfI "https://raw.githubusercontent.com/$REPO/risk-data/history/${day}-scenarios.json" >/dev/null; then
+            echo "Today's snapshot is already published; the catch-up run stops."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 80
     steps:
@@ -97,13 +122,21 @@ jobs:
           python -m geointel.risk build --raw-dir data/raw --out data/site/risk.json $prev
           python -m geointel.risk accuracy --history-dir data/history --today data/site/scenarios.json --out data/site/accuracy.json
 
-      - name: Telegram digest (only if the Owner set up a bot)
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.send_digest == 'true')
+      # The digest is built here and published to risk-data; the Cloudflare Worker sends it
+      # every morning at 13:00 UTC (2026-12-05). A manual run with send_digest=true sends at once.
+      - name: Telegram digest (built every day; sent by the Worker at a fixed time)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'push'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m geointel.risk notify
+          SEND_NOW: ${{ inputs.send_digest }}
+        run: |
+          if [ "$SEND_NOW" = "true" ]; then
+            python -m geointel.risk notify --always
+          else
+            python -m geointel.risk notify --always --no-send
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

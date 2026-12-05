@@ -108,7 +108,39 @@ async function telegram(request, env, ctx) {
   return new Response('ok');
 }
 
+// ---- Morning digest at a fixed time (2026-12-05) -----------------------------------------------
+// The daily data run builds the digest and publishes it to risk-data; GitHub starts scheduled
+// runs at very different times, so the Worker sends it every morning at 13:00 UTC (05:00 in
+// Tijuana in winter, 06:00 in summer). One message a day; if today's digest is not published
+// yet, the latest one goes out with a note.
+async function morningDigest(env) {
+  const today = new Date().toISOString().slice(0, 10);
+  const flag = `sent:${today}`;
+  if (env.LIMITS && (await env.LIMITS.get(flag))) return;
+  const res = await fetch(`${DIGEST_URL}?t=${Date.now()}`, { cf: { cacheTtl: 0 } });
+  const digest = res.ok ? await res.json().catch(() => null) : null;
+  let text;
+  if (!digest || !digest.text) {
+    text = `<b>GeoIntel</b>\n\nСегодняшняя сводка не готова: данные за ночь ещё не опубликованы. Сайт: https://bur5.github.io/geointel/`;
+  } else if (digest.date !== today) {
+    const [y, m, d] = String(digest.date).split('-');
+    text = `<i>Сегодняшний расчёт задерживается; ниже последняя сводка (${d}.${m}.${y}).</i>\n\n${digest.text}`;
+  } else {
+    text = digest.text;
+  }
+  const payload = { chat_id: env.TELEGRAM_CHAT_ID, text: text.slice(0, 4090), parse_mode: 'HTML', disable_web_page_preview: true };
+  if (digest && (digest.items || []).length) {
+    payload.reply_markup = { inline_keyboard: [[{ text: 'Хочу доп. информацию', callback_data: `more:${digest.date}` }]] };
+  }
+  const sent = await tg(env, 'sendMessage', payload);
+  if (sent.ok && env.LIMITS) await env.LIMITS.put(flag, '1', { expirationTtl: 60 * 60 * 30 });
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(morningDigest(env));
+  },
+
   async fetch(request, env, ctx) {
     if (new URL(request.url).pathname === '/telegram' && request.method === 'POST') return telegram(request, env, ctx);
     const origin = request.headers.get('Origin') || '';

@@ -3,6 +3,20 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## Pipeline, 2026-12-05 (no model change): morning digest at a fixed time, more news in it
+- **More news in the digest.** It reported a sign only on the day it switched on; a sign that
+  stays active for days (strikes on Kyiv, troop movements) carries a new headline each day, and
+  those were never reported, so the digest shrank to 0–3 items. Now a dated news item from the
+  last two days is reported unless it was reported on an earlier day (a three-week log of
+  reported items is kept in `cache/digest_sent.json`); the most widely reported come first.
+- **Headlines are fetched before the Russian-media timelines.** Both use GDELT DOC's rate
+  limit; with the timelines first the headline fetch got 429 answers and no headlines on
+  several days (e.g. 5 December: 0 headlines).
+- **Fixed time.** The data run moves to 02:17 UTC with a catch-up slot at 08:47 UTC (it stops
+  if today's snapshot is already published). The digest is built every day (also on quiet
+  days) and published; the Cloudflare Worker sends it at 13:00 UTC (05:00 in Tijuana in
+  winter, 06:00 in summer), once a day, with a note if today's digest is not ready yet.
+
 ## 1.21.0 — 2026-11-29 (owner's decisions on Fable round 7: public file, visitors' label, big countries)
 - **The published risk.json and signals.json carry only the numbers the site shows.**
   Interstate-war onset (status only), coups and economic crises (group only) and every hidden

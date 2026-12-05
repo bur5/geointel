@@ -458,3 +458,53 @@ def test_digest_chapters_dedupe_and_russian_hazards():
     assert text.index("<b>Война между странами</b>") < text.index("<b>Бедствия")
     assert text.count("Засуха") == 1 and "<b>Беларусь, Украина</b>" in text
     assert [i["number"] for i in built["items"]] == [1, 2]
+
+
+def test_digest_reports_new_headlines_under_signs_that_stay_active():
+    from datetime import date
+
+    from geointel.risk import notify
+
+    def signals(text, day="2026-12-05"):
+        return {
+            "generated_at": f"{day}T02:30:00+00:00",
+            "catalogue": [{"key": "hybrid", "label_ru": "Диверсии", "applies": []}],
+            "countries": {
+                "UKR": {
+                    "signs": [
+                        {"key": "hybrid", "status": "active", "value_ru": text, "date": day},
+                        {"key": "milex_rise", "status": "active", "value_ru": "39% ВВП"},
+                    ]
+                }
+            },
+        }
+
+    # Both signs were already active yesterday: before 2026-12-05 nothing was reported.
+    history = {"UKR": [["2026-12-04", 1.0, ["hybrid", "milex_rise"]]]}
+    today = date(2026, 12, 5)
+    built = notify.build({}, None, signals("Удары по Киеву"), history, today, always=True)
+    assert "Удары по Киеву" in built["text"] and "39% ВВП" not in built["text"]
+    assert built["sent"] == ["UKR|hybrid|Удары по Киеву"]
+    # Reported on an earlier day: not repeated. Recorded for today: rebuilt the same.
+    again = notify.build(
+        {},
+        None,
+        signals("Удары по Киеву"),
+        history,
+        today,
+        sent={"UKR|hybrid|Удары по Киеву": "2026-12-04"},
+        always=True,
+    )
+    assert "Удары по Киеву" not in again["text"] and "Существенных изменений нет" in again["text"]
+    same_day = notify.build(
+        {},
+        None,
+        signals("Удары по Киеву"),
+        history,
+        today,
+        sent={"UKR|hybrid|Удары по Киеву": "2026-12-05"},
+    )
+    assert "Удары по Киеву" in same_day["text"]
+    # An old headline (older than two days) is not news any more.
+    stale = notify.build({}, None, signals("Старое", "2026-12-01"), history, today)
+    assert stale is None

@@ -733,6 +733,15 @@ def main(argv: list[str] | None = None) -> int:
         "--signals-history", type=Path, default=Path("data/cache-out/signals_history.json")
     )
     notify_cmd.add_argument("--force", action="store_true", help="send even if nothing changed")
+    notify_cmd.add_argument(
+        "--always", action="store_true", help="build a digest even on a quiet day"
+    )
+    notify_cmd.add_argument(
+        "--no-send",
+        action="store_true",
+        help="only write digest.json (the Worker sends it at a fixed time)",
+    )
+    notify_cmd.add_argument("--sent-log", type=Path, default=Path("data/cache/digest_sent.json"))
     train_cmd = sub.add_parser("train", help="validate and fit the trained base models")
     train_cmd.add_argument("--out", type=Path, default=Path("data/site/trained.json"))
     train_cmd.add_argument("--raw-dir", type=Path, default=Path("data/raw-train"))
@@ -766,15 +775,32 @@ def main(argv: list[str] | None = None) -> int:
             today,
             force=args.force,
             health=notify.source_health(notify.load(args.signals) or {}),
+            sent=(notify.load(args.sent_log) or {}).get("sent") or {},
+            always=args.always,
         )
         if built is None:
             print("[notify] nothing material changed")
             return 0
+        # Log of reported items (three weeks), so tomorrow's digest does not repeat them.
+        log = {
+            k: v
+            for k, v in ((notify.load(args.sent_log) or {}).get("sent") or {}).items()
+            if v >= (today - timedelta(days=21)).isoformat()
+        }
+        log.update({f: built["date"] for f in built.pop("sent", [])})
+        out_dir = _cache_dirs()[1]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir.joinpath("digest_sent.json").write_text(
+            json.dumps({"sent": log}, ensure_ascii=False), encoding="utf-8"
+        )
         # Items for the "more information" button: the bot reads them from risk-data.
         args.signals.parent.joinpath("digest.json").write_text(
             json.dumps(built, ensure_ascii=False), encoding="utf-8"
         )
         print(f"[notify] digest of {len(built['text'])} characters, {len(built['items'])} items")
+        if args.no_send:
+            print("[notify] written; the Worker sends it at the fixed morning time")
+            return 0
         sent = notify.send(built["text"], more=built["date"] if built["items"] else None)
         return 0 if sent or not args.force else 1
 
