@@ -694,7 +694,6 @@ def _newswire(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         raise RuntimeError("not configured (ANTHROPIC_API_KEY secret missing)")
-    time.sleep(30)  # let GDELT's rate limit recover after the media timelines
     payloads, failed = [], []
     deadline = time.monotonic() + NEWSWIRE_BUDGET_SECONDS
     queries = newswire.rotated(newswire.grouped_queries(), date.today().toordinal())
@@ -848,6 +847,7 @@ def _military(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
 
 
 def _media(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
+    time.sleep(30)  # let GDELT's rate limit recover after the headline fetch
     series = {}
     failures = []
     for key, query in early.DOC_QUERIES.items():
@@ -1181,10 +1181,11 @@ def fetch_all(raw_dir: Path, reference_year: int | None = None) -> dict:
         "gpsjam": ("gpsjam.json", lambda c: _gpsjam(c, year)),
         "metaculus": ("metaculus.json", lambda c: _metaculus(c, year)),
         "sentinel": ("sentinel.json", lambda c: _sentinel(c, year)),
-        # Russian-language media first: both use GDELT DOC, and the headline fetch below
-        # spends the rate limit (1.4.0).
-        "media": ("media.json", lambda c: _media(c, year)),
+        # Headlines first (2026-12-05): both use GDELT DOC's rate limit, and the headlines feed
+        # the news signs and the morning digest. With the media timelines first (1.4.0) the
+        # headline fetch got 429 answers and no headlines on several days.
         "newswire": ("newswire.json", lambda c: _newswire(c, year)),
+        "media": ("media.json", lambda c: _media(c, year)),
         "ioda": ("ioda.json", lambda c: _ioda(c, year)),
         "radar": ("radar.json", lambda c: _radar(c, year)),
         "firms": ("firms.json", lambda c: _firms(c, year)),
