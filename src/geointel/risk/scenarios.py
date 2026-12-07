@@ -447,6 +447,18 @@ CATALOGUE: tuple[Scenario, ...] = (
         ),
         warnings=(
             Warning(
+                "2026-12-04",
+                "Kyiv Post",
+                "https://www.kyivpost.com/post/92134",
+                0,
+                "Украина, США, ЕС, НАТО и советники по безопасности пяти стран Европы заявили, "
+                "что «полностью готовы» к переговорам, и призвали Россию назначить дату; в те "
+                "же дни Россия пятый день подряд била по Киеву.",
+                "Ukraine, the US, the EU, NATO and five European national security advisers said "
+                "they are 'fully prepared' for talks and urged Russia to set a date; in the same "
+                "days Russia struck Kyiv for a fifth day in a row.",
+            ),
+            Warning(
                 "2026-11-29",
                 "Kyiv Independent (Zelensky interview with Al Jazeera)",
                 "https://kyivindependent.com/ukraine-ready-for-ceasefire-along-current-front-line-zelensky-says/",

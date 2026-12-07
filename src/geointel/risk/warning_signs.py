@@ -1252,6 +1252,110 @@ JOURNAL: tuple[Entry, ...] = tuple(
             "korea",
         ),
     ]
+    # Week of 2026-12-07 (events of 28 November – 6 December 2026)
+    + [
+        _e(
+            "2026-12-06",
+            "POL",
+            "hybrid",
+            "Польские истребители за неделю четыре раза перехватывали российский самолёт-"
+            "разведчик Ил-20 над Балтикой у побережья; министр обороны сказал, что границу "
+            "неба он не нарушал.",
+            "Polish fighters intercepted a Russian Il-20 reconnaissance plane over the Baltic "
+            "off the Polish coast four times in one week; the defence minister said it did not "
+            "violate Polish airspace.",
+            "Euronews",
+            "https://www.euronews.com/2026/12/06/poland-intercepts-russian-il-20-reconnaissance-plane-over-baltic-sea",
+            "RUS",
+            "russia_nato",
+            0.3,
+        ),
+        _e(
+            "2026-11-28",
+            "ALB",
+            "unrest",
+            "Тысячи протестующих в Тиране требовали отставки премьера Рамы; полиция применила "
+            "водомёты и слезоточивый газ, громили здания министерств, 35 раненых.",
+            "Thousands of protesters in Tirana demanded Prime Minister Rama's resignation; "
+            "police used water cannon and tear gas, ministry buildings were attacked and 35 "
+            "people were injured.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/11/28/albania-police-protesters-clash-as-thousands-rally-against-the-government",
+        ),
+        _e(
+            "2026-11-28",
+            "GEO",
+            "unrest",
+            "В годовщину остановки евроинтеграции в Тбилиси прошёл крупный марш оппозиции к "
+            "площади Свободы; протесты идут непрерывно второй год.",
+            "On the anniversary of the halt to EU integration a large opposition march went to "
+            "Freedom Square in Tbilisi; protests have continued without a break for two years.",
+            "Yevropeiska Pravda (citing Radio Svoboda)",
+            "https://eurointegration.com.ua/news/2026/11/29/7251028",
+            None,
+            "georgia_crisis",
+            0.5,
+        ),
+        _e(
+            "2026-12-05",
+            "SAU",
+            "hybrid",
+            "Хуситы ударили баллистической ракетой по причалу порта на островах Фарасан и "
+            "направили дроны на Эр-Рияд (сбиты); 30 ноября их дрон поджёг АЗС в Хамис-Мушайте. "
+            "Коалиция объявила о «решительном военном ответе».",
+            "The Houthis fired a ballistic missile at a port pier on the Farasan Islands and "
+            "sent drones towards Riyadh (intercepted); on 30 November one of their drones set "
+            "a petrol station in Khamis Mushait on fire. The coalition announced a 'decisive "
+            "military response'.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/5/red-sea-port-targeted-by-houthis-as-fighting-continues-with-saudi-coalition",
+        ),
+        _e(
+            "2026-12-06",
+            "ARE",
+            "hybrid",
+            "UKMTO: танкер на якорной стоянке в 13 морских милях к востоку от Хор-Факкана "
+            "поражён неизвестным снарядом, экипаж цел; с 4 декабря агентство насчитало шесть "
+            "инцидентов с танкерами, пять из них — нападения.",
+            "UKMTO: a tanker at anchor 13 nautical miles east of Khor Fakkan was hit by an "
+            "unknown projectile, crew safe; since 4 December the agency counted six tanker "
+            "incidents, five of them attacks.",
+            "AFP (via Arab News)",
+            "https://www.arabnews.com/middle-east/unknown-projectile-strikes-tanker-off-khor-fakkan-uae-3015451",
+            None,
+            "hormuz_reopening",
+        ),
+        _e(
+            "2026-12-05",
+            "IRN",
+            "deescalation",
+            "На форуме в Дохе министры иностранных дел Ирана, Саудовской Аравии, Турции, "
+            "Катара, Египта и Пакистана призвали усилить дипломатию для снижения напряжённости.",
+            "At the Doha Forum the foreign ministers of Iran, Saudi Arabia, Turkey, Qatar, Egypt "
+            "and Pakistan called for more diplomacy to ease regional tensions.",
+            "Türkiye Today",
+            "https://www.turkiyetoday.com/region/6-regional-powers-urge-intensified-diplomacy-to-de-escalate-tensions-in-doha-3233917",
+            None,
+            None,
+            0.3,
+        ),
+        _e(
+            "2026-12-06",
+            "IND",
+            "rhetoric",
+            "Министр внутренних дел Пакистана обвинил индийскую разведку RAW в нападении "
+            "белуджских боевиков на рудник Реко-Дик (8 погибших); МИД Индии назвал обвинения "
+            "беспочвенными.",
+            "Pakistan's interior minister blamed India's RAW intelligence agency for the Baloch "
+            "militant attack on the Reko Diq mine (8 killed); India's foreign ministry called "
+            "the claims baseless.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/7/pakistan-says-huge-car-bomb-used-in-mine-attack-blames-india",
+            "PAK",
+            "india_pakistan",
+            0.5,
+        ),
+    ]
 )
 
 
