@@ -193,3 +193,19 @@ def test_backtest_real_evaluate_on_synthetic_days():
     assert all(p["factor"] == 1.0 for p in early_points)
     assert all("gdelt_external" in p["signs"] for p in late_points)
     assert result["lead_days"] > 0 and result["brier"] is not None
+
+
+def test_military_baseline_uses_snapshots_from_the_same_time_of_day():
+    from datetime import date
+
+    from geointel.risk.sources import early
+
+    days = {
+        "2026-12-01": {"baltic": 1},  # legacy night-time run (05 UTC)
+        "2026-12-02": {"baltic": 1, "_hour": 4},
+        "2026-12-03": {"baltic": 7, "_hour": 13},
+        "2026-12-08": {"baltic": 7, "_hour": 12},
+    }
+    got = early.same_time_of_day(days, date(2026, 12, 8))
+    assert set(got) == {"2026-12-03", "2026-12-08"}
+    assert set(early.same_time_of_day(days, date(2026, 12, 2))) == {"2026-12-01", "2026-12-02"}

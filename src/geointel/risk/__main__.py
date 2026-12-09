@@ -309,7 +309,7 @@ def load_histories(
         ("newswire", newswire.SOURCE, news),
         ("ioda", "IODA internet outages (Georgia Tech)", early_raw("ioda")),
         ("firms", "NASA FIRMS fire detections (VIIRS)", early_raw("firms")),
-        ("military", "airplanes.live military aircraft (ADS-B)", early_raw("military")),
+        ("military", "Military aircraft (ADS-B: adsb.lol, airplanes.live)", early_raw("military")),
         ("media", "GDELT DOC Russian-language media volume", early_raw("media")),
         ("fx", "ExchangeRate-API daily rates", early_raw("fx")),
         ("food", "WFP Global Market Monitor (HDX)", early_raw("food", "food")),

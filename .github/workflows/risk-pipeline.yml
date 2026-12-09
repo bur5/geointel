@@ -42,9 +42,11 @@ jobs:
           SLOT: ${{ github.event.schedule }}
         run: |
           day=$(date -u +%Y-%m-%d)
-          if [ "$SLOT" = "47 8 * * *" ] && git ls-remote --exit-code "https://github.com/$REPO" refs/heads/risk-data >/dev/null 2>&1 \
+          # Any scheduled slot stops if today's snapshot is already published (by the run the
+          # Worker starts at 09:00 UTC, or by the other slot); manual runs always go ahead.
+          if [ -n "$SLOT" ] && git ls-remote --exit-code "https://github.com/$REPO" refs/heads/risk-data >/dev/null 2>&1 \
              && curl -sfI "https://raw.githubusercontent.com/$REPO/risk-data/history/${day}-scenarios.json" >/dev/null; then
-            echo "Today's snapshot is already published; the catch-up run stops."
+            echo "Today's snapshot is already published; this scheduled run stops."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"

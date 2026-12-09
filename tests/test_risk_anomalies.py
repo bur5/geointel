@@ -7,7 +7,11 @@ def _country(iso3, coup, events=0):
         "risks": {
             "coup_attempt": {
                 "horizons": {"1y": {"p": coup}},
-                "basis": {"event_years": events, "exposure_years": 36},
+                "basis": {
+                    "event_years": events,
+                    "exposure_years": 36,
+                    "last_event_year": 2020 if events else None,
+                },
             }
         },
     }
@@ -72,3 +76,31 @@ def test_imprecise_events_kept_out_of_regions():
         items, lambda c, la, lo: seen.append((la, lo)) or None, date(2026, 11, 28)
     )
     assert seen == [(1.0, 2.0)]
+
+
+def test_old_records_and_a_change_of_question_are_not_oddities():
+    def country(iso3, p, events, last, question="onset_within"):
+        return {
+            "iso3": iso3,
+            "risks": {
+                "internal_armed_conflict": {
+                    "question": question,
+                    "horizons": {"1y": {"p": p}},
+                    "basis": {"event_years": events, "exposure_years": 34, "last_event_year": last},
+                }
+            },
+        }
+
+    # Moldova (1992), El Salvador (1991) and countries with no event share one probability.
+    snapshot = {
+        "countries": [
+            country("MDA", 0.0125, 1, 1992),
+            country("SLV", 0.0125, 2, 1991),
+            *[country(c, 0.0125, 0, None) for c in ("EST", "LVA", "LTU")],
+            country("PNG", 0.72, 1, 2026, "active_at_end"),
+        ],
+        "event_types": [{"key": "internal_armed_conflict"}],
+    }
+    previous = {"countries": [country("PNG", 0.02, 0, None)]}
+    kinds = anomalies.summary(anomalies.check(snapshot, {}, previous, {}, {}))
+    assert "identical" not in kinds and "probability_jump" not in kinds

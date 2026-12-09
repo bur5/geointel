@@ -62,6 +62,13 @@ jobs:
             --data-urlencode "url=$url" --data-urlencode "secret_token=$hook" \
             --data-urlencode 'allowed_updates=["callback_query"]' \
             | python3 -c "import json,sys; d=json.load(sys.stdin); print('webhook set:', d.get('ok'), d.get('description'))"
+      - name: Morning run trigger (optional GitHub token set by the Owner)
+        working-directory: worker
+        env:
+          GH_TOKEN_FOR_RUNS: ${{ secrets.GH_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN_FOR_RUNS" ]; then echo "GH_DISPATCH_TOKEN not set: the daily run waits for GitHub's schedule"; exit 0; fi
+          printf '%s' "$GH_TOKEN_FOR_RUNS" | npx -y wrangler@3 secret put GH_DISPATCH_TOKEN
       - name: Check
         run: |
           url="https://geointel-assistant.$SUBDOMAIN.workers.dev"
