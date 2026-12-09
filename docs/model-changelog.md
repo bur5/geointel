@@ -3,6 +3,14 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.22.1 (2026-12-09): the monthly model on its own line
+- 1.22.0 put the monthly model in place of the 1-month number of internal conflict. Its event
+  is any death in state-based fighting, internal or interstate, so Ukraine read "internal
+  conflict will start within a month: 98%" (the deaths are from the interstate war). The
+  monthly model is now published per country as `monthly_conflict` and shown as its own card
+  ("Fighting this month"); the old 1-month split of the yearly internal-conflict number is
+  withdrawn (hidden horizon), as the rule of 1 December replaced it.
+
 ## 1.22.0 (2026-12-09): decisions of the 1 December time machine run
 - **1-month internal conflict = the monthly model** (adopted 1 December: Brier skill +0.28 on
   2016–2020 against the yearly-state rule). Its event is "at least one death in state-based

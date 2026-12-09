@@ -818,17 +818,17 @@ function eventsSection(country: CountryEntry) {
   const risk = (e: EventTypeEntry) => country.risks[e.key];
   const range = (v: Probability) => `${pct(v.low)} – ${pct(v.high)}`;
   const hiddenRow = `<p class="ev-hidden">${escape(c.hidden(hLabel))}</p>`;
-  // 1.22.0: the 1-month internal conflict number is the monthly model, for its own event.
-  const monthNote = (r: Risk) => (h === '1m' && r.horizon_events?.['1m']
-    ? `<span class="ev-sub muted-text small">${escape(lang === 'ru'
-      ? 'За месяц: хотя бы один погибший в боях с участием государства (помесячная модель, проверена на 2000–2020 годах)'
-      : 'This month: at least one death in fighting involving a state (the monthly model, checked on 2000–2020)')}</span>` : '');
+  // 1.22.1: the monthly conflict model on its own line (its own question, checked on 2000–2020).
+  const mc = country.monthly_conflict;
+  const monthCard = mc ? `<div class="card ev-card"><h3>${escape(lang === 'ru' ? 'Бои в ближайший месяц' : 'Fighting this month')}</h3>
+    <span class="ev-sub">${escape(lang === 'ru' ? 'Хотя бы один погибший в боях с участием государства (внутренний конфликт или война с другой страной)' : 'At least one death in fighting involving a state (internal conflict or war with another country)')}: <b>${pct(mc.p)}</b> (${range(mc)})</span>
+    <span class="ev-sub muted-text small">${escape(lang === 'ru' ? `Помесячная модель, проверена на 2000–2020 годах. Основа — сколько людей погибло в боях за последние известные три месяца (UCDP): ${mc.deaths_m2_m4 || 'никого'}.` : `Monthly model, checked on 2000–2020. Based on battle deaths in the last three known months (UCDP): ${mc.deaths_m2_m4 || 'none'}.`)}</span></div>` : '';
   // Going on now: the continuation question, plus the humanitarian situation.
   const ongoing = types.filter((e) => risk(e).question === 'active_at_end').map((e) => {
     const r = risk(e);
     const v = r.horizons[h];
     return `<div class="ev-now"><div class="ev-now-head"><b>${escape(typeLabel(e))}</b><span class="pill-active">${c.goingOn}</span></div>
-      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>${monthNote(r)}${worseNote(e.key, 'continuation')}`}</div>`;
+      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>${worseNote(e.key, 'continuation')}`}</div>`;
   });
   const hum = humanitarianLine(country.humanitarian_severity, lang);
   if (hum) ongoing.push(`<div class="ev-now"><div class="ev-now-head"><b>${escape(hum.title)}</b><span class="hum-pill hum-${hum.band}">${escape(hum.state.toLowerCase())}</span></div>
@@ -848,7 +848,7 @@ function eventsSection(country: CountryEntry) {
     const v = r.horizons[h];
     return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><span class="ev-p">${pct(v.p)}</span>
       <span class="ev-bar" role="img" aria-label="${escape(range(v))}">${rangeBar(v, band(v.p))}</span>
-      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${monthNote(r)}${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
+      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
     ${shown.map(row).join('')}
@@ -867,7 +867,7 @@ function eventsSection(country: CountryEntry) {
   const missing = (snapshot?.event_types ?? []).filter((e) => !(e.available && country.risks[e.key]));
   return `<section class="events" id="events" aria-labelledby="ev-h">
     <div class="events-head"><div><h2 id="ev-h">${c.eventsTitle}</h2><p>${c.eventsLead}</p></div>${horizonSwitch()}</div>
-    <div class="ev-grid">${nowCard}${warCards}${onsetCard}${groupCard}</div>
+    <div class="ev-grid">${nowCard}${monthCard}${warCards}${onsetCard}${groupCard}</div>
     ${missing.length ? `<p class="muted-text small">${c.notYet}: ${missing.map((e) => escape(typeLabel(e).toLowerCase())).join(', ')}.</p>` : ''}
     <p class="muted-text small"><a href="#all-risks" data-jump="all-risks">${c.details}</a></p>
   </section>`;
