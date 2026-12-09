@@ -1,6 +1,7 @@
 import json
 
 import httpx
+import pytest
 
 from geointel.risk import fetch
 
@@ -46,11 +47,14 @@ def test_newswire_stops_fetching_after_time_budget(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "api.anthropic.com":
             return httpx.Response(200, json={"content": [], "usage": {}})
-        doc_calls.append(request.url)
+        if request.url.host == "api.gdeltproject.org":
+            doc_calls.append(request.url)
         return httpx.Response(200, json={"articles": []})
 
+    # No headlines from GDELT or the feeds: a failed fetch, so yesterday's signs stay.
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        fetch._newswire(client, 2026)
+        with pytest.raises(RuntimeError, match="no headlines"):
+            fetch._newswire(client, 2026)
 
     assert 0 < len(doc_calls) < 5
 
