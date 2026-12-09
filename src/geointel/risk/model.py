@@ -18,7 +18,7 @@ from statistics import fmean
 from geointel.risk.betamath import beta_ppf
 from geointel.risk.taxonomy import HORIZONS, EventType, Question
 
-METHOD_NAME = "empirical-bayes-base-rate-v0"
+METHOD_NAME = "empirical-bayes-base-rate-v1"  # v1: description brought up to date (2026-12-09)
 LOWER_Q, UPPER_Q = 0.05, 0.95
 _P_FLOOR, _P_CEIL = 1e-5, 1 - 1e-6
 

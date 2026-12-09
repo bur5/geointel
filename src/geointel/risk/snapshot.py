@@ -44,22 +44,31 @@ CHANGE_THRESHOLD = 0.02
 
 METHOD = {
     "name": METHOD_NAME,
-    "calibration": "not_calibrated",
+    "calibration": "checked_on_history",
     "interval": "90% posterior interval",
     "description_en": (
-        "Historical base rates since 1990 per country, shrunk towards the global "
-        "distribution (empirical Bayes) and weighted towards recent years. Armed conflicts "
-        "use a two-state model: for ongoing conflicts the probability that the conflict is "
-        "still active at the end of the horizon, otherwise the probability of onset. This is "
-        "an outside-view baseline without current-news adjustment and is not yet calibrated."
+        "Historical base rates since 1990 per country, shrunk towards the global distribution "
+        "(empirical Bayes) and weighted towards recent years. Armed conflicts use a two-state "
+        "model: for an ongoing conflict the probability that it is still active at the end of "
+        "the horizon, otherwise the probability of onset; the 1-month internal-conflict number "
+        "comes from a monthly model (at least one death in state-based fighting in the month). "
+        "Some types use trained models, and early warning signs adjust the numbers at half "
+        "weight. Every rule is checked on past years (tuning 2000–2015, validation 2016–2020, "
+        "a closed control period 2021–2025); where a number showed no skill it is shown as a "
+        "group or a status instead of a percentage. Forecasts are also stored each month and "
+        "checked against what happened."
     ),
     "description_ru": (
-        "Исторические частоты с 1990 года по каждой стране, сглаженные к мировому "
-        "распределению (эмпирический Байес) с повышенным весом последних лет. Для "
-        "вооружённых конфликтов — модель двух состояний: для идущего конфликта это "
-        "вероятность, что он ещё будет активен в конце горизонта, иначе — вероятность "
-        "начала. Это базовая оценка «внешнего взгляда» без учёта текущих новостей; "
-        "калибровка ещё не проводилась."
+        "Исторические частоты с 1990 года по каждой стране, сглаженные к мировому распределению "
+        "(эмпирический Байес) с повышенным весом последних лет. Для вооружённых конфликтов — "
+        "модель двух состояний: для идущего конфликта вероятность, что он ещё будет идти в "
+        "конце срока, иначе вероятность начала; число на 1 месяц для внутреннего конфликта "
+        "даёт помесячная модель (хотя бы один погибший в боях с участием государства за месяц). "
+        "Для части событий используются обученные модели, а ранние признаки меняют числа "
+        "вполсилы. Каждое правило проверено на прошлых годах (настройка 2000–2015, проверка "
+        "2016–2020, закрытый контрольный период 2021–2025); где число не показало точности, "
+        "вместо процента показана группа или статус. Прогнозы также сохраняются каждый месяц и "
+        "сверяются с тем, что произошло."
     ),
 }
 
