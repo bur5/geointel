@@ -14,8 +14,11 @@ Rules (review rounds 2–3, model 1.2.0):
 * natural hazards are regional, so at country scale they do not raise the level; they are
   listed as regional notes until regional estimates exist;
 * an ongoing war is a fact, not a probability: a war-intensity conflict (1,000+ battle
-  deaths a year) gives level 4, a minor one 3 (internal: 2, it is usually regional), and a
-  country fighting only abroad gets 2;
+  deaths a year) gives level 4, a minor one 3 (internal too since 1.22.0: experiment D found
+  minor internal conflicts at level 2 deadlier than level 3), and a country fighting only
+  abroad gets 2;
+* other deadly violence (UCDP types 2 and 3, 12 months): 25+ deaths give at least 2, 250+ at
+  least 3 (rule (a), written 2026-12-09 before it was built and checked on the time machine);
 * level 5 is reserved for regions with fighting (needs regional data);
 * foreign-ministry advice: the lower median of the available ministries (scale 1–4) may
   raise the model level by one step at most and never lowers it; a gap of two steps or
@@ -28,6 +31,12 @@ import re
 from collections.abc import Iterable, Mapping
 
 LEVELS = (1, 2, 3, 4, 5)
+
+# Rule (a) (docs/backtest-rules.md, written 2026-12-09): deaths in violence between armed
+# groups and against civilians in 12 months -> at least this level. Set from the check.
+OTHER_VIOLENCE_STEPS: tuple[tuple[float, int], ...] = ((25.0, 2), (250.0, 3))
+# Group labels that are information only (the "elevated" check of 1 December 2026).
+GROUP_LABEL_INFO_ONLY = frozenset({"coup_attempt"})
 
 CLASS = {
     "interstate_conflict": "A",
@@ -160,7 +169,9 @@ def war_level(iso3: str, kind: str, intensity: int, abroad: bool | None = None) 
         if abroad if abroad is not None else iso3 in EXPEDITIONARY:
             return 2
         return 4 if intensity >= 2 else 3
-    return 4 if intensity >= 2 else 2
+    # 1.22.0 (experiment D, 1 December 2026): minor internal conflicts at level 2 had 25+
+    # deaths of any type in 83–89% of years, above level 3, so they give 3 too.
+    return 4 if intensity >= 2 else 3
 
 
 def severity_level(severity: Mapping | None) -> int:
@@ -251,6 +262,7 @@ def country_danger(
     intensity: Mapping[str, int] | None = None,
     alert: Mapping | None = None,
     home_deaths: Mapping[str, float] | None = None,
+    other_deaths: Mapping[str, float] | None = None,
 ) -> dict:
     iso3 = country["iso3"]
     adjusted = adjusted or {}
@@ -300,11 +312,13 @@ def country_danger(
             # Shown without a percentage (no skill over the world rate on the time machine):
             # the hidden probability neither sets a level nor reaches the page (audit F3).
             if display.get("group") == "elevated":
+                # Coups: "elevated" did not hold on validation (1 December 2026: 2.3% against
+                # a 1.3% background, intervals overlapping), so it is information, not a level.
                 drivers.append(
                     {
                         "risk": risk,
                         "class": CLASS[risk],
-                        "level": 2,
+                        "level": 1 if risk in GROUP_LABEL_INFO_ONLY else 2,
                         "group": "elevated",
                         "ratio": display.get("ratio"),
                     }
@@ -348,6 +362,12 @@ def country_danger(
                     "regional": risk in HAZARDS,
                 }
             )
+    deaths = float((other_deaths or {}).get(iso3, 0.0))
+    other_level = max([lv for n, lv in OTHER_VIOLENCE_STEPS if deaths >= n], default=1)
+    if other_level > 1:
+        drivers.append(
+            {"risk": "other_violence", "class": "A", "level": other_level, "deaths": round(deaths)}
+        )
     drivers.sort(key=lambda d: (-d["level"], d["class"], -d.get("p12", 1.0)))
     model = max([d["level"] for d in drivers], default=1)
     ministries = ministry_levels(country)
@@ -426,6 +446,7 @@ def apply_danger(
     intensity: Mapping | None = None,
     regional: Mapping | None = None,
     home_deaths: Mapping[str, float] | None = None,
+    other_deaths: Mapping[str, float] | None = None,
 ) -> dict:
     """Add ``danger`` to every country entry of ``signals``; returns a level histogram.
 
@@ -444,6 +465,7 @@ def apply_danger(
                     intensity.get(country["iso3"]),
                     entry.get("alert"),
                     home_deaths,
+                    other_deaths,
                 ),
                 regional.get(country["iso3"]),
             )

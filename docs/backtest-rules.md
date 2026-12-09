@@ -274,6 +274,24 @@ not overlap, on both periods. If it does not hold for a type, its "elevated" no 
 level (shown as information only) and the wording on the site is changed to what the rates
 support.
 
+## Country level and other deadly violence (written 2026-12-09, before it is built; decision (a) of the 1 December run)
+
+Experiment D showed that the country level misses deadly violence that is not state-based
+fighting. The rule, fixed before any code or run:
+
+- **What counts.** Deaths in violence between armed groups and against civilians (UCDP types
+  2 and 3): live, in the last 12 months (GED and Candidate); on the time machine, in the last
+  known year (the same one-year lag as the rest of experiment D).
+- **Levels.** 25 or more such deaths give the country at least level 2; 250 or more give at
+  least level 3. They never give level 4: level 4 stays with war-intensity state-based
+  fighting. They never lower a level.
+- **Together with decision (b):** a minor ongoing internal conflict gives level 3.
+- **Check (one run, tuning and validation only, control period closed).** Experiment D is
+  repeated with both changes. The rule is adopted if the share of country-years with 25+ deaths
+  of any type rises with the level (1 < 2 < 3 < 4 by point estimate) in both periods. If not,
+  the 250+ step is dropped and the check repeated once; if it still fails, the rule is not
+  adopted and the change log says so. Decision (b) stands either way (already decided).
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
@@ -451,3 +469,10 @@ support.
   - **Regional levels vs "25+ deaths in the region last year"** (open item from 2026-11-28):
     skill of the five levels against that rule +0.06 (+0.04…+0.09) on tuning, +0.09
     (+0.04…+0.14) on validation. The levels add information beyond last year; kept.
+- 2026-12-09, **rule (a) check** (model 1.22.0 on branch model-1-22, run 48250077114; tuning and
+  validation only, control period closed). With a minor internal conflict at level 3 and other
+  deadly violence (25+ → 2, 250+ → 3), the share of country-years with 25+ deaths of any type
+  rises with the level in both periods: tuning 2.9% (61/2104), 27% (51/188), 48% (333/693), 94%
+  (113/120); validation 1.1% (7/616), 16% (16/100), 67% (151/226), 100% (38/38). **Adopted with
+  both steps** on the first try. (Before the change, 1 December: level 2 above level 3 in both
+  periods.)

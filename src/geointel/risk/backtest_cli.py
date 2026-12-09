@@ -194,6 +194,21 @@ def _danger_broad(violence: dict, histories: dict, first_years: dict) -> dict | 
             )
         )
     print(f"[backtest] danger vs any violence decision: {result['decision']}")
+    rule_a = backtest_danger.check_rule_a(records, violence, periods, backtest_base.SITE_LAG)
+    for attempt in rule_a["tried"]:
+        print(
+            f"[backtest] rule (a) steps={attempt['steps']} rising={attempt['rising']} "
+            + " | ".join(
+                f"{name}: "
+                + "; ".join(
+                    f"L{k} {v['events']}/{v['n']}={v['rate']}"
+                    for k, v in (attempt[name].get("levels") or {}).items()
+                )
+                for name in periods
+            )
+        )
+    print(f"[backtest] rule (a) adopted={rule_a['adopted']} steps={rule_a['steps']}")
+    result["rule_a"] = rule_a
     return result
 
 

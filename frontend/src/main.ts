@@ -724,6 +724,7 @@ const CP = {
     neighbours: 'Соседи и последствия',
     background: 'фоновый', elevated: 'повышенный',
     timesAvg: (x: string) => `в ${x} раза выше среднего по миру`,
+    coupNote: 'проверка на 2016–2020 годах этого не подтвердила, поэтому на уровень опасности не влияет',
     ofAvg: (x: string) => `${x} от среднего по миру`,
   },
   en: {
@@ -752,6 +753,7 @@ const CP = {
     neighbours: 'Neighbours and knock-on effects',
     background: 'background', elevated: 'elevated',
     timesAvg: (x: string) => `${x}× the world average`,
+    coupNote: 'not confirmed on 2016–2020, so it does not change the danger level',
     ofAvg: (x: string) => `${x}× the world average`,
   },
 };
@@ -816,12 +818,17 @@ function eventsSection(country: CountryEntry) {
   const risk = (e: EventTypeEntry) => country.risks[e.key];
   const range = (v: Probability) => `${pct(v.low)} – ${pct(v.high)}`;
   const hiddenRow = `<p class="ev-hidden">${escape(c.hidden(hLabel))}</p>`;
+  // 1.22.0: the 1-month internal conflict number is the monthly model, for its own event.
+  const monthNote = (r: Risk) => (h === '1m' && r.horizon_events?.['1m']
+    ? `<span class="ev-sub muted-text small">${escape(lang === 'ru'
+      ? 'За месяц: хотя бы один погибший в боях с участием государства (помесячная модель, проверена на 2000–2020 годах)'
+      : 'This month: at least one death in fighting involving a state (the monthly model, checked on 2000–2020)')}</span>` : '');
   // Going on now: the continuation question, plus the humanitarian situation.
   const ongoing = types.filter((e) => risk(e).question === 'active_at_end').map((e) => {
     const r = risk(e);
     const v = r.horizons[h];
     return `<div class="ev-now"><div class="ev-now-head"><b>${escape(typeLabel(e))}</b><span class="pill-active">${c.goingOn}</span></div>
-      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>${worseNote(e.key, 'continuation')}`}</div>`;
+      ${isHidden(r, h) ? hiddenRow : `<span class="ev-sub">${escape(c.stillGoing(t().horizonAccusative[h]))}: <b>${pct(v.p)}</b> (${range(v)})</span>${monthNote(r)}${worseNote(e.key, 'continuation')}`}</div>`;
   });
   const hum = humanitarianLine(country.humanitarian_severity, lang);
   if (hum) ongoing.push(`<div class="ev-now"><div class="ev-now-head"><b>${escape(hum.title)}</b><span class="hum-pill hum-${hum.band}">${escape(hum.state.toLowerCase())}</span></div>
@@ -841,7 +848,7 @@ function eventsSection(country: CountryEntry) {
     const v = r.horizons[h];
     return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><span class="ev-p">${pct(v.p)}</span>
       <span class="ev-bar" role="img" aria-label="${escape(range(v))}">${rangeBar(v, band(v.p))}</span>
-      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
+      <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${monthNote(r)}${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
     ${shown.map(row).join('')}
@@ -852,7 +859,7 @@ function eventsSection(country: CountryEntry) {
     const r = risk(e);
     const d = r.display!;
     const x = (d.ratio ?? 1).toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
-    const text = isHidden(r, h) ? c.hiddenShort(hLabel) : d.group === 'elevated' ? `${c.elevated} — ${c.timesAvg(x)}` : `${c.background} — ${c.ofAvg(x)}`;
+    const text = isHidden(r, h) ? c.hiddenShort(hLabel) : d.group === 'elevated' ? `${c.elevated} — ${c.timesAvg(x)}${e.key === 'coup_attempt' ? `; ${c.coupNote}` : ''}` : `${c.background} — ${c.ofAvg(x)}`;
     return `<div class="ev-group${d.group === 'elevated' && !isHidden(r, h) ? ' is-elevated' : ''}"><b>${escape(typeLabel(e))}</b><span>${escape(text)}</span></div>`;
   };
   const groupCard = grouped.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${c.groupTitle}</h3><span class="muted-text small">${c.groupHint}</span></div>

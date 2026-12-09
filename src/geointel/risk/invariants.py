@@ -71,7 +71,8 @@ def check(snapshot: Mapping, signals: Mapping, scenarios: Mapping | None = None)
             if r.get("active") or r.get("question") == "active_at_end":
                 continue
             h = r.get("horizons") or {}
-            seq = [h[k]["p"] for k in ORDER if k in h and "p" in (h[k] or {})]
+            own = r.get("horizon_events") or {}  # another event (the monthly model, 1.22.0)
+            seq = [h[k]["p"] for k in ORDER if k in h and "p" in (h[k] or {}) and k not in own]
             if any(b < a - 1e-9 for a, b in zip(seq, seq[1:], strict=False)):
                 falling.append(f"{c['iso3']} {key}")
     add("onset_falls_with_horizon", True, 4, falling, "'will start' must not fall with horizon")

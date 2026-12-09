@@ -58,3 +58,17 @@ def test_breaches_are_found():
         "licensed_fields_published",
     } <= bad
     assert invariants.findings(invariants.check(snapshot, signals))
+
+
+def test_monthly_model_horizon_is_not_checked_against_the_yearly_question():
+    from geointel.risk import invariants
+
+    risk = {
+        "question": "onset_within",
+        "active": False,
+        "horizons": {"1m": {"p": 0.02}, "1y": {"p": 0.0125}, "5y": {"p": 0.06}},
+        "horizon_events": {"1m": "state_based_death_in_month"},
+    }
+    snapshot = {"countries": [{"iso3": "EST", "risks": {"internal_armed_conflict": risk}}]}
+    result = {r["key"]: r for r in invariants.check(snapshot, {"countries": {}})}
+    assert result["onset_falls_with_horizon"]["count"] == 0

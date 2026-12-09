@@ -243,11 +243,15 @@ def _ged(client: httpx.Client, year: int) -> tuple[bytes, str, str]:
     cached = _read_cache("ged_cells.json")
     min_year = year - ucdp_ged.YEARS_KEPT
     fresh_cache = cached.get("version") == ucdp_ged.CELLS_VERSION
+    table = cached.get("monthly_table") or {}
     if urls["ged"] and cached.get("ged_url") == urls["ged"] and fresh_cache:
         annual = cached.get("annual", [])
     elif urls["ged"]:
+        from geointel.risk.countries import universe_codes
+
         text = ucdp_ged.read_zip_csv(_get(client, urls["ged"]).content)
         annual = ucdp_ged.cells(text, min_year)
+        table = ucdp_ged.monthly_table(text, universe_codes())
     else:
         annual = cached.get("annual", [])
     candidate = []
@@ -264,6 +268,7 @@ def _ged(client: httpx.Client, year: int) -> tuple[bytes, str, str]:
         "annual": annual,
         "candidate": candidate,
         "urls": urls,
+        "monthly_table": table,
     }
     return (
         json.dumps(payload).encode(),
