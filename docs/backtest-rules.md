@@ -469,3 +469,10 @@ fighting. The rule, fixed before any code or run:
   - **Regional levels vs "25+ deaths in the region last year"** (open item from 2026-11-28):
     skill of the five levels against that rule +0.06 (+0.04…+0.09) on tuning, +0.09
     (+0.04…+0.14) on validation. The levels add information beyond last year; kept.
+- 2026-12-09, **rule (a) check** (model 1.22.0 on branch model-1-22, run 48250077114; tuning and
+  validation only, control period closed). With a minor internal conflict at level 3 and other
+  deadly violence (25+ → 2, 250+ → 3), the share of country-years with 25+ deaths of any type
+  rises with the level in both periods: tuning 2.9% (61/2104), 27% (51/188), 48% (333/693), 94%
+  (113/120); validation 1.1% (7/616), 16% (16/100), 67% (151/226), 100% (38/38). **Adopted with
+  both steps** on the first try. (Before the change, 1 December: level 2 above level 3 in both
+  periods.)
