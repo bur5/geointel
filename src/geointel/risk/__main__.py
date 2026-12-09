@@ -994,16 +994,19 @@ def main(argv: list[str] | None = None) -> int:
                 intensity.setdefault(code, {}).setdefault(kind, 1)
     if ged_totals:
         home_deaths = {code: float(t.get("deaths_12m", 0)) for code, t in ged_totals.items()}
-    # 1.22.0: the 1-month internal conflict number is the monthly model (adopted on the time
-    # machine on 1 December 2026); its event is "at least one death in state-based fighting in
-    # the month", so it is labelled and the horizon checks skip it.
+    # 1.22.1: the monthly model (adopted on the time machine on 1 December 2026) answers its
+    # own question, "at least one death in state-based fighting in the country this month",
+    # internal or interstate, so it is published on its own line, not as the 1-month number of
+    # internal conflict onset (1.22.0 put it there: Ukraine read "internal conflict will start
+    # within a month: 98%"). The old 1-month split of the yearly number is withdrawn.
     for country in snapshot.get("countries", []):
         forecast = monthly_conflict.get(country["iso3"])
         risk = (country.get("risks") or {}).get("internal_armed_conflict")
-        if forecast and risk and "1m" in (risk.get("horizons") or {}):
-            risk["horizons"]["1m"] = {k: forecast[k] for k in ("p", "low", "high")}
-            risk["horizon_events"] = {"1m": "state_based_death_in_month"}
-            risk["monthly_state"] = {k: forecast[k] for k in ("state", "deaths_m2_m4")}
+        if forecast and risk:
+            country["monthly_conflict"] = forecast
+            hidden = risk.setdefault("hidden_horizons", [])
+            if "1m" not in hidden:
+                hidden.append("1m")
     other_deaths = (
         {
             c: max(t.get("deaths_12m", 0.0) - t.get("state_12m", 0.0), 0.0)

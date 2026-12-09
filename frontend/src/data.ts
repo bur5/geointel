@@ -15,8 +15,6 @@ export interface Risk {
   hidden_horizons?: HorizonKey[];
   display?: { mode: 'group' | 'status'; group?: 'background' | 'elevated'; ratio?: number };
   own_horizons?: Record<HorizonKey, Probability>;
-  /** A horizon that answers another event (1.22.0: the monthly conflict model at 1 month). */
-  horizon_events?: Partial<Record<HorizonKey, 'state_based_death_in_month'>>;
 }
 export interface ViewsForecast { p1m: number; p12m: number; p12m_low: number; p12m_high: number; months: number; run: string | null; skipped?: 'interstate_war' | 'definition' }
 export interface Advisory { level: 1 | 2 | 3 | 4; title: string; url: string | null; updated: string | null; summary: string }
@@ -27,6 +25,8 @@ export interface Gpr { latest_month: string; latest: number; baseline_mean: numb
 export interface Election { date: string; precision: 'day' | 'month' | 'year'; kind: 'presidential' | 'parliamentary' | 'referendum'; name_en: string; name_ru: string | null; wikidata: string }
 export interface CountryEntry {
   external?: { views?: ViewsForecast };
+  /** Monthly conflict model (1.22.1): at least one death in state-based fighting this month. */
+  monthly_conflict?: { p: number; low: number; high: number; state: string; deaths_m2_m4: number };
   humanitarian_severity?: import('./humanitarian').Severity | null;
   iso3: string; iso2: string; numeric: string | null; name: string;
   risks: Record<string, Risk>;
