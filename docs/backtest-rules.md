@@ -274,6 +274,24 @@ not overlap, on both periods. If it does not hold for a type, its "elevated" no 
 level (shown as information only) and the wording on the site is changed to what the rates
 support.
 
+## Country level and other deadly violence (written 2026-12-09, before it is built; decision (a) of the 1 December run)
+
+Experiment D showed that the country level misses deadly violence that is not state-based
+fighting. The rule, fixed before any code or run:
+
+- **What counts.** Deaths in violence between armed groups and against civilians (UCDP types
+  2 and 3): live, in the last 12 months (GED and Candidate); on the time machine, in the last
+  known year (the same one-year lag as the rest of experiment D).
+- **Levels.** 25 or more such deaths give the country at least level 2; 250 or more give at
+  least level 3. They never give level 4: level 4 stays with war-intensity state-based
+  fighting. They never lower a level.
+- **Together with decision (b):** a minor ongoing internal conflict gives level 3.
+- **Check (one run, tuning and validation only, control period closed).** Experiment D is
+  repeated with both changes. The rule is adopted if the share of country-years with 25+ deaths
+  of any type rises with the level (1 < 2 < 3 < 4 by point estimate) in both periods. If not,
+  the 250+ step is dropped and the check repeated once; if it still fails, the rule is not
+  adopted and the change log says so. Decision (b) stands either way (already decided).
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
