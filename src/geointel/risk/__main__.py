@@ -877,6 +877,7 @@ def main(argv: list[str] | None = None) -> int:
     home_deaths = None
     conflict_levels: dict = {}
     ged_totals: dict = {}
+    monthly_conflict: dict = {}
     if extras.get("region_index") is not None:
         from geointel.risk import popgrid as popgrid_mod
         from geointel.risk.regional import build_regional
@@ -896,6 +897,7 @@ def main(argv: list[str] | None = None) -> int:
                         "ged_url": ged_payload.get("ged_url"),
                         "version": ged_payload.get("version"),
                         "annual": ged_payload.get("annual", []),
+                        "monthly_table": ged_payload.get("monthly_table") or {},
                     },
                     separators=(",", ":"),
                 )
@@ -909,6 +911,13 @@ def main(argv: list[str] | None = None) -> int:
             ged_totals = ucdp_ged.country_totals(
                 [*ged_payload.get("annual", []), *ged_payload.get("candidate", [])], now.date()
             )
+            if ged_payload.get("monthly_table"):
+                monthly_conflict = ucdp_ged.monthly_forecast(
+                    ged_payload["monthly_table"],
+                    [*ged_payload.get("annual", []), *ged_payload.get("candidate", [])],
+                    now.date(),
+                )
+                print(f"[monthly] conflict model for {len(monthly_conflict)} countries")
             home_deaths = {
                 code: float(sum(r.get("deaths_12m", 0) for r in regions.values()))
                 for code, regions in conflict_levels.items()
@@ -985,12 +994,31 @@ def main(argv: list[str] | None = None) -> int:
                 intensity.setdefault(code, {}).setdefault(kind, 1)
     if ged_totals:
         home_deaths = {code: float(t.get("deaths_12m", 0)) for code, t in ged_totals.items()}
+    # 1.22.0: the 1-month internal conflict number is the monthly model (adopted on the time
+    # machine on 1 December 2026); its event is "at least one death in state-based fighting in
+    # the month", so it is labelled and the horizon checks skip it.
+    for country in snapshot.get("countries", []):
+        forecast = monthly_conflict.get(country["iso3"])
+        risk = (country.get("risks") or {}).get("internal_armed_conflict")
+        if forecast and risk and "1m" in (risk.get("horizons") or {}):
+            risk["horizons"]["1m"] = {k: forecast[k] for k in ("p", "low", "high")}
+            risk["horizon_events"] = {"1m": "state_based_death_in_month"}
+            risk["monthly_state"] = {k: forecast[k] for k in ("state", "deaths_m2_m4")}
+    other_deaths = (
+        {
+            c: max(t.get("deaths_12m", 0.0) - t.get("state_12m", 0.0), 0.0)
+            for c, t in ged_totals.items()
+        }
+        if ged_totals
+        else None
+    )
     histogram = apply_danger(
         snapshot,
         signals,
         intensity,
         regional,
         home_deaths,
+        other_deaths,
     )
     print(f"[danger] levels: {histogram}")
     # Share of a country's conflict deaths (12 months) that UCDP locates only to the country:

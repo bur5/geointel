@@ -107,3 +107,46 @@ def test_group_label_check():
     part = out["coup_attempt"]["tuning"]
     assert part["elevated"]["n"] == 32 and part["background"]["events"] == 0
     assert part["label_holds"] is False  # background rate 0: ratio undefined
+
+
+def test_live_monthly_forecast_from_the_table_and_recent_cells():
+    from datetime import date
+
+    from geointel.risk.sources import ucdp_ged
+
+    table = {
+        "prior_months": 24,
+        "world": {"0": [10, 1000], "100+": [900, 1000]},
+        "countries": {"UKR": {"100+": [100, 100]}, "EST": {"0": [0, 300]}},
+    }
+    # December 2026: the state is the deaths in August–October (m-2 .. m-4).
+    cells = [
+        {"iso3": "UKR", "month": "2026-10", "type": 1, "deaths": 500},
+        {"iso3": "UKR", "month": "2026-11", "type": 1, "deaths": 9999},  # m-1: not yet used
+        {"iso3": "EST", "month": "2026-09", "type": 2, "deaths": 50},  # not state-based
+    ]
+    got = ucdp_ged.monthly_forecast(table, cells, date(2026, 12, 9))
+    assert got["UKR"]["state"] == "100+" and got["UKR"]["deaths_m2_m4"] == 500
+    assert abs(got["UKR"]["p"] - (100 + 24 * 0.9) / (100 + 24)) < 1e-3
+    assert got["EST"]["state"] == "0"
+    assert abs(got["EST"]["p"] - (0 + 24 * 0.01) / (300 + 24)) < 1e-3
+    assert got["EST"]["low"] <= got["EST"]["p"] <= got["EST"]["high"]
+
+
+def test_rule_a_drops_the_250_step_when_the_order_breaks():
+    from geointel.risk import backtest_danger as bd
+    from geointel.risk.taxonomy import EventType
+
+    def rec(iso3, year, state="onset", p=0.0):
+        return {"iso3": iso3, "year": year, "state": state, "p": p}
+
+    records = {EventType.INTERNAL_ARMED_CONFLICT: [rec(f"C{i}", 2010) for i in range(6)]}
+    # C0–C1: 30 other deaths last year, deadly this year; C2: 300 and calm; C3–C5 calm.
+    violence = {
+        "C0": {2009: (0.0, 30.0), 2010: (0.0, 30.0)},
+        "C1": {2009: (0.0, 30.0), 2010: (0.0, 30.0)},
+        "C2": {2009: (0.0, 300.0), 2010: (0.0, 0.0)},
+    }
+    got = bd.check_rule_a(records, violence, {"tuning": (2010, 2010)})
+    assert got["adopted"] and got["steps"] == [[25.0, 2]]
+    assert not got["tried"][0]["rising"]

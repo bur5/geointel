@@ -30,6 +30,7 @@ def levels(
     violence: Mapping[str, Mapping[int, tuple[float, float]]],
     lag: int = 1,
     minor_internal: int = 2,
+    other_steps: tuple[tuple[float, int], ...] = (),
 ) -> dict[tuple[str, int], dict]:
     from geointel.risk.danger import ONSET_CAP, THRESHOLDS
 
@@ -54,6 +55,12 @@ def levels(
                 cell["level"] = max(cell["level"], level)
             target = (violence.get(r["iso3"]) or {}).get(r["year"], (0.0, 0.0))
             cell["y"] = int(target[0] + target[1] >= BROAD_DEATHS)
+    for (iso3, year), cell in cells.items():
+        # Rule (a), written 2026-12-09: other deadly violence in the last known year.
+        other = (violence.get(iso3) or {}).get(year - lag, (0.0, 0.0))[1]
+        for deaths, level in other_steps:
+            if other >= deaths:
+                cell["level"] = max(cell["level"], level)
     return cells
 
 
@@ -105,6 +112,34 @@ def check(
     out = {name: table(cells, lo, hi) for name, (lo, hi) in periods.items()}
     out["decision"] = decision(out)
     return out
+
+
+RULE_A_STEPS = ((25.0, 2), (250.0, 3))
+
+
+def _rising(part: Mapping) -> bool:
+    rates = [v["rate"] for _k, v in sorted((part.get("levels") or {}).items())]
+    return all(b > a for a, b in zip(rates, rates[1:], strict=False))
+
+
+def check_rule_a(
+    records_by_type: Mapping[EventType, list[dict]],
+    violence: Mapping[str, Mapping[int, tuple[float, float]]],
+    periods: Mapping[str, tuple[int, int]],
+    lag: int = 1,
+) -> dict:
+    """Rule (a) with decision (b) (docs/backtest-rules.md, written 2026-12-09): adopted if
+    the share with 25+ deaths of any type rises with the level in both periods; otherwise
+    the 250+ step is dropped and the check repeated once."""
+    tried = []
+    for steps in (RULE_A_STEPS, RULE_A_STEPS[:1]):
+        cells = levels(records_by_type, violence, lag, minor_internal=3, other_steps=steps)
+        parts = {name: table(cells, lo, hi) for name, (lo, hi) in periods.items()}
+        rising = all(_rising(part) for part in parts.values())
+        tried.append({"steps": [list(x) for x in steps], "rising": rising, **parts})
+        if rising:
+            return {"adopted": True, "steps": [list(x) for x in steps], "tried": tried}
+    return {"adopted": False, "steps": [], "tried": tried}
 
 
 def decision(result: Mapping) -> dict:

@@ -38,7 +38,8 @@ def links(html: str) -> dict[str, str | None]:
     }
 
 
-CELLS_VERSION = 4  # 3: country-centroid events left out (1.18.1); 4: kept as "imprecise" rows
+CELLS_VERSION = 5  # 3: country-centroid events left out (1.18.1); 4: kept as "imprecise" rows;
+# 5: the monthly conflict model table (1.22.0)
 # GED where_prec: 1 exact place … 4 first-level region, 5 estimated region, 6 country,
 # 7 international waters or air space. Events of precision 6–7 carry the coordinates of the
 # country's centre, which piled every unlocated death in Ukraine into Cherkasy (72,885 in 12
@@ -302,4 +303,60 @@ def onset_months(
             month = hit or first_any
             if month:
                 out.setdefault(iso3, set()).add((year, month))
+    return out
+
+
+def monthly_table(text: str, codes: Iterable[str]) -> dict:
+    """The monthly conflict model's counts from the full GED (1.22.0; adopted on the time
+    machine on 1 December 2026): for each state (state-based deaths in the three months
+    before the last one) the world's and each country's months and months with a death."""
+    from geointel.risk import backtest_monthly as bm
+
+    monthly = country_month_state(text)
+    last = max((y for v in monthly.values() for (y, _m) in v), default=0)
+    world: dict[str, list[int]] = {}
+    countries: dict[str, dict[str, list[int]]] = {}
+    for r in bm.rows(monthly, {c: None for c in codes}, bm.START_YEAR, last):
+        for table, key in ((world, r["state"]), (countries.setdefault(r["iso3"], {}), r["state"])):
+            cell = table.setdefault(key, [0, 0])
+            cell[0] += r["y"]
+            cell[1] += 1
+    return {
+        "prior_months": bm.PRIOR_MONTHS,
+        "to_year": last,
+        "world": world,
+        "countries": countries,
+    }
+
+
+def monthly_forecast(table: Mapping, cell_rows: Iterable[Mapping], today: date) -> dict:
+    """ISO3 -> the probability of at least one death in state-based fighting this month, from
+    the deaths in months m-2 .. m-4 (GED and Candidate cells) and ``monthly_table``."""
+    from geointel.risk import backtest_monthly as bm
+    from geointel.risk.model import BetaPrior, Counts, posterior
+
+    wanted = {
+        f"{y:04d}-{m:02d}" for y, m in (bm._shift(today.year, today.month, b) for b in (2, 3, 4))
+    }
+    recent: dict[str, float] = defaultdict(float)
+    for item in cell_rows:
+        if item.get("month") in wanted and int(item.get("type", STATE_BASED)) == STATE_BASED:
+            recent[item["iso3"]] += float(item.get("deaths") or 0)
+    prior = float(table.get("prior_months") or bm.PRIOR_MONTHS)
+    out = {}
+    for iso3, own in (table.get("countries") or {}).items():
+        state = bm.state_of(recent.get(iso3, 0.0))
+        ev, n = (table.get("world") or {}).get(state, [0, 0])
+        if not n:
+            continue
+        rate = min(max(ev / n, 1e-4), 1 - 1e-4)
+        cev, cn = own.get(state, [0, 0])
+        est = posterior(BetaPrior(prior * rate, prior * (1 - rate)), Counts(float(cev), float(cn)))
+        out[iso3] = {
+            "p": round(est.mean, 4),
+            "low": round(est.low, 4),
+            "high": round(est.high, 4),
+            "state": state,
+            "deaths_m2_m4": round(recent.get(iso3, 0.0)),
+        }
     return out

@@ -15,6 +15,8 @@ export interface Risk {
   hidden_horizons?: HorizonKey[];
   display?: { mode: 'group' | 'status'; group?: 'background' | 'elevated'; ratio?: number };
   own_horizons?: Record<HorizonKey, Probability>;
+  /** A horizon that answers another event (1.22.0: the monthly conflict model at 1 month). */
+  horizon_events?: Partial<Record<HorizonKey, 'state_based_death_in_month'>>;
 }
 export interface ViewsForecast { p1m: number; p12m: number; p12m_low: number; p12m_high: number; months: number; run: string | null; skipped?: 'interstate_war' | 'definition' }
 export interface Advisory { level: 1 | 2 | 3 | 4; title: string; url: string | null; updated: string | null; summary: string }

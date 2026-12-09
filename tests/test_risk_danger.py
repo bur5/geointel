@@ -36,7 +36,8 @@ def test_war_is_a_fact_and_abroad_is_lower():
     assert country_danger(_country("RUS", war), intensity={"interstate": 2})["level"] == 4
     assert country_danger(_country("USA", war), intensity={"interstate": 2})["level"] == 2
     minor_internal = {"internal_armed_conflict": {"active": True}}
-    assert country_danger(_country("IND", minor_internal), intensity={"internal": 1})["level"] == 2
+    # 1.22.0 (experiment D): a minor internal conflict gives 3, as a minor interstate one.
+    assert country_danger(_country("IND", minor_internal), intensity={"internal": 1})["level"] == 3
 
 
 def test_ministries_are_shown_not_added_and_never_lower():
@@ -66,10 +67,27 @@ def test_group_types_set_level_only_when_elevated_and_hide_the_number():
     elevated["display"] = {"mode": "group", "group": "elevated", "ratio": 2.5}
     background = _risk(0.3)
     background["display"] = {"mode": "group", "group": "background", "ratio": 0.9}
-    d = country_danger(_country(risks={"coup_attempt": elevated}))
-    driver = [x for x in d["drivers"] if x["risk"] == "coup_attempt"][0]
+    d = country_danger(_country(risks={"economic_crisis": elevated}))
+    driver = [x for x in d["drivers"] if x["risk"] == "economic_crisis"][0]
     assert d["level"] == 2 and "p12" not in driver and driver["group"] == "elevated"
     assert country_danger(_country(risks={"economic_crisis": background}))["level"] == 1
+    # Coups: "elevated" failed the check on 2016–2020 (1 December 2026): information only.
+    coup = country_danger(_country(risks={"coup_attempt": elevated}))
+    assert coup["level"] == 1
+    assert [x for x in coup["drivers"] if x["risk"] == "coup_attempt"][0]["group"] == "elevated"
+
+
+def test_other_deadly_violence_raises_the_level_but_never_to_war():
+    # Rule (a), written 2026-12-09: types 2 and 3 in 12 months, 25+ -> 2, 250+ -> 3.
+    assert country_danger(_country("MEX"), other_deaths={"MEX": 24})["level"] == 1
+    assert country_danger(_country("MEX"), other_deaths={"MEX": 25})["level"] == 2
+    d = country_danger(_country("MEX"), other_deaths={"MEX": 5000})
+    assert d["level"] == 3 and d["drivers"][0] == {
+        "risk": "other_violence",
+        "class": "A",
+        "level": 3,
+        "deaths": 5000,
+    }
 
 
 def test_trend_is_separate_from_level():
@@ -266,4 +284,4 @@ def test_unknown_intensity_is_not_minor():
     d = country_danger(_country("NGA", internal))
     driver = [x for x in d["drivers"] if x["risk"] == "internal_armed_conflict"][0]
     assert d["level"] == 3 and driver["intensity"] is None
-    assert country_danger(_country("NGA", internal), intensity={"internal": 1})["level"] == 2
+    assert country_danger(_country("NGA", internal), intensity={"internal": 1})["level"] == 3

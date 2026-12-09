@@ -3,6 +3,21 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.22.0 (2026-12-09): decisions of the 1 December time machine run
+- **1-month internal conflict = the monthly model** (adopted 1 December: Brier skill +0.28 on
+  2016–2020 against the yearly-state rule). Its event is "at least one death in state-based
+  fighting in the month" (UCDP GED), so the number carries `horizon_events` and the page says
+  so; the horizon check skips it. Counts come from the full GED (recomputed with each GED
+  release, `CELLS_VERSION` 5); the state is the deaths in months m-2 .. m-4 (GED + Candidate).
+  Forward copies from January 2027 carry the new 1-month number.
+- **A minor ongoing internal conflict gives level 3** (was 2): such country-years had 25+
+  deaths of any type in 83–89% of cases, above level 3 (experiment D, decision (b)).
+- **Coup "elevated" is information only**: it did not hold on 2016–2020 (2.3% against 1.3%,
+  intervals overlapping). Economic-crisis "elevated" held and still gives level 2.
+- **Other deadly violence** (decision (a); rule written 2026-12-09 before it was built):
+  deaths between armed groups and against civilians in 12 months, 25+ give at least level 2,
+  250+ at least 3, never 4. Checked once on the time machine before release (log).
+
 ## Pipeline, 2026-12-08 (no model change): health check fixes
 - **Headlines when GDELT refuses.** On several days all six GDELT DOC queries got 429 from the
   shared GitHub runners and no headlines came in. With fewer than 150 GDELT headlines, ten world
