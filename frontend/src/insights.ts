@@ -222,7 +222,7 @@ export function spillover(
 // Relocation: for people moving for a few months, for 1–5 years, or for longer.
 
 export interface RelocationScenario { title: string; role: string; polarity?: number; horizons: Record<string, { p: number }>; text?: (h: '1y' | '5y' | '10y') => string }
-export interface RelocationPart { horizon: 'short' | 'mid' | 'long'; level: Level; reasons: string[] }
+export interface RelocationPart { horizon: 'short' | 'mid' | 'long'; level: Level; reasons: string[]; notes?: string[] }
 
 const R = {
   ru: {
@@ -233,7 +233,7 @@ const R = {
     activeHumanitarian: 'Действует гуманитарный план ООН: перебои с услугами и безопасностью.',
     risk: (name: string, p: string, h: string) => `${name}: ${p} ${h}.`,
     within: { short: 'в течение года', mid: 'за 5 лет', long: 'за 10 лет' },
-    scenario: (title: string, role: string, p: string, h: string) => `Сценарий «${title}» (${role}): ${p} ${h}.`,
+    scenario: (title: string, role: string, p: string, h: string) => `Сценарий «${title}» (${role}): ${p} ${h}. Экспертная оценка, на уровень не влияет.`,
     roles: { party: 'страна — сторона', frontline: 'страна на передовой', ally: 'союзник сторон', economic: 'экономическая связь' } as Record<string, string>,
     calm: 'Существенных рисков на этом горизонте по имеющимся данным не видно.',
     elevated: (name: string) => `${name}: повышенный риск — заметно выше среднего по миру (точной вероятности нет: модель здесь не точнее простого правила).`,
@@ -248,7 +248,7 @@ const R = {
     activeHumanitarian: 'A UN humanitarian plan is active: disrupted services and security.',
     risk: (name: string, p: string, h: string) => `${name}: ${p} ${h}.`,
     within: { short: 'within a year', mid: 'within 5 years', long: 'within 10 years' },
-    scenario: (title: string, role: string, p: string, h: string) => `Scenario "${title}" (${role}): ${p} ${h}.`,
+    scenario: (title: string, role: string, p: string, h: string) => `Scenario "${title}" (${role}): ${p} ${h}. An expert judgement; it does not change the level.`,
     roles: { party: 'the country is a party', frontline: 'front-line country', ally: 'ally of the parties', economic: 'economic link' } as Record<string, string>,
     calm: 'No significant risks at this horizon in the available data.',
     elevated: (name: string) => `${name}: elevated risk, well above the world average (no exact probability: the model is not more accurate than a simple rule here).`,
@@ -296,7 +296,8 @@ export function relocationVerdict(
     const raise = (to: Level) => { level = Math.max(level, to) as Level; };
     // Fighting on the country's own territory, internal or interstate, as the danger level sees
     // it: war intensity 4, a minor interstate conflict at home 3, a minor internal one 2.
-    const home = ongoing?.homeWarLevel ?? (country.risks.internal_armed_conflict?.active ? (isWar(ongoing) ? 4 : 2) : 0);
+    // 1.22.0: a minor internal conflict gives 3, as in the danger level (experiment D).
+    const home = ongoing?.homeWarLevel ?? (country.risks.internal_armed_conflict?.active ? (isWar(ongoing) ? 4 : 3) : 0);
     if (home >= 3) { reasons.push(t.activeWar); raise(home >= 4 ? (horizon === 'long' ? 3 : 4) : 3); }
     else if (home === 2 && country.risks.internal_armed_conflict?.active) { reasons.push(t.activeMinor); raise(2); }
     if (country.risks.humanitarian_crisis?.active) { reasons.push(t.activeHumanitarian); raise(humanitarianLevel(ongoing)); }
@@ -307,7 +308,8 @@ export function relocationVerdict(
       // is a status only; coups and economic crises are a group without a percentage.
       if (risk.display?.mode === 'status') continue;
       if (risk.display?.mode === 'group') {
-        if (risk.display.group === 'elevated') { raise(2); reasons.push(t.elevated(label(key))); }
+        // Coups: "elevated" did not hold on 2016–2020, so it is mentioned, not counted (1.22.0).
+        if (risk.display.group === 'elevated') { if (key !== 'coup_attempt') raise(2); reasons.push(t.elevated(label(key))); }
         continue;
       }
       // A hidden 10-year horizon (not checked) falls back to five years, labelled as such;
@@ -320,17 +322,17 @@ export function relocationVerdict(
       const lvl = (limits[used === '1y' ? 0 : 1].filter((x) => p >= x).length + 1) as Level;
       if (lvl > 1) { raise(lvl); reasons.push(t.risk(label(key), percent(p, lang), t.within[useMid ? 'mid' : horizon])); }
     }
+    // Scenarios are expert judgements not checked on the past: shown as a note under the
+    // advice and never change its level (Owner's decision 1, Fable round 7; done 2026-12-09).
+    const notes: string[] = [];
     for (const s of scenarios) {
       if (!['party', 'frontline'].includes(s.role)) continue;
       if ((s.polarity ?? 1) < 0) continue; // a ceasefire or a reopening is good news, not a threat
       const p = s.horizons[hk]?.p;
       if (p === undefined || p < 0.15) continue; // "unlikely" in the site's words
-      // A party is not necessarily where the fighting happens (it may strike abroad); a
-      // front-line country is. So a party gets at most "with a plan B".
-      raise(p >= 0.5 && s.role === 'frontline' ? 3 : 2);
-      reasons.push(t.scenario(s.title, t.roles[s.role] ?? s.role, s.text ? s.text(hk) : percent(p, lang), t.within[horizon]));
+      notes.push(t.scenario(s.title, t.roles[s.role] ?? s.role, s.text ? s.text(hk) : percent(p, lang), t.within[horizon]));
     }
     if (!reasons.length) reasons.push(t.calm);
-    return { horizon, level, reasons: reasons.slice(0, 6) };
+    return { horizon, level, reasons: reasons.slice(0, 6), notes: notes.slice(0, 3) };
   });
 }
