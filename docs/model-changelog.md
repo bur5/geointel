@@ -3,6 +3,26 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## Pipeline, 2026-12-08 (no model change): health check fixes
+- **Headlines when GDELT refuses.** On several days all six GDELT DOC queries got 429 from the
+  shared GitHub runners and no headlines came in. With fewer than 150 GDELT headlines, ten world
+  news feeds (BBC, Al Jazeera, DW, France 24, NPR, Kyiv Independent, Meduza, UN News, ERR,
+  Euronews) are read and their headlines go through the same classifier. A run with no
+  headlines at all is now a failed fetch (the cached signs stay), not an "ok" with nothing.
+- **Military aircraft compared at the same time of day.** GitHub starts the daily run anywhere
+  between 02:00 and 23:00 UTC, and daytime counts against a night-time baseline read as a
+  build-up (8 December: Baltic "7 aircraft, normal 1"). The baseline now uses only snapshots
+  taken within three hours of today's. adsb.lol is asked first (airplanes.live answers 403
+  since late November); the source label says so.
+- **Oddity checks.** Countries whose only events are 30+ years old (Moldova 1992) no longer
+  count as "different records" from countries with none; a risk that started (onset → active,
+  Papua New Guinea humanitarian crisis, 5 December) is a change of state, not a jump.
+- **Morning digest.** GitHub started the 02:17 UTC run at 10:00–13:00 UTC; on 8 December it
+  finished after the 13:00 send. The Worker now retries at 14:00 and 15:00 UTC and sends the
+  latest digest with a note at 16:00 UTC; with an optional token (GH_DISPATCH_TOKEN, set by the
+  Owner) it starts the data run itself at 09:00 UTC. Every scheduled slot stops if today's
+  snapshot is already published.
+
 ## Pipeline, 2026-12-05 (no model change): morning digest at a fixed time, more news in it
 - **More news in the digest.** It reported a sign only on the day it switched on; a sign that
   stays active for days (strikes on Kyiv, troop movements) carries a new headline each day, and

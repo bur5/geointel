@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
+from datetime import date
 from statistics import median
 
 # Liberal democracies should not carry the coup risk of closed autocracies.
@@ -16,6 +17,9 @@ REGIME_KEY = "coup_attempt"
 # Deaths located only to the country: reported when they are a large share of a real total.
 IMPRECISE_SHARE = 0.3
 IMPRECISE_MIN_DEATHS = 25
+
+# Records are told apart by their last 30 years (see the "identical" check).
+_END_YEAR = date.today().year
 
 
 def _p(country: Mapping, risk: str, horizon: str = "1y") -> float | None:
@@ -79,9 +83,12 @@ def check(
             if p is None or p < 0.01:
                 continue
             basis = ((c.get("risks") or {}).get(key) or {}).get("basis") or {}
-            groups.setdefault(round(p, 4), []).append(
-                (basis.get("event_years"), basis.get("exposure_years"))
-            )
+            # Only the last 30 years tell records apart: older events carry almost no
+            # weight and an event in the first year of the record is no onset, so Moldova
+            # (1992) and Estonia (none) rightly share a probability (2026-12-08).
+            last = basis.get("last_event_year")
+            recent = basis.get("event_years") if last and last >= _END_YEAR - 30 else 0
+            groups.setdefault(round(p, 4), []).append(recent)
         for value, records in groups.items():
             if len(records) >= 5 and len(set(records)) >= 3:
                 n = len(records)
@@ -125,6 +132,12 @@ def check(
         if not prev:
             continue
         for key in c.get("risks") or {}:
+            # A risk that started (onset → still active) answers another question; that
+            # is a change of state, not a jump (Papua New Guinea, 5 December 2026).
+            q_new = ((c.get("risks") or {}).get(key) or {}).get("question")
+            q_old = ((prev.get("risks") or {}).get(key) or {}).get("question")
+            if q_new != q_old:
+                continue
             new, old = _p(c, key), _p(prev, key)
             if new is not None and old is not None and new >= 2 * old and new - old >= 0.05:
                 found.append(

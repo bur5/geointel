@@ -3,7 +3,8 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
-# Morning Telegram digest, every day at 13:00 UTC (05:00 Tijuana in winter, 06:00 in summer).
+# 09:00 UTC: start the daily data run (if GH_DISPATCH_TOKEN is set). 13:00 UTC (05:00 Tijuana in
+# winter, 06:00 in summer): morning Telegram digest; 14:00–16:00 UTC: retries if it was late.
 [triggers]
-crons = ["0 13 * * *"]
+crons = ["0 9 * * *", "0 13 * * *", "0 14 * * *", "0 15 * * *", "0 16 * * *"]
 # [[kv_namespaces]] is added by the deploy workflow (id looked up or created there).

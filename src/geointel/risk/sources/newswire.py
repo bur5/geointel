@@ -7,11 +7,13 @@ headline index from the list) before anything is stored. ACLED data is never sen
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
+from email.utils import parsedate_to_datetime
 
 from geointel.risk.countries import universe_codes
 
-SOURCE = "News headlines (GDELT DOC) classified by Claude"
+SOURCE = "News headlines (GDELT DOC; world news feeds as fallback) classified by Claude"
 DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-haiku-5-5"
@@ -190,6 +192,82 @@ def headlines(payloads: Iterable[Mapping], limit: int = 400) -> list[dict]:
                     else "",
                 }
             )
+    return result[:limit]
+
+
+# Fallback when GDELT DOC refuses the shared GitHub runners (2026-12-08: on several days all
+# six queries got 429 and no headlines came in). World-news feeds answer reliably; their
+# headlines go through the same classifier, which keeps only warning signs.
+RSS_FEEDS: tuple[str, ...] = (
+    "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "https://www.aljazeera.com/xml/rss/all.xml",
+    "https://rss.dw.com/rdf/rss-en-world",
+    "https://www.france24.com/en/rss",
+    "https://feeds.npr.org/1004/rss.xml",
+    "https://kyivindependent.com/news-archive/rss/",
+    "https://meduza.io/rss/en/all",
+    "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+    "https://news.err.ee/rss",
+    "https://www.euronews.com/rss",
+)
+# Fewer GDELT headlines than this and the feeds are read too.
+RSS_BELOW = 150
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _feed_date(raw: str) -> str:
+    raw = (raw or "").strip()
+    if not raw:
+        return ""
+    if re.match(r"\d{4}-\d{2}-\d{2}", raw):
+        return raw[:10]
+    try:
+        return parsedate_to_datetime(raw).date().isoformat()
+    except (TypeError, ValueError, IndexError):
+        return ""
+
+
+def rss_headlines(feeds: Iterable[tuple[str, str]], keep_from: str, limit: int = 300) -> list[dict]:
+    """Headlines from RSS 2.0, RSS 1.0 (RDF) and Atom feeds, newest first, from ``keep_from``
+    on. ``feeds`` are (url, text) pairs; feeds are untrusted data, and a document that
+    declares entities is skipped rather than parsed."""
+    result, seen = [], set()
+    for url, text in feeds:
+        if not text or "<!ENTITY" in text:
+            continue
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError:
+            continue
+        domain = re.sub(r"^https?://(www\.)?", "", url).split("/")[0]
+        for node in root.iter():
+            if _local(node.tag) not in ("item", "entry"):
+                continue
+            fields = {_local(c.tag): c for c in node}
+            title = re.sub(
+                r"\s+", " ", (fields.get("title").text or "") if "title" in fields else ""
+            )
+            title = title.strip()[:200]
+            link = fields.get("link")
+            href = ""
+            if link is not None:
+                href = (link.text or link.get("href") or "").strip()
+            stamp = ""
+            for key in ("pubdate", "date", "updated", "published"):
+                if key in fields:
+                    stamp = _feed_date(fields[key].text or "")
+                    if stamp:
+                        break
+            if not title or not href.startswith("http") or not stamp or stamp < keep_from:
+                continue
+            if title.lower() in seen:
+                continue
+            seen.add(title.lower())
+            result.append({"title": title, "url": href, "domain": domain, "date": stamp})
+    result.sort(key=lambda h: h["date"], reverse=True)
     return result[:limit]
 
 

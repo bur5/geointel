@@ -130,8 +130,12 @@ def build(
         mil_days[today.isoformat()] = raw["military"]
     mil_days = early.merge_series(mil_days, {}, 60, today)
     _save(cache_out / "military.json", {"days": mil_days})
+    # Flights follow the time of day, and GitHub starts the daily run anywhere between
+    # 02:00 and 23:00 UTC: compare only snapshots taken within three hours of today's
+    # (2026-12-08; a daytime run against a night-time baseline read as a build-up).
+    comparable = early.same_time_of_day(mil_days, today)
     for box, (ru, en, _bbox) in early.WATCH_BOXES.items():
-        series = {d: float(v.get(box, 0)) for d, v in mil_days.items()}
+        series = {d: float(v.get(box, 0)) for d, v in comparable.items()}
         stats = early.ratio_to_baseline(series, today, recent_days=3, min_base=10)
         if not stats:
             for code in early.BOX_COUNTRIES[box]:
@@ -142,7 +146,7 @@ def build(
                         "no_data",
                         f"{ru}: мало дней наблюдений",
                         f"{en}: too few days observed",
-                        source="airplanes.live (ADS-B)",
+                        source="ADS-B (adsb.lol, airplanes.live)",
                     ),
                 )
             continue
@@ -156,7 +160,7 @@ def build(
                     f"{ru}: {stats['recent']:.0f} военных бортов (норма {stats['baseline']:.0f})",
                     f"{en}: {stats['recent']:.0f} military aircraft "
                     f"(normal {stats['baseline']:.0f})",
-                    source="airplanes.live (ADS-B)",
+                    source="ADS-B (adsb.lol, airplanes.live)",
                 ),
             )
     notes["military"] = f"{len(mil_days)} days"

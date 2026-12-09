@@ -108,21 +108,42 @@ async function telegram(request, env, ctx) {
   return new Response('ok');
 }
 
-// ---- Morning digest at a fixed time (2026-12-05) -----------------------------------------------
-// The daily data run builds the digest and publishes it to risk-data; GitHub starts scheduled
-// runs at very different times, so the Worker sends it every morning at 13:00 UTC (05:00 in
-// Tijuana in winter, 06:00 in summer). One message a day; if today's digest is not published
-// yet, the latest one goes out with a note.
-async function morningDigest(env) {
+// ---- Morning digest at a fixed time (2026-12-05, retries 2026-12-08) -------------------------
+// The daily data run builds the digest and publishes it to risk-data. GitHub starts scheduled
+// runs hours late (10:00–13:00 UTC instead of 02:17 in December 2026), so:
+//  * 09:00 UTC — if the Owner set GH_DISPATCH_TOKEN, the Worker starts the data run itself;
+//  * 13:00 UTC (05:00 in Tijuana in winter, 06:00 in summer) — today's digest is sent;
+//  * if it is not published yet, the Worker tries again at 14:00 and 15:00 and at 16:00 UTC
+//    sends the latest digest with a note. One message a day.
+const DISPATCH_CRON = '0 9 * * *';
+const LAST_CRON = '0 16 * * *';
+
+async function startDailyRun(env) {
+  if (!env.GH_DISPATCH_TOKEN) return;
+  await fetch('https://api.github.com/repos/bur5/geointel/actions/workflows/risk-pipeline.yml/dispatches', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'geointel-worker',
+    },
+    body: JSON.stringify({ ref: 'main' }),
+  });
+}
+
+async function morningDigest(env, cron) {
+  if (cron === DISPATCH_CRON) return startDailyRun(env);
   const today = new Date().toISOString().slice(0, 10);
   const flag = `sent:${today}`;
   if (env.LIMITS && (await env.LIMITS.get(flag))) return;
   const res = await fetch(`${DIGEST_URL}?t=${Date.now()}`, { cf: { cacheTtl: 0 } });
   const digest = res.ok ? await res.json().catch(() => null) : null;
+  const fresh = digest && digest.text && digest.date === today;
+  if (!fresh && cron !== LAST_CRON) return; // wait for today's run
   let text;
   if (!digest || !digest.text) {
-    text = `<b>GeoIntel</b>\n\nСегодняшняя сводка не готова: данные за ночь ещё не опубликованы. Сайт: https://bur5.github.io/geointel/`;
-  } else if (digest.date !== today) {
+    text = `<b>GeoIntel</b>\n\nСегодняшняя сводка не готова: данные ещё не опубликованы. Сайт: https://bur5.github.io/geointel/`;
+  } else if (!fresh) {
     const [y, m, d] = String(digest.date).split('-');
     text = `<i>Сегодняшний расчёт задерживается; ниже последняя сводка (${d}.${m}.${y}).</i>\n\n${digest.text}`;
   } else {
@@ -138,7 +159,7 @@ async function morningDigest(env) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(morningDigest(env));
+    ctx.waitUntil(morningDigest(env, event.cron));
   },
 
   async fetch(request, env, ctx) {

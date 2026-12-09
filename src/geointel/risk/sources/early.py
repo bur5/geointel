@@ -27,7 +27,8 @@ IODA_URLS = (
 FIRMS_SOURCES = ("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT")
 FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{source}/world/1/{day}"
 MIL_URL = "https://api.airplanes.live/v2/mil"
-MIL_URLS = (MIL_URL, "https://api.adsb.lol/v2/mil")
+# adsb.lol first: airplanes.live answers 403 to GitHub runners since late November 2026.
+MIL_URLS = ("https://api.adsb.lol/v2/mil", MIL_URL)
 DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 HDX_PACKAGE = "https://data.humdata.org/api/3/action/package_show?id=global-market-monitor"
@@ -141,6 +142,21 @@ WATCH_BOXES = {
     "taiwan": ("Тайваньский пролив", "Taiwan Strait", (115.0, 20.0, 126.0, 28.0)),
     "korea": ("Корейский полуостров", "Korean Peninsula", (124.0, 33.0, 131.5, 43.0)),
 }
+
+
+LEGACY_SNAPSHOT_HOUR = 5  # the daily run started near 05:17 UTC before December 2026
+
+
+def same_time_of_day(days: Mapping[str, Mapping], today, window: int = 3) -> dict:
+    """Days whose snapshot hour (UTC) is within ``window`` hours of today's snapshot."""
+    now = days.get(today.isoformat()) or {}
+    hour = int(now.get("_hour", LEGACY_SNAPSHOT_HOUR))
+
+    def close(other: Mapping) -> bool:
+        gap = abs(int(other.get("_hour", LEGACY_SNAPSHOT_HOUR)) - hour) % 24
+        return min(gap, 24 - gap) <= window
+
+    return {d: v for d, v in days.items() if close(v)}
 
 
 def military_counts(payloads: Iterable[Mapping]) -> dict[str, int]:

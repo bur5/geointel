@@ -730,6 +730,24 @@ def _newswire(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
         time.sleep(10)  # GDELT DOC asks for at most one request every five seconds
     print(f"[news] queries ok={len(payloads)} failed={len(failed)}")
     items = newswire.headlines(payloads)
+    used = "GDELT DOC"
+    if len(items) < newswire.RSS_BELOW:
+        texts = []
+        for url in newswire.RSS_FEEDS:
+            try:
+                response = client.get(url, headers=_BROWSER, timeout=30, follow_redirects=True)
+                response.raise_for_status()
+                texts.append((url, response.text))
+            except httpx.HTTPError as exc:
+                print(f"[news] feed {url}: {type(exc).__name__}")
+        keep_from = (date.today() - timedelta(days=2)).isoformat()
+        known = {h["title"].lower() for h in items}
+        extra = [
+            h for h in newswire.rss_headlines(texts, keep_from) if h["title"].lower() not in known
+        ]
+        print(f"[news] feeds ok={len(texts)}/{len(newswire.RSS_FEEDS)}, {len(extra)} headlines")
+        items = [*items, *extra][:400]
+        used = "GDELT DOC + news feeds" if payloads else "news feeds"
     entries, tokens = [], 0
     for start in range(0, len(items), 60):
         batch = items[start : start + 60]
@@ -750,10 +768,13 @@ def _newswire(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     for e in entries[:40]:
         print(f"[news] {e['date']} {e['country']} {e['sign']} {e['summary_en'][:100]}")
     payload = {"entries": entries, "headlines": len(items), "tokens": tokens}
+    if not items:
+        # No headlines at all is a failed fetch, not a quiet day: the cached signs stay.
+        raise RuntimeError(f"no headlines ({'; '.join(failed)[:200]})")
     return (
         json.dumps(payload).encode(),
         newswire.DOC_URL,
-        f"{len(items)} headlines, {len(entries)} signs, {tokens} tokens",
+        f"{len(items)} headlines ({used}), {len(entries)} signs, {tokens} tokens",
     )
 
 
@@ -839,8 +860,8 @@ def _military(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
         if i < 2:
             time.sleep(60)
     if not snapshots:
-        raise RuntimeError("no military aircraft snapshots (airplanes.live, adsb.lol)")
-    counts = early.military_counts(snapshots)
+        raise RuntimeError("no military aircraft snapshots (adsb.lol, airplanes.live)")
+    counts = {**early.military_counts(snapshots), "_hour": datetime.now(UTC).hour}
     print(f"[military] {counts}")
     payload = {"counts": counts, "aircraft": sum(len(s.get("ac") or []) for s in snapshots)}
     return json.dumps(payload).encode(), used, f"{payload['aircraft']} positions"
