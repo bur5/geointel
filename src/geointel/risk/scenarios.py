@@ -241,6 +241,18 @@ CATALOGUE: tuple[Scenario, ...] = (
         exposures=_BALTIC_FRONT,
         warnings=(
             Warning(
+                "2026-11-20",
+                "Notes from Poland",
+                "https://notesfrompoland.com/2026/11/20/unidentified-object-hits-poland-amid-russian-attacks-on-western-ukraine/",
+                1,
+                "Две российские крылатые ракеты и реактивный дрон упали в Польше во время удара "
+                "по западу Украины; Туск назвал это преднамеренной провокацией, 23 ноября НАТО "
+                "одобрило размещение самолёта AWACS в Польше.",
+                "Two Russian cruise missiles and a jet drone came down in Poland during a strike "
+                "on western Ukraine; Tusk called it a deliberate provocation, and on 23 November "
+                "NATO approved deploying an AWACS aircraft to Poland.",
+            ),
+            Warning(
                 "2026-10-05",
                 "Martin Jäger, President of the German BND (reported by CP24/Reuters)",
                 "https://www.cp24.com/news/world/2026/10/05/germany-at-risk-of-violent-conflict-with-russia-intelligence-chief-says/",
@@ -435,6 +447,28 @@ CATALOGUE: tuple[Scenario, ...] = (
         ),
         warnings=(
             Warning(
+                "2026-12-04",
+                "Kyiv Post",
+                "https://www.kyivpost.com/post/92134",
+                0,
+                "Украина, США, ЕС, НАТО и советники по безопасности пяти стран Европы заявили, "
+                "что «полностью готовы» к переговорам, и призвали Россию назначить дату; в те "
+                "же дни Россия пятый день подряд била по Киеву.",
+                "Ukraine, the US, the EU, NATO and five European national security advisers said "
+                "they are 'fully prepared' for talks and urged Russia to set a date; in the same "
+                "days Russia struck Kyiv for a fifth day in a row.",
+            ),
+            Warning(
+                "2026-11-29",
+                "Kyiv Independent (Zelensky interview with Al Jazeera)",
+                "https://kyivindependent.com/ukraine-ready-for-ceasefire-along-current-front-line-zelensky-says/",
+                0,
+                "Зеленский: Украина готова к прекращению огня по текущей линии соприкосновения "
+                "(«очень большой компромисс»); Москва по-прежнему требует Донбасс.",
+                "Zelensky: Ukraine is ready for a ceasefire along the current contact line "
+                "('a very big compromise'); Moscow still demands Donbas.",
+            ),
+            Warning(
                 "2026-11-11",
                 "Jamestown Foundation, Eurasia Daily Monitor",
                 "https://jamestown.org/russia-ukraine-u-s-talks-in-abu-dhabi-yield-little-progress/",
@@ -594,6 +628,18 @@ CATALOGUE: tuple[Scenario, ...] = (
             ),
         ),
         warnings=(
+            Warning(
+                "2026-11-30",
+                "Times of Israel",
+                "https://www.timesofisrael.com/trump-says-he-doesnt-support-an-israeli-strike-on-iran-until-new-government-in-place/",
+                0,
+                "Трамп не поддерживает удар Израиля по Ирану до формирования нового "
+                "правительства Израиля; при этом CENTCOM поручено оставаться в повышенной "
+                "готовности к операции против Ирана.",
+                "Trump does not back an Israeli strike on Iran until a new Israeli government is "
+                "formed; CENTCOM has been told to stay on heightened readiness for an operation "
+                "against Iran.",
+            ),
             Warning(
                 "2026-07-08",
                 "Dawn (live coverage, Reuters/AFP)",
