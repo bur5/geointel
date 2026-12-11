@@ -865,6 +865,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"[views] blended for {blended} countries (blend on: {views.BLEND_ENABLED})")
     snapshot["model_version"] = MODEL_VERSION
+    from geointel.risk.snapshot import refresh_changes
+
+    # The tsunami month split, trained models and ViEWS run after build_snapshot: compare the
+    # final numbers, or every day shows the same 18% -> 14% tsunami "change" (site audit 10 Dec).
+    refresh_changes(snapshot, previous)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
     details = build_hazard_details(hazard_events, now)

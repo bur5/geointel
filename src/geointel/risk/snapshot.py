@@ -266,6 +266,11 @@ def build_snapshot(
     return snapshot
 
 
+def refresh_changes(snapshot: dict, previous: dict | None) -> None:
+    """Recompute ``changes`` once every step that moves a number has run."""
+    snapshot["changes"] = diff_snapshots(previous, snapshot) if previous else []
+
+
 def diff_snapshots(previous: dict, current: dict, threshold: float = CHANGE_THRESHOLD) -> list:
     """Probability moves of at least ``threshold`` and question/state flips."""
     before = {c["iso3"]: c["risks"] for c in previous.get("countries", [])}
