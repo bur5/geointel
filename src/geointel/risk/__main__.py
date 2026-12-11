@@ -793,7 +793,9 @@ def main(argv: list[str] | None = None) -> int:
         out_dir.joinpath("digest_sent.json").write_text(
             json.dumps({"sent": log}, ensure_ascii=False), encoding="utf-8"
         )
-        # Items for the "more information" button: the bot reads them from risk-data.
+        # Items for the "more information" button: the bot reads them from risk-data. The build
+        # time lets the Worker tell a late digest from a stale one (worker/morning.mjs).
+        built["generated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
         args.signals.parent.joinpath("digest.json").write_text(
             json.dumps(built, ensure_ascii=False), encoding="utf-8"
         )
