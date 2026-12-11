@@ -18,6 +18,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from geointel.risk import news_rules
+
 SCHEMA = "geointel-signals-v1"
 
 INTERSTATE = "interstate_conflict"
@@ -1296,8 +1298,11 @@ def automated_signs(
 
 
 def journal_signs(entries: Iterable[Entry | dict], iso3: str, today: date) -> list[dict]:
-    """Active journal entries for a country as signs (news-classified entries are weaker
-    until two independent outlets report the same sign)."""
+    """Active journal entries for a country as signs.
+
+    News-classified entries pass the rule checks of ``news_rules`` (context, duplicates):
+    they are weaker until two independent outlets report the same sign, and a last-stage
+    sign needs two outlets or an official source before it counts at all."""
     curated = [e for e in entries if isinstance(e, Entry) and e.country == iso3]
     signs = [
         _sign(
@@ -1316,27 +1321,46 @@ def journal_signs(entries: Iterable[Entry | dict], iso3: str, today: date) -> li
     ]
     auto = [e for e in entries if isinstance(e, dict) and e.get("country") == iso3]
     by_sign: dict[str, list[dict]] = defaultdict(list)
-    for e in auto:
+    for e in news_rules.dedupe(auto):
         spec = SPEC.get(e.get("sign", ""))
-        if spec and 0 <= (today - date.fromisoformat(e["date"])).days <= min(spec.expires_days, 30):
-            by_sign[e["sign"]].append(e)
+        if not spec or not 0 <= (today - date.fromisoformat(e["date"])).days <= min(
+            spec.expires_days, 30
+        ):
+            continue
+        # Cached entries classified before the rule checks (1.23.0) are checked again here.
+        if news_rules.context_reject(e["sign"], str(e.get("headline") or "")):
+            continue
+        by_sign[e["sign"]].append(e)
     for key, items in by_sign.items():
-        domains = {i.get("domain") for i in items}
+        outlets = {
+            news_rules.outlet(str(i.get("url") or ""), str(i.get("domain") or "")) for i in items
+        }
+        outlets.discard("")
+        stories = news_rules.stories(items)
         latest = max(items, key=lambda i: i["date"])
-        signs.append(
-            _sign(
-                key,
-                "active",
-                latest["summary_ru"],
-                latest["summary_en"],
-                source=f"news: {', '.join(sorted(d for d in domains if d))[:80]}",
-                url=latest.get("url"),
-                date=latest["date"],
-                strength=1.0 if len(domains) >= 2 else 0.5,
-                curated=False,
-                reports=len(items),
-            )
+        level = news_rules.confidence(outlets)
+        sign = _sign(
+            key,
+            "active",
+            latest["summary_ru"],
+            latest["summary_en"],
+            source=f"news: {', '.join(sorted(outlets))[:80]}",
+            url=latest.get("url"),
+            date=latest["date"],
+            strength=1.0 if level != "low" else 0.5,
+            curated=False,
+            reports=len(stories),
+            outlets=len(outlets),
+            confidence=level,
         )
+        # A last-stage sign from one outlet only waits for a second outlet or an official
+        # source; meanwhile it is shown but moves no probability or alert level (1.23.0).
+        if SPEC[key].group == "final" and level == "low":
+            sign["status"] = "normal"
+            sign["unconfirmed"] = True
+            sign["value_ru"] = f"Ждёт подтверждения (1 источник): {latest['summary_ru']}"
+            sign["value_en"] = f"Awaiting confirmation (1 source): {latest['summary_en']}"
+        signs.append(sign)
     return signs
 
 
