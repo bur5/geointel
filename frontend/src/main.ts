@@ -12,11 +12,9 @@ import { accuracyPage } from './accuracyView';
 import { lensesPage, surveyAnswer } from './lensesView';
 import type { ChainEvent } from './chains';
 import { dictionaries } from './i18n';
-import { drawCountryMap, drawMap, neighboursOf } from './map';
 import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationRegional, relocationVerdict, spillover, travelVerdict } from './insights';
 import type { Ongoing } from './insights';
 import { alertCard } from './alerts';
-import { fillRegional } from './regionalView';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
 import { mountAssistant, openAssistant, refreshAssistant } from './assistant';
 import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer, themeFade, toggleMotion } from './motion';
@@ -88,6 +86,21 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({
 }[c]!));
 // #assistant is no longer a page: the floating chat opens instead (old links keep working).
 const currentPage = (): Page => { const p = pages.find(([key]) => '#' + key === location.hash)?.[0]; return p && p !== 'assistant' ? p : 'overview'; };
+
+// The world map code and its country shapes (d3-geo, topojson, world-atlas) are a separate
+// download, fetched only by pages that draw a map; text pages do not wait for them.
+type MapLib = typeof import('./map');
+const MAP_PAGES: Page[] = ['overview', 'country', 'scenarios', 'signals', 'migration'];
+let mapLib: MapLib | undefined;
+let mapPromise: Promise<MapLib | undefined> | undefined;
+function loadMap(): Promise<MapLib | undefined> {
+  mapPromise ??= import('./map').then((lib) => {
+    mapLib = lib;
+    if (MAP_PAGES.includes(currentPage())) render();
+    return lib;
+  }).catch(() => { mapPromise = undefined; return undefined; });
+  return mapPromise;
+}
 const formatDate = (value: string, withTime = true) => new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', {
   day: 'numeric', month: 'long', year: 'numeric',
   ...(withTime ? { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' } : {}),
@@ -180,7 +193,8 @@ function neighbourCountries(country: CountryEntry): CountryEntry[] {
   const shapes = shapeToIso();
   const key = country.numeric ?? (country.iso3 === 'XKX' ? 'name:Kosovo' : '');
   const map = byIso();
-  return neighboursOf(key).map((k) => map.get(shapes.get(k) ?? '')).filter((c): c is CountryEntry => !!c);
+  if (!mapLib) return [];
+  return mapLib.neighboursOf(key).map((k) => map.get(shapes.get(k) ?? '')).filter((c): c is CountryEntry => !!c);
 }
 const questionText = (key: string, risk: Risk) =>
   risk.question === 'active_at_end' ? t().qActive : isConflict(key) ? t().qOnsetConflict : t().qEvent;
@@ -1086,7 +1100,7 @@ function hazardCard(type: string, h: HazardSummary) {
 }
 
 async function fillHazards(iso3: string) {
-  const details = await loadHazards();
+  const [details, lib] = await Promise.all([loadHazards(), loadMap()]);
   const node = root.querySelector<HTMLElement>('#hazards');
   if (!node || currentPage() !== 'country' || selected !== iso3) return;
   const head = node.querySelector('.section-head')?.outerHTML ?? '';
@@ -1108,7 +1122,7 @@ async function fillHazards(iso3: string) {
   const svg = node.querySelector<SVGSVGElement>('.country-map svg');
   const country = byIso().get(iso3);
   const key = country?.numeric ?? (iso3 === 'XKX' ? 'name:Kosovo' : '');
-  if (svg && !drawCountryMap(svg, key, points)) svg.closest('.country-map')?.remove();
+  if (svg && (!lib || !lib.drawCountryMap(svg, key, points))) svg.closest('.country-map')?.remove();
 }
 
 function changeList(changes: Change[]) {
@@ -1239,6 +1253,8 @@ function body(page: Page) {
 
 function render() {
   const page = currentPage();
+  if (MAP_PAGES.includes(page)) void loadMap();
+  if (snapshot) ensureData(page);
   document.documentElement.lang = lang;
   regionNames = undefined;
   const label = (key: Page) => t()[pages.find(([k]) => k === key)![1]];
@@ -1260,16 +1276,17 @@ function render() {
   if (page === 'country' && snapshot) {
     void fillHazards(selected);
     const iso = selected;
-    void fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share);
+    void import('./regionalView').then(({ fillRegional }) => fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share)).catch(() => undefined);
   }
   introHeading(root);
   refreshAssistant();
   drawExtraMaps();
   const map = root.querySelector<HTMLElement>('#map');
-  if (map && snapshot) {
+  const lib = mapLib;
+  if (map && snapshot && lib) {
     const shapes = shapeToIso();
     const countries = byIso();
-    updateMapSelection = drawMap(map, [...shapes].find(([, iso]) => iso === selected)?.[0] ?? '',
+    updateMapSelection = lib.drawMap(map, [...shapes].find(([, iso]) => iso === selected)?.[0] ?? '',
       (key) => {
         const country = countries.get(shapes.get(key) ?? '');
         if (eventType === 'view_danger') return !country || !signalsData ? '' : mapLevelOf(country) ? 'd-' + mapLevelOf(country) + (dangerOf(country)?.map_by === 'ministries' ? ' by-mfa' : '') + (levelChanged(country.iso3) ? ' changed' : '') : 'nodata';
@@ -1315,7 +1332,8 @@ const SCENARIO_FOCUS: Record<string, [number, number, number]> = {
 };
 
 function drawExtraMaps() {
-  if (!snapshot) return;
+  if (!snapshot || !mapLib) return;
+  const { drawMap } = mapLib;
   const shapes = shapeToIso();
   const scenarioMap = root.querySelector<HTMLElement>('#scenario-map');
   const scenario = shownScenarios(scenariosData).find((s) => s.key === currentScenario) ?? shownScenarios(scenariosData)[0];
@@ -1493,6 +1511,32 @@ window.addEventListener('hashchange', (event) => {
   render(); window.scrollTo(0, 0); root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
 });
 
+// Each data file is downloaded the first time a page that shows it is opened, not all of them on
+// every page (site audit 10 Dec, В4). signals.json is used on every page (the search box levels,
+// the AI assistant's general context), so it is loaded everywhere.
+const ALL_PAGES = pages.map(([key]) => key);
+const json = <T>(name: string) => () => fetch(import.meta.env.BASE_URL + 'data/' + name, { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() as Promise<T> : undefined)).catch(() => undefined);
+const DATA: { pages: Page[]; load: () => Promise<unknown>; set: (data: never) => void; started?: boolean }[] = [
+  { pages: ALL_PAGES, load: loadSignals, set: (data: SignalsFile | undefined) => { signalsData = data; rememberDanger(); } },
+  { pages: ['overview', 'country'], load: loadHazards, set: (data: HazardDetails | undefined) => { hazardsData = data; } },
+  { pages: ['overview', 'country', 'scenarios', 'lenses', 'accuracy'], load: loadScenarios, set: (data: ScenarioFile | undefined) => { scenariosData = data; } },
+  { pages: ['country', 'migration'], load: loadLinks, set: (data: LinksFile | undefined) => { linksData = data; } },
+  { pages: ['accuracy'], load: loadBacktest, set: (data: BacktestFile | undefined) => { backtestData = data; } },
+  { pages: ['accuracy'], load: loadRealBacktest, set: (data: RealBacktestFile | undefined) => { realBacktestData = data; } },
+  { pages: ['accuracy'], load: loadAccuracy, set: (data: AccuracyFile | undefined) => { accuracyData = data; } },
+  { pages: ['accuracy'], load: json<HoldoutFile>('backtest_holdout.json'), set: (data: HoldoutFile | undefined) => { holdoutData = data; } },
+  { pages: ['accuracy', 'country'], load: json<TimeMachineFile>('backtest_base.json'), set: (data: TimeMachineFile | undefined) => { timeMachineData = data; } },
+  { pages: ['accuracy'], load: json<TrainedFile>('trained.json'), set: (data: TrainedFile | undefined) => { trainedData = data; } },
+];
+function ensureData(page: Page) {
+  for (const item of DATA) {
+    if (item.started || !item.pages.includes(page)) continue;
+    item.started = true;
+    void item.load().then((data) => { (item.set as (d: unknown) => void)(data); if (item.pages.includes(currentPage())) render(); });
+  }
+}
+
 async function start() {
   loadError = false;
   render();
@@ -1505,16 +1549,6 @@ async function start() {
       store('geointel.prevVisit.v1', JSON.stringify(previousVisit));
     }
     writeVisit(snapshot);
-    void loadHazards().then((data) => { hazardsData = data; if (currentPage() === 'overview') render(); });
-    void loadScenarios().then((data) => { scenariosData = data; if (['scenarios', 'country', 'lenses', 'accuracy'].includes(currentPage())) render(); });
-    void loadLinks().then((data) => { linksData = data; if (['migration', 'country', 'overview'].includes(currentPage())) render(); });
-    void loadSignals().then((data) => { signalsData = data; rememberDanger(); if (['signals', 'country', 'overview', 'accuracy'].includes(currentPage())) render(); });
-    void loadBacktest().then((data) => { backtestData = data; if (currentPage() === 'accuracy') render(); });
-    void loadRealBacktest().then((data) => { realBacktestData = data; if (currentPage() === 'accuracy') render(); });
-    void loadAccuracy().then((data) => { accuracyData = data; if (currentPage() === 'accuracy') render(); });
-    void fetch(import.meta.env.BASE_URL + 'data/backtest_holdout.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<HoldoutFile> : undefined)).then((data) => { holdoutData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
-    void fetch(import.meta.env.BASE_URL + 'data/backtest_base.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TimeMachineFile> : undefined)).then((data) => { timeMachineData = data; if (['accuracy', 'country'].includes(currentPage())) render(); }).catch(() => undefined);
-    void fetch(import.meta.env.BASE_URL + 'data/trained.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TrainedFile> : undefined)).then((data) => { trainedData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
     if (!isView(eventType) && !typeEntry(eventType)?.available) eventType = snapshot.event_types.find((e) => e.available)?.key ?? eventType;
     if (!byIso().has(selected)) selected = snapshot.countries[0]?.iso3 ?? '';
   } catch {

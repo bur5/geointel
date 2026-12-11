@@ -18,11 +18,15 @@ export interface RegionalCountry {
 }
 export interface RegionalFile { generated_at: string; countries: Record<string, RegionalCountry> }
 
-let regionalPromise: Promise<RegionalFile | undefined> | undefined;
-export function loadRegional(): Promise<RegionalFile | undefined> {
-  regionalPromise ??= fetch(import.meta.env.BASE_URL + 'data/regional.json', { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() as Promise<RegionalFile> : undefined)).catch(() => undefined);
-  return regionalPromise;
+// One small file per country (regional/<ISO3>.json, same fields as the whole regional.json with
+// only that country under "countries"): the page no longer downloads all countries (1.3 MB).
+const regional = new Map<string, Promise<RegionalFile | undefined>>();
+export function loadRegional(iso3: string): Promise<RegionalFile | undefined> {
+  if (!regional.has(iso3)) {
+    regional.set(iso3, fetch(import.meta.env.BASE_URL + `data/regional/${iso3}.json`, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() as Promise<RegionalFile> : undefined)).catch(() => undefined));
+  }
+  return regional.get(iso3)!;
 }
 const shapes = new Map<string, Promise<FeatureCollection<MultiPolygon> | undefined>>();
 function loadShapes(iso3: string) {
@@ -97,7 +101,7 @@ export async function fillRegional(
 ) {
   const node = root.querySelector<HTMLElement>('#regional');
   if (!node) return;
-  const [file, geo] = await Promise.all([loadRegional(), loadShapes(iso3)]);
+  const [file, geo] = await Promise.all([loadRegional(iso3), loadShapes(iso3)]);
   if (!stillCurrent()) return;
   const data = file?.countries[iso3];
   const t = T[lang];
