@@ -230,3 +230,56 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
   await shoot(page, 'redesign-country-mobile');
   expect(errors).toEqual([]);
 });
+
+// Site audit 10 Dec, В4: each page downloads only the data it shows; the country page takes its
+// own regional/<ISO3>.json, never the whole regional.json.
+test('pages load only their own data; regional data per country', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const asked: string[] = [];
+  page.on('request', (request) => { const m = /\/data\/(.+)$/.exec(new URL(request.url()).pathname); if (m) asked.push(m[1]); });
+  const square = (code: string, x0: number, y0: number) => ({
+    type: 'Feature', properties: { code, name: code },
+    geometry: { type: 'MultiPolygon', coordinates: [[[[x0, y0], [x0 + 2, y0], [x0 + 2, y0 + 2], [x0, y0 + 2], [x0, y0]]]] },
+  });
+  const row = (code: string, ru: string, level: number) => ({
+    code, en: ru, ru, population: 1000, level, reasons: [], volcanoes: [], tsunami_max: null,
+  });
+  const regional = {
+    generated_at: '2026-12-10T00:00:00+00:00', model_version: 'test',
+    countries: { JPN: {
+      level_median: 1, level_max: 2, max_regions: [{ code: 'JPN-2', en: 'Okinawa', ru: 'Окинава' }], max_population_share: 0.1,
+      population_known: true, regions: [row('JPN-1', 'Токио', 1), row('JPN-2', 'Окинава', 2)], hazards: {},
+    } },
+  };
+  await page.route('**/data/regional/JPN.json', (route) => route.fulfill({ body: JSON.stringify(regional), contentType: 'application/json' }));
+  await page.route('**/data/regions/JPN.json', (route) => route.fulfill({
+    body: JSON.stringify({ type: 'FeatureCollection', features: [square('JPN-1', 139, 35), square('JPN-2', 127, 26)] }), contentType: 'application/json',
+  }));
+  await page.route('**/data/regional.json', (route) => route.fulfill({ status: 500, body: '' }));
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.locator('#map path.country').first()).toBeVisible();
+  await expect(page.locator('.brief-verdicts')).toBeVisible();
+  await page.waitForTimeout(300);
+  // The home page: no accuracy files, no migration/trade links, no regional data.
+  for (const name of ['links.json', 'backtest.json', 'accuracy.json', 'backtest-real.json', 'backtest_base.json', 'backtest_holdout.json', 'trained.json']) {
+    expect(asked, name).not.toContain(name);
+  }
+  expect(asked.some((x) => x.startsWith('regional'))).toBe(false);
+
+  await page.evaluate(() => localStorage.setItem('geointel.country', 'JPN'));
+  await page.goto('/#country');
+  await page.reload();
+  await expect(page.locator('#regional .regional-summary')).toContainText('Окинава');
+  await expect(page.locator('#regional svg path.region.d-2')).toHaveCount(1);
+  expect(asked).toContain('regional/JPN.json');
+  expect(asked).not.toContain('regional.json');
+  expect(asked).toContain('links.json');
+
+  // A text page does not need the world map code: it renders without it.
+  await page.goto('/#method');
+  await expect(page.locator('main h1')).toBeVisible();
+  expect(errors).toEqual([]);
+});

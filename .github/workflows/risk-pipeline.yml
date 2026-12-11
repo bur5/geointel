@@ -239,6 +239,9 @@ jobs:
           cp ../snapshot/site/backtest.json public/data/backtest.json
           cp ../snapshot/site/accuracy.json public/data/accuracy.json
           [ -f ../snapshot/site/regional.json ] && cp ../snapshot/site/regional.json public/data/regional.json
+          # The country page loads only its own country (regional/<ISO3>.json, ~15 KB) instead of
+          # the whole regional.json (~1.3 MB); regional.json stays for pages opened before a deploy.
+          python3 -I ../src/geointel/risk/site_split.py public/data/regional.json public/data/regional
           [ -f ../snapshot/trained.json ] && cp ../snapshot/trained.json public/data/trained.json || true
           [ -d ../snapshot/site/regions ] && cp -r ../snapshot/site/regions public/data/regions
           if git fetch --depth=1 origin risk-data 2>/dev/null; then
