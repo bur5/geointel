@@ -152,7 +152,7 @@ const en: Dict = {
   linksLead: 'If something happens in this country, which links carry it to other countries and what happens there. Links: borders, alliances, trade, refugees and migration routes.',
   chainEvent: { conflict: 'Armed conflict', political: 'Political crisis', economic: 'Economic crisis', disaster: 'Natural disaster', migration: 'Migration surge' },
   linkKind: { border: 'border', bloc: 'alliance', market: 'export market', supplier: 'supplier', diaspora: 'refugees', route: 'route' },
-  ifEvent: (event: string, country: string) => `If ${country} has a ${event.toLowerCase()}`,
+  ifEvent: (event: string, country: string) => `If ${country} has ${/^[aeiou]/i.test(event) ? 'an' : 'a'} ${event.toLowerCase()}`,
   consequences: 'What happens',
   blocRest: (n: number, e: string) => `${n} more linked only through a shared alliance: ${e}.`,
   noLinks: 'No link data for this country yet.',
