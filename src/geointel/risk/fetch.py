@@ -60,20 +60,29 @@ def ucdp_acd_urls() -> list[tuple[str, str]]:
     ]
 
 
-def _get(client: httpx.Client, url: str, retries: int = 2) -> httpx.Response:
+def _get(
+    client: httpx.Client,
+    url: str,
+    retries: int = 2,
+    timeout=httpx.USE_CLIENT_DEFAULT,
+    backoff: Callable[[int], float] | None = None,
+) -> httpx.Response:
+    """GET with retries. ``backoff(attempt)`` gives the pause before the next attempt
+    (default 2, 4, 6 s); ``timeout`` overrides the client's timeout for this request."""
+    pause = backoff or (lambda attempt: 2 * (attempt + 1))
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            response = client.get(url)
+            response = client.get(url, timeout=timeout)
             if response.status_code in (429, 502, 503, 504) and attempt < retries:
-                time.sleep(2 * (attempt + 1))
+                time.sleep(pause(attempt))
                 continue
             response.raise_for_status()
             return response
         except httpx.HTTPError as exc:
             last = exc
             if attempt < retries:
-                time.sleep(2 * (attempt + 1))
+                time.sleep(pause(attempt))
     raise last or RuntimeError("request failed")
 
 
@@ -105,6 +114,22 @@ def _event_id(feature: dict) -> str:
     return str((feature.get("properties") or {}).get("eventid"))
 
 
+# GDACS (2026-12-10 audit, PR #214): the API once did not answer within the 720 s job limit
+# and five hazard types vanished from the site for a day. Each request now has a short
+# timeout and two retries with exponential backoff, and the fetch gives up after a few
+# hazard-years in a row fail, so the job ends quickly and the last good snapshot is used
+# (see ``gdacs_fallback``).
+GDACS_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
+GDACS_RETRIES = 2
+GDACS_BACKOFF_SECONDS = 3.0  # pauses 3 s, then 6 s
+GDACS_MAX_FAILURES_IN_ROW = 3
+GDACS_FALLBACK_MAX_DAYS = 3  # override with GEOINTEL_GDACS_FALLBACK_DAYS
+
+
+def _gdacs_backoff(attempt: int) -> float:
+    return GDACS_BACKOFF_SECONDS * 2**attempt
+
+
 def _gdacs(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
     # Past years do not change: they come from yesterday's file (published under cache/), and
     # only the last two years are fetched again. A full refetch took 3–6 minutes and timed out.
@@ -117,16 +142,29 @@ def _gdacs(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
     ]
     features: list[dict] = list(cached)
     failures = []
+    in_row = 0
     for hazard in gdacs.HAZARDS:
         first = recent_from if cached else gdacs.FIRST_YEAR[hazard]
         for year in range(max(first, gdacs.FIRST_YEAR[hazard]), reference_year + 1):
             seen: set = set()
             for page in range(1, 20):
                 try:
-                    response = _get(client, gdacs.page_url(hazard, year, page))
+                    response = _get(
+                        client,
+                        gdacs.page_url(hazard, year, page),
+                        retries=GDACS_RETRIES,
+                        timeout=GDACS_TIMEOUT,
+                        backoff=_gdacs_backoff,
+                    )
                 except Exception as exc:  # noqa: BLE001
                     failures.append(f"{hazard} {year}: {type(exc).__name__}")
+                    in_row += 1
+                    if in_row >= GDACS_MAX_FAILURES_IN_ROW:
+                        raise RuntimeError(
+                            "GDACS is not answering: " + "; ".join(failures[-5:])
+                        ) from exc
                     break
+                in_row = 0
                 if response.status_code == 204 or not response.content.strip():
                     break
                 batch = response.json().get("features") or []
@@ -137,12 +175,78 @@ def _gdacs(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
                 seen |= ids
     if failures and len(features) == len(cached):
         raise RuntimeError("; ".join(failures[:5]))
-    payload = {"features": features, "failures": failures}
+    # The download time travels with the file, so a later run that falls back to it knows
+    # how old it is.
+    payload = {
+        "features": features,
+        "failures": failures,
+        "retrieved_at": datetime.now(UTC).isoformat(),
+    }
     return (
         json.dumps(payload).encode(),
         gdacs.API,
         f"{len(features)} features ({len(cached)} from cache)",
     )
+
+
+def gdacs_fallback_max_days() -> float:
+    try:
+        return float(os.environ.get("GEOINTEL_GDACS_FALLBACK_DAYS", GDACS_FALLBACK_MAX_DAYS))
+    except ValueError:
+        return GDACS_FALLBACK_MAX_DAYS
+
+
+def _snapshot_time(payload: dict) -> datetime | None:
+    """When the cached GDACS file was downloaded: its own stamp, else the last successful
+    run recorded in freshness.json. Unknown age -> None (the file is then not used)."""
+    stamp = payload.get("retrieved_at") or (
+        (_read_cache("freshness.json").get("gdacs") or {}).get("last_ok")
+    )
+    try:
+        when = datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
+
+
+def gdacs_fallback(error: str, now: datetime | None = None) -> tuple[bytes, dict]:
+    """The last good GDACS snapshot (risk-data branch, cache/gdacs.json) when today's fetch
+    failed. Used only if it is at most ``gdacs_fallback_max_days()`` old; otherwise raises,
+    and the hazard types stay unavailable (never shown as zero).
+
+    Returns the payload (marked with ``fallback``) and the manifest fields."""
+    now = now or datetime.now(UTC)
+    payload = _read_cache("gdacs.json")
+    if not payload.get("features"):
+        raise RuntimeError("no earlier GDACS snapshot in the cache")
+    # A snapshot that was itself a fallback keeps its original download time.
+    when = _snapshot_time(payload)
+    if when is None:
+        raise RuntimeError("earlier GDACS snapshot has no date; not used")
+    age = (now - when).total_seconds() / 86400
+    limit = gdacs_fallback_max_days()
+    if age > limit:
+        raise RuntimeError(
+            f"earlier GDACS snapshot of {when.date().isoformat()} is {age:.1f} days old "
+            f"(limit {limit:g}); not used"
+        )
+    day = when.date().isoformat()
+    fallback = {
+        "as_of": when.isoformat(),
+        "age_days": round(age, 1),
+        "max_days": limit,
+        "reason": error[:300],
+        "note_ru": f"данные за {day}, источник временно недоступен",
+        "note_en": f"data as of {day}, source temporarily unavailable",
+    }
+    payload = {**payload, "retrieved_at": when.isoformat(), "fallback": fallback}
+    fields = {
+        "url": gdacs.API,
+        "version": f"snapshot of {day} ({len(payload['features'])} features; source unavailable)",
+        "retrieved_at": when.isoformat(),
+        "fallback": fallback,
+    }
+    return json.dumps(payload).encode(), fields
 
 
 def _ncei(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
@@ -1140,7 +1244,11 @@ def _trade_keyed(client: httpx.Client, reference_year: int, key: str) -> tuple[b
 # limit, and once the whole step has used its budget the remaining jobs are skipped and
 # reported as failed (their last good data stays in the cache where a cache exists).
 DEFAULT_JOB_LIMIT = 300
-JOB_LIMIT_SECONDS = {"newswire": 900, "elections": 420, "gdacs": 720, "media": 360, "trade": 600}
+# gdacs: 720 -> 480 s (2026-12-10); with short request timeouts a healthy run takes 1–3 min,
+# and a failure falls back to the last good snapshot instead of waiting.
+JOB_LIMIT_SECONDS = {"newswire": 900, "elections": 420, "gdacs": 480, "media": 360, "trade": 600}
+# Sources with a last-good-snapshot fallback: key -> function(error) -> (payload, fields).
+FALLBACKS: dict[str, Callable[[str], tuple[bytes, dict]]] = {"gdacs": gdacs_fallback}
 TOTAL_BUDGET_SECONDS = 50 * 60
 
 
@@ -1248,6 +1356,23 @@ def fetch_all(raw_dir: Path, reference_year: int | None = None) -> dict:
                 )
             except Exception as exc:  # noqa: BLE001 - recorded in the manifest
                 error = f"{type(exc).__name__}: {str(exc)[:600]}"
+                if key in FALLBACKS:
+                    try:
+                        payload, fields = FALLBACKS[key](error)
+                    except Exception as fb_exc:  # noqa: BLE001 - recorded below
+                        error += f"; fallback: {str(fb_exc)[:300]}"
+                    else:
+                        (raw_dir / filename).write_bytes(payload)
+                        manifest[key] = {
+                            "status": "ok",
+                            **fields,
+                            "bytes": len(payload),
+                            "file": filename,
+                            "seconds": round(time.monotonic() - started, 1),
+                            "errors": [error],
+                        }
+                        print(f"[fetch] {key}: failed, using {fields['version']}", flush=True)
+                        continue
                 manifest[key] = {
                     "status": "failed",
                     "errors": [error],
