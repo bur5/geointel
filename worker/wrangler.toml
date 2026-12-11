@@ -3,8 +3,11 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
-# 09:00 UTC: start the daily data run (if GH_DISPATCH_TOKEN is set). 13:00 UTC (05:00 Tijuana in
-# winter, 06:00 in summer): morning Telegram digest; 14:00–16:00 UTC: retries if it was late.
+# Times are UTC (Cloudflare cron has no time zones). See docs/telegram-digest.md.
+#  "0 9 * * *"  — starts the daily data run (only if GH_DISPATCH_TOKEN is set); keep it as is.
+#  "0 17 * * *" — the Telegram digest, once a day: 09:00 in Los Angeles / Tijuana in winter
+#                 (PST, UTC-8), 10:00 in summer (PDT, UTC-7). To change the time, change only
+#                 this line ("minute hour * * *" in UTC) and run the deploy workflow.
 [triggers]
-crons = ["0 9 * * *", "0 13 * * *", "0 14 * * *", "0 15 * * *", "0 16 * * *"]
+crons = ["0 9 * * *", "0 17 * * *"]
 # [[kv_namespaces]] is added by the deploy workflow (id looked up or created there).
