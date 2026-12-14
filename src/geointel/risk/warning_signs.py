@@ -970,6 +970,138 @@ JOURNAL: tuple[Entry, ...] = tuple(
             "iran_strikes",
         ),
     ]
+    # Week of 2026-12-14
+    + [
+        _e(
+            "2026-12-12",
+            c,
+            "posture",
+            "С 9 по 12 декабря в Калининград прилетели не менее 16 военно-транспортных Ил-76 "
+            "и Ан-124 после обещания Путина усилить оборону области; Киев заявил о планах "
+            "армии в 40 тыс. человек, массового прибытия войск пока не видно.",
+            "At least 16 Il-76 and An-124 military transports landed in Kaliningrad on 9–12 "
+            "December after Putin pledged to reinforce the region; Kyiv claimed plans for a "
+            "40,000-strong army, but no mass arrival of troops is visible yet.",
+            "Kyiv Post",
+            "https://www.kyivpost.com/post/92918",
+            "RUS",
+            "russia_nato",
+            0.5,  # airlift only, no ground build-up confirmed
+        )
+        for c in ("LTU", "POL")
+    ]
+    + [
+        _e(
+            "2026-12-14",
+            "GBR",
+            "hybrid",
+            "Правительство Великобритании заявило, что ФСБ «почти наверняка» стоит за "
+            "кибератакой на энергетику страны в июне 2026 года (ущерб ограничен), и ввело "
+            "санкции против Центра 16 ФСБ.",
+            "The UK government said the FSB was 'almost certainly' behind a June 2026 "
+            "cyberattack on the UK energy sector (limited impact) and sanctioned FSB Centre 16.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/14/uk-accuses-russia-of-cyberattack-on-energy-sector",
+            "RUS",
+            "russia_nato",
+            0.5,  # the attack itself was in June; the attribution is new
+        ),
+        _e(
+            "2026-12-12",
+            "UKR",
+            "deescalation",
+            "После звонков Трампа Путину и Зеленскому стороны согласились на праздничные "
+            "перемирия 31 декабря – 2 января и 6–8 января; подтверждён обмен 1702 на 1702 "
+            "пленных.",
+            "After Trump's calls with Putin and Zelensky, the sides agreed holiday truces on "
+            "31 December – 2 January and 6–8 January; a 1,702-for-1,702 prisoner exchange was "
+            "confirmed.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/12/russia-ukraine-agree-holiday-ceasefire-will-it-hold",
+            "RUS",
+            "ukraine_ceasefire",
+            0.5,  # short truces, not a ceasefire
+        ),
+        _e(
+            "2026-12-10",
+            "LBN",
+            "deescalation",
+            "Ливан и Израиль возобновили военные переговоры при посредничестве США после "
+            "почти двухмесячной паузы; израильские удары по югу Ливана продолжаются.",
+            "Lebanon and Israel resumed US-mediated military talks after a nearly two-month "
+            "pause; Israeli strikes in southern Lebanon continue.",
+            "Anadolu (A News)",
+            "https://www.anews.com.tr/middle-east/2026/12/10/lebanon-israel-resume-us-sponsored-military-talks-official",
+            "ISR",
+            "israel_hezbollah",
+            0.5,
+        ),
+        _e(
+            "2026-12-13",
+            "LBN",
+            "unrest",
+            "Сторонники «Хезболлы» 12 дней подряд перекрывают дороги в Бейруте в знак "
+            "протеста против передачи дела о взрывчатке в Судебный совет; ранены около 115 "
+            "силовиков.",
+            "Hezbollah supporters have blocked roads in Beirut for 12 days in a row against the "
+            "referral of an explosives case to the Judicial Council; about 115 security officers "
+            "were injured.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/features/2026/12/13/why-hezbollah-explosives-case-triggered-beirut-street-protests-and-crisis",
+        ),
+        _e(
+            "2026-12-12",
+            "ISR",
+            "unrest",
+            "Тысячи израильтян вышли на соперничающие митинги за и против нового правительства "
+            "Эйзенкота; на блокаде шоссе в Тель-Авиве задержаны 30 человек, ранены пять "
+            "полицейских.",
+            "Thousands of Israelis held rival rallies for and against Eisenkot's new government; "
+            "30 people were arrested and five police officers injured at a Tel Aviv highway "
+            "blockade.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/13/israelis-hold-rival-rallies-for-and-against-eisenkots-new-government",
+            None,
+            None,
+            0.5,
+        ),
+        _e(
+            "2026-12-05",
+            "SAU",
+            "hybrid",
+            "ПВО коалиции перехватила баллистическую ракету и беспилотник хуситов, запущенные "
+            "в сторону Эр-Рияда.",
+            "Coalition air defences intercepted a Houthi ballistic missile and a drone launched "
+            "towards the Riyadh region.",
+            "Saudi Gazette",
+            "https://saudigazette.com.sa/article/666742/saudi-arabia/coalition-intercepts-houthi-missile-and-drone-targeting-riyadh-region",
+        ),
+        _e(
+            "2026-12-12",
+            "SAU",
+            "hybrid",
+            "Саудовская ПВО перехватила два беспилотника и две баллистические ракеты хуситов, "
+            "направленные на Эр-Рияд и запад страны.",
+            "Saudi air defences intercepted two Houthi drones and two ballistic missiles aimed "
+            "at Riyadh and the west of the country.",
+            "News of Bahrain",
+            "https://www.newsofbahrain.com/en/article/saudi-arabia-intercepts-two-drones-two-missiles-targeting-riyadh",
+        ),
+        _e(
+            "2026-12-11",
+            "OMN",
+            "hybrid",
+            "ВМС КСИР, вероятно, атаковали судно неизвестным снарядом примерно в 15 морских "
+            "милях к северо-востоку от Хасаба (Оман).",
+            "The IRGC Navy likely attacked a vessel with an unspecified projectile about 15 "
+            "nautical miles north-east of Khasab, Oman.",
+            "Critical Threats (AEI) / ISW, Iran Update",
+            "https://www.criticalthreats.org/analysis/iran-update-december-12-2026",
+            "IRN",
+            "hormuz_reopening",
+            0.5,  # attribution assessed as likely, not confirmed
+        ),
+    ]
 )
 
 
