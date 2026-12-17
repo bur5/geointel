@@ -394,7 +394,8 @@ def test_monthly_profile_alerts_and_network():
     by_key = {s["key"]: s for s in result["scenarios"]}
     guyana = by_key["venezuela_guyana"]
     assert len(guyana["profile"]) == 12
-    assert guyana["profile"][0]["p"] > guyana["profile"][6]["p"]  # the ICJ ruling window
+    icj = [r for r in guyana["profile"] if any("ICJ" in w for w in r["why_en"])]
+    assert icj and icj[0]["p"] > guyana["profile"][6]["p"]  # the ICJ ruling window (early 2027)
     assert guyana["alert"]["level"] in ("green", "yellow", "orange", "red")
     assert by_key["hormuz_reopening"]["alert"] is None  # de-escalation: no alarm
     assert "us_iran" in by_key
