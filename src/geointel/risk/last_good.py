@@ -20,18 +20,21 @@ INDEX = "index.json"
 
 # Days a copy may be used. A source that is not listed has no fallback here: fast signals,
 # personal-use sources (Metaculus) and GDACS, which has its own copy (docs/gdacs-fallback.md).
-_YEARLY = 45  # yearly or monthly releases and fixed archives
+_FIXED = 400  # archives that are finished and no longer change
+_YEARLY = 45  # yearly or monthly releases
 _EVENTS = 14  # event catalogues that grow by a few rows a day
 _ADVICE = 5  # ministries' travel advice, elections
 MAX_AGE_DAYS: dict[str, int] = {
     **dict.fromkeys(
         (
-            "ucdp_acd", "ucdp_term", "ged", "views", "coups", "irregular", "protests", "regimes",
+            "ucdp_acd", "ucdp_term", "ged", "views", "coups", "irregular", "regimes",
             "vdem", "worldbank", "imf", "exposure", "milex", "gpr", "undesa", "unhcr", "eurostat",
             "inform_severity", "trade", "regions", "geonames", "volcanoes",
         ),
         _YEARLY,
     ),
+    # Mass Mobilization ends in 2020; Harvard Dataverse was down from 22 December 2026.
+    "protests": _FIXED,
     **dict.fromkeys(("usgs", "tsunami", "fts", "food", "jwc"), _EVENTS),
     **dict.fromkeys(("advisories", "advisories_extra", "fcdo", "elections", "easa", "fx"), _ADVICE),
 }  # fmt: skip
