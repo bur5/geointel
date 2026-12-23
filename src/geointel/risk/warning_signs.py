@@ -1103,6 +1103,11 @@ def make_sign(key: str, status: str, value_ru: str, value_en: str, **extra) -> d
     return _sign(key, status, value_ru, value_en, **extra)
 
 
+def _ru(value: float, spec: str = ".1f") -> str:
+    """A number for Russian text: decimal comma (39,6 rather than 39.6)."""
+    return format(value, spec).replace(".", ",")
+
+
 def _sign(key: str, status: str, value_ru: str, value_en: str, **extra) -> dict:
     spec = SPEC[key]
     return {
@@ -1135,7 +1140,7 @@ def _zscore_signs(iso3: str, z: Mapping[str, float | None]) -> list[dict]:
             _sign(
                 key,
                 status,
-                f"z = {value:+.1f} (7 дней к базе)",
+                f"z = {_ru(value, '+.1f')} (7 дней к базе)",
                 f"z = {value:+.1f} (7 days vs baseline)",
                 strength=strength,
                 source="GDELT",
@@ -1169,8 +1174,8 @@ def automated_signs(
                 _sign(
                     "gps_jamming",
                     "active" if active else "normal",
-                    f"{share * 100:.1f}% самолётов с плохой навигацией"
-                    + (f", ×{ratio:.1f} к норме" if ratio else ""),
+                    f"{_ru(share * 100)}% самолётов с плохой навигацией"
+                    + (f", ×{_ru(ratio)} к норме" if ratio else ""),
                     f"{share * 100:.1f}% of aircraft with poor navigation"
                     + (f", ×{ratio:.1f} vs normal" if ratio else ""),
                     source="GPSJam (ADS-B)",
@@ -1239,7 +1244,7 @@ def automated_signs(
                 _sign(
                     "high_inflation",
                     "active" if inflation > 30 else "normal",
-                    f"{inflation:.1f}% в {today.year}",
+                    f"{_ru(inflation)}% в {today.year}",
                     f"{inflation:.1f}% in {today.year}",
                     source="IMF WEO",
                 )
@@ -1249,8 +1254,8 @@ def automated_signs(
             _sign(
                 "milex_rise",
                 "active" if milex["change5"] >= 1 else "normal",
-                f"{milex['value']:.1f}% ВВП, {milex['change5']:+.1f} за 5 лет",
-                f"{milex['value']:.1f}% of GDP, {milex['change5']:+.1f} in 5 years",
+                f"{_ru(milex['value'])}% ВВП, {_ru(milex['change5'], '+.1f')} п. п. за 5 лет",
+                f"{milex['value']:.1f}% of GDP, {milex['change5']:+.1f} pp in 5 years",
                 source="SIPRI",
             )
         )
@@ -1260,7 +1265,7 @@ def automated_signs(
             _sign(
                 "gpr_high",
                 "active" if gpr["ratio_12m"] >= 1.5 else "normal",
-                f"×{gpr['ratio_12m']:.2f} к среднему за 5 лет",
+                f"×{_ru(gpr['ratio_12m'], '.2f')} к среднему за 5 лет",
                 f"×{gpr['ratio_12m']:.2f} vs 5-year mean",
                 source="Caldara & Iacoviello",
             )
@@ -1279,9 +1284,9 @@ def automated_signs(
             _sign(
                 "satellite_change",
                 "active" if site["active"] else "normal",
-                f"{site['name_ru']}: ×{site['ratio']:.2f} к недавнему уровню"
+                f"{site['name_ru']}: ×{_ru(site['ratio'], '.2f')} к недавнему уровню"
                 + (
-                    f", ×{site['seasonal_ratio']:.2f} к тому же сезону год назад"
+                    f", ×{_ru(site['seasonal_ratio'], '.2f')} к тому же сезону год назад"
                     if site.get("seasonal_ratio")
                     else ", прошлогодних данных нет"
                 ),

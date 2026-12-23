@@ -223,7 +223,7 @@ def region_levels(
         rate_ru = rate_en = ""
         if pop:
             per = round(deaths * 100_000 / pop, 1)
-            rate_ru = f", {per} на 100 тыс. жителей за год"
+            rate_ru = f", {str(per).replace('.', ',')} на 100 тыс. жителей за год"
             rate_en = f", {per} per 100,000 people a year"
         out[key[0]][key[1]] = {
             "level": level,
