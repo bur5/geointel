@@ -499,3 +499,9 @@ months, while its Asir region was at level 4.
   (113/120); validation 1.1% (7/616), 16% (16/100), 67% (151/226), 100% (38/38). **Adopted with
   both steps** on the first try. (Before the change, 1 December: level 2 above level 3 in both
   periods.)
+- 2026-12-23, **fresh fighting at home** (model 1.23.0 on branch model/fresh-fighting, run
+  51438004626; tuning and validation only, control period closed). Share of country-months
+  followed by 25+ deaths in state-based fighting at home within 12 months, 95% interval over
+  countries: tuning quiet 2.3% (1.7–3.1%), **fresh 51% (40–61%)**, known minor conflict 74%
+  (64–81%), known war 89%; validation quiet 1.6% (0.9–2.6%), **fresh 62% (46–79%)**, known
+  minor 80% (70–89%), known war 98%. Both lower bounds are far above 5%: **adopted** (1.24.0).

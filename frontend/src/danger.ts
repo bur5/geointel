@@ -186,6 +186,8 @@ const H = {
     war: (i?: number | null) => (i == null ? 'идёт вооружённый конфликт (сила по последним данным неизвестна)' : i >= 2 ? 'идёт война (больше 1000 погибших в боях за год)' : 'идёт вооружённый конфликт (25–999 погибших в год)'),
     abroad: 'страна воюет за рубежом',
     regionalWar: 'идёт локально, в отдельных регионах',
+    freshFighting: 'Бои на территории страны',
+    freshDeaths: (n: number) => `${n} погибших за 12 месяцев (UCDP). В годовой список конфликтов они ещё не вошли, но на истории 2000–2020 годов в половине таких случаев бои продолжались и в следующие 12 месяцев`,
     otherViolence: 'Насилие между вооружёнными группами и против мирных жителей',
     otherDeaths: (n: number) => `${n} погибших за 12 месяцев (UCDP)`,
     year: (p: string) => `${p} за 12 месяцев`,
@@ -208,6 +210,8 @@ const H = {
     war: (i?: number | null) => (i == null ? 'an armed conflict is under way (intensity not yet known)' : i >= 2 ? 'a war is under way (1,000+ battle deaths a year)' : 'an armed conflict is under way (25–999 deaths a year)'),
     abroad: 'the country fights abroad',
     regionalWar: 'local, in some regions',
+    freshFighting: 'Fighting on the country\'s territory',
+    freshDeaths: (n: number) => `${n} deaths in 12 months (UCDP). Not yet in the yearly list of conflicts, but in 2000–2020 half of such cases saw the fighting go on over the next 12 months`,
     otherViolence: 'Violence between armed groups and against civilians',
     otherDeaths: (n: number) => `${n} deaths in 12 months (UCDP)`,
     year: (p: string) => `${p} within 12 months`,
@@ -339,6 +343,7 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
     return r ? ` (${pct(r.low)} – ${pct(r.high)}${r.signs ? h.withSigns : ''})` : '';
   };
   const main = info.drivers.filter((d) => !d.regional && d.level > 1).sort((a, b) => b.level - a.level).map((d) => {
+    if (d.risk === 'fresh_fighting') return `<li>${dangerTile(d.level, lang)}<span><b>${esc(h.freshFighting)}</b>: ${esc(h.freshDeaths(d.deaths ?? 0))}</span></li>`;
     if (d.risk === 'other_violence') return `<li>${dangerTile(d.level, lang)}<span><b>${esc(h.otherViolence)}</b>: ${esc(h.otherDeaths(d.deaths ?? 0))}</span></li>`;
     const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) + yearNote(d.risk, d.p12) : '';
     return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>${what ? ': ' + esc(what) : ''}</span></li>`;

@@ -3,6 +3,14 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.24.0 (2026-12-23): fresh fighting on the country's territory
+- 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
+  3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.
+- Rule written before the run (`docs/backtest-rules.md`), time machine run 51438004626, control
+  period closed. Share with 25+ more deaths in the next 12 months, fresh fighting against quiet
+  countries: 51% (40–61%) against 2.3% on 2000–2015; 62% (46–79%) against 1.6% on 2016–2020.
+- On the data of 23 December one country changes: Saudi Arabia, model level 1 → 3.
+
 ## 1.23.0 (2026-12-10): fewer false alarms from news signs
 Site audit of 10 December (finding B2): "Putin's special envoy uses AI to prepare a deal with
 Ukraine" was classified as "embassy evacuations" (last stage, LR 4) and, pooled with two

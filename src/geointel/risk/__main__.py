@@ -1047,6 +1047,7 @@ def main(argv: list[str] | None = None) -> int:
         regional,
         home_deaths,
         other_deaths,
+        {c: float(t.get("state_12m", 0.0)) for c, t in ged_totals.items()} or None,
     )
     print(f"[danger] levels: {histogram}")
     # Share of a country's conflict deaths (12 months) that UCDP locates only to the country:
