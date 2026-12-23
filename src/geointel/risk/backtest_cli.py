@@ -298,6 +298,15 @@ def run(out: Path, raw_dir: Path) -> int:
         commit = ""
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["danger_broad"] = _danger_broad(violence, wanted, first_years)
+    if ged_monthly:
+        from geointel.risk import backtest_danger
+
+        result["fresh_fighting"] = backtest_danger.check_fresh_fighting(
+            ged_monthly,
+            first_years,
+            {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"},
+        )
+        print(f"[backtest] fresh fighting: {result['fresh_fighting']}")
     result["group_labels"] = _group_labels(wanted, first_years, regime_series)
     if holdout:
         result["views_comparison"] = _views_comparison(ged_monthly, first_years)
