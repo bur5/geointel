@@ -1181,6 +1181,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     signals["invariants"] = checks_inv
     broken = invariants.findings(checks_inv)
+    jump = next(r for r in checks_inv if r["key"] == "level_jump")
+    print(f"[levels] {jump['note']}: {invariants.moved_levels(signals, before) or 'none'}")
     if broken:
         signals["anomalies"]["items"] = (broken + signals["anomalies"]["items"])[:200]
         signals["anomalies"]["summary"] = anomalies.summary(signals["anomalies"]["items"])

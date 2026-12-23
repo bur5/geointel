@@ -37,6 +37,18 @@ def _keys(obj, path=""):
 LEVEL_JUMP = 10
 
 
+def moved_levels(signals: Mapping, previous: Mapping | None) -> list[str]:
+    """Countries whose map colour differs from the previous run: "SAU 3→4"."""
+    earlier = (previous or {}).get("countries") or {}
+    out = []
+    for code, entry in sorted((signals.get("countries") or {}).items()):
+        now = (entry.get("danger") or {}).get("map_level")
+        before = ((earlier.get(code) or {}).get("danger") or {}).get("map_level")
+        if now and before and now != before:
+            out.append(f"{code} {before}→{now}")
+    return out
+
+
 def check(
     snapshot: Mapping,
     signals: Mapping,
@@ -176,16 +188,7 @@ def check(
     add("level_distribution", False, 0, odd, "countries per danger level")
 
     # Many map colours changing at once is a broken download or a bug, not news.
-    earlier = {
-        k: (v.get("danger") or {}) for k, v in ((previous or {}).get("countries") or {}).items()
-    }
-    moved = [
-        f"{c} {earlier[c]['map_level']}→{x['map_level']}"
-        for c, x in sorted(danger.items())
-        if x.get("map_level")
-        and (earlier.get(c) or {}).get("map_level")
-        and earlier[c]["map_level"] != x["map_level"]
-    ]
+    moved = moved_levels(signals, previous)
     same_model = (previous or {}).get("model_version") == signals.get("model_version")
     add(
         "level_jump",
