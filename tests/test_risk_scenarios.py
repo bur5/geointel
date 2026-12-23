@@ -279,9 +279,23 @@ def test_accuracy_scores_forecasts_after_thirty_days():
     }
     early = accuracy.build({"2026-11-01": day}, date(2026, 11, 20))
     assert early["status"] == "collecting" and early["first_score_on"] == "2026-12-01"
-    later = accuracy.build({"2026-11-01": day, "2026-11-20": day}, date(2026, 12, 2))
+    later = accuracy.build({"2026-11-01": day, "2026-11-20": day}, date(2026, 12, 2), "2026-12-02")
+    assert later["windows"] == [
+        {"from": "2026-11-01", "to": "2026-12-01", "scenarios": 1, "expected": 0.1, "happened": 0}
+    ]
     assert later["status"] == "scoring" and later["overall"]["n"] == 1
     assert later["summary"]["k"]["brier"] == 0.01 and len(later["series"]["k"]) == 2
+
+
+def test_accuracy_does_not_score_a_window_nobody_checked():
+    from datetime import date
+
+    from geointel.risk import accuracy
+
+    day = {"scenarios": [{"key": "k", "horizons": {"1m": {"p": 0.4}, "1y": {"p": 0.5}}}]}
+    out = accuracy.build({"2026-11-01": day}, date(2026, 12, 2), "2026-11-25")
+    assert out["status"] == "waiting_check" and out["waiting_for_check"] == 1
+    assert out["overall"] is None and out["summary"] == {} and out["windows"] == []
 
 
 def test_metaculus_uses_history_when_latest_is_missing():

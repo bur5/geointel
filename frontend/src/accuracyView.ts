@@ -50,6 +50,8 @@ const ru = {
   liveTitle: 'Наши прогнозы на месяц вперёд',
   collecting: (first: string, on: string) => `Собираем прогнозы с ${first}. Первые оценки появятся ${on}, когда пройдут 30 дней после первого прогноза.`,
   scoring: (n: number, ev: number, b: string) => `Оценено прогнозов: ${n}; наступивших событий: ${ev}; средняя ошибка Брайера: ${b}.`,
+  waiting: 'Первые прогнозы уже прожили свои 30 дней. Оценка появится, когда мы сверим по источникам, какие события произошли до конца срока: «не проверили» не значит «не случилось».',
+  windowRow: (from: string, to: string, n: number, e: string, h: number) => `Прогнозы от ${from} на срок до ${to}: по ${n} сценариям ожидалось ${e} события, произошло ${h}.`,
   resolutions: (d: string) => `Наступление событий проверяется вручную по публичным источникам; последняя проверка: ${d}.`,
   colScenario: 'Сценарий', colN: 'Прогнозов', colEvents: 'Событий', colMeanP: 'Средний прогноз',
   seriesTitle: 'Как менялась годовая вероятность сценариев',
@@ -104,6 +106,8 @@ const en: Dict = {
   liveTitle: 'Our one-month forecasts',
   collecting: (first: string, on: string) => `Collecting forecasts since ${first}. The first scores appear on ${on}, 30 days after the first forecast.`,
   scoring: (n: number, ev: number, b: string) => `Forecasts scored: ${n}; events that happened: ${ev}; mean Brier error: ${b}.`,
+  waiting: 'The first forecasts have run their 30 days. Scores appear once we have checked against sources what happened up to the end of the window: "not checked" does not mean "did not happen".',
+  windowRow: (from: string, to: string, n: number, e: string, h: number) => `Forecasts of ${from} for the period to ${to}: across ${n} scenarios ${e} events were expected, ${h} happened.`,
   resolutions: (d: string) => `Whether events happened is checked by hand against public sources; last check: ${d}.`,
   colScenario: 'Scenario', colN: 'Forecasts', colEvents: 'Events', colMeanP: 'Mean forecast',
   seriesTitle: 'How the scenarios\' yearly probability changed',
@@ -156,9 +160,11 @@ function liveSection(ctx: ViewContext, acc: AccuracyFile | undefined, scen: Map<
   const d = at(ctx.lang);
   const head = `<div class="section-head"><h2>${d.liveTitle}</h2></div>`;
   if (!acc) return `<section class="section">${head}<p class="muted-text">${d.unavailable}</p></section>`;
-  const status = acc.status === 'collecting' || !acc.overall
+  const status = acc.status === 'waiting_check'
+    ? `<p>${ctx.esc(d.waiting)}</p>`
+    : acc.status === 'collecting' || !acc.overall
     ? `<p>${ctx.esc(d.collecting(acc.first_day ?? acc.generated_at, acc.first_score_on ?? '—'))}</p>`
-    : `<p>${ctx.esc(d.scoring(acc.overall.n, acc.overall.events, num(acc.overall.brier, ctx.lang)))}</p>`;
+    : `<p>${ctx.esc(d.scoring(acc.overall.n, acc.overall.events, num(acc.overall.brier, ctx.lang)))}</p>${(acc.windows ?? []).map((w) => `<p>${ctx.esc(d.windowRow(w.from, w.to, w.scenarios, num(w.expected, ctx.lang), w.happened))}</p>`).join('')}`;
   const summary = Object.entries(acc.summary).filter(([k]) => isShown(scen, k));
   const hiddenCount = Object.keys(acc.summary).length - summary.length;
   const anyWord = summary.some(([k]) => scenarioHidesNumber(scen.get(k)));
@@ -216,7 +222,7 @@ function shortSection(ctx: ViewContext, tm: TimeMachineFile | undefined, real: R
     facts.push(`<div class="fact"><b>${d.signsTitle(hit.length, real.cases.length)}</b><span>${best ? ctx.esc(d.signsText(ctx.lang === 'ru' ? best.title_ru : best.title_en, best.lead_days, real.cases.length - hit.length)) : ''}</span></div>`);
   }
   if (acc?.first_day) {
-    facts.push(`<div class="fact"><b>${ctx.esc(d.liveFrom(day(acc.first_day, ctx.lang)))}</b><span>${acc.status === 'scoring' && acc.overall ? ctx.esc(d.scoring(acc.overall.n, acc.overall.events, num(acc.overall.brier, ctx.lang))) : ctx.esc(d.liveText(acc.first_score_on ? day(acc.first_score_on, ctx.lang) : '—'))}</span></div>`);
+    facts.push(`<div class="fact"><b>${ctx.esc(d.liveFrom(day(acc.first_day, ctx.lang)))}</b><span>${acc.status === 'scoring' && acc.overall ? ctx.esc(d.scoring(acc.overall.n, acc.overall.events, num(acc.overall.brier, ctx.lang))) : acc.status === 'waiting_check' ? ctx.esc(d.waiting) : ctx.esc(d.liveText(acc.first_score_on ? day(acc.first_score_on, ctx.lang) : '—'))}</span></div>`);
   }
   return `<section class="acc-short" aria-labelledby="acc-short-h"><h2 id="acc-short-h">${d.short}</h2>${cards}${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}</section>`;
 }

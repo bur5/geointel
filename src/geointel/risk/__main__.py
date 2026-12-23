@@ -722,6 +722,11 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--out", type=Path, default=Path("data/site/risk.json"))
     build_cmd.add_argument("--previous", type=Path, default=None)
     build_cmd.add_argument("--min-available-types", type=int, default=1)
+    build_cmd.add_argument(
+        "--hold-critical",
+        action="store_true",
+        help="stop (exit 3) when the conflict data are missing and there is no recent copy",
+    )
     bt_cmd = sub.add_parser("backtest-real", help="replay archived data through the signals")
     bt_cmd.add_argument("--out", type=Path, default=Path("data/site/backtest-real.json"))
     bt_cmd.add_argument("--cases", default="")
@@ -838,6 +843,17 @@ def main(argv: list[str] | None = None) -> int:
     from geointel.risk.snapshot import build_snapshot
 
     now = datetime.now(UTC)
+    if args.hold_critical:
+        from geointel.risk import last_good
+
+        fetched = _load(args.raw_dir / "manifest.json")
+        missing = last_good.missing_critical(fetched if isinstance(fetched, dict) else {})
+        if missing:
+            print(
+                f"::error::no data and no recent copy for {', '.join(missing)}: conflict levels "
+                "would be wrong for dozens of countries; yesterday's site stays up"
+            )
+            return 3
     extras: dict = {}
     histories, sources, hazard_events = load_histories(args.raw_dir, now.year, extras)
     previous = None
@@ -1158,7 +1174,10 @@ def main(argv: list[str] | None = None) -> int:
     # oddity list, which reaches the owner's Telegram digest.
     from geointel.risk import invariants
 
-    checks_inv = invariants.check(snapshot, signals, scenarios)
+    before = _load(prev_signals_path)
+    checks_inv = invariants.check(
+        snapshot, signals, scenarios, before if isinstance(before, dict) else None
+    )
     signals["invariants"] = checks_inv
     broken = invariants.findings(checks_inv)
     if broken:

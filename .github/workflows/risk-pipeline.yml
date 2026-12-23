@@ -99,6 +99,16 @@ jobs:
             git show "FETCH_HEAD:$f" > "data/site/regions/$(basename "$f")"
           done
 
+      # Last good copy of every source (src/geointel/risk/last_good.py): a server that is down
+      # for a day must not change the map. A new cache entry is written on every run.
+      - name: Restore the last good downloads
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v4
+        with:
+          path: data/last-good
+          key: last-good-${{ github.run_id }}
+          restore-keys: last-good-
+
       - name: Fetch public datasets
         if: github.event_name != 'push'
         env:
@@ -113,6 +123,13 @@ jobs:
           CLOUDFLARE_RADAR_TOKEN: ${{ secrets.CLOUDFLARE_RADAR_TOKEN }}
         run: python -m geointel.risk fetch --raw-dir data/raw
 
+      - name: Keep the last good downloads
+        if: github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: data/last-good
+          key: last-good-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Build snapshot
         if: github.event_name != 'push'
         env:
@@ -121,7 +138,7 @@ jobs:
         run: |
           prev=""
           [ -f data/previous.json ] && prev="--previous data/previous.json"
-          python -m geointel.risk build --raw-dir data/raw --out data/site/risk.json $prev
+          python -m geointel.risk build --raw-dir data/raw --out data/site/risk.json --hold-critical $prev
           python -m geointel.risk accuracy --history-dir data/history --today data/site/scenarios.json --out data/site/accuracy.json
 
       # The digest is built here and published to risk-data; the Cloudflare Worker sends it

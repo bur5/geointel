@@ -304,10 +304,12 @@ export interface RealBacktestFile { schema: string; generated_at: string; lr: Re
 export const loadRealBacktest = cachedJson<RealBacktestFile>('backtest-real.json');
 export interface AccuracyFile {
   schema: string; generated_at: string; first_day: string | null; history_days: number; window_days: number;
-  status: 'collecting' | 'scoring'; first_score_on: string | null; days_collected: number; resolutions_checked: string;
+  status: 'collecting' | 'waiting_check' | 'scoring'; first_score_on: string | null; days_collected: number; resolutions_checked: string;
   titles: Record<string, { title_ru?: string; title_en?: string }>;
   series: Record<string, { date: string; p1m: number; p1y: number }[]>;
   summary: Record<string, { n: number; events: number; brier: number; mean_p: number }>;
   overall: { n: number; events: number; brier: number } | null;
+  waiting_for_check?: number;
+  windows?: { from: string; to: string; scenarios: number; expected: number; happened: number }[];
 }
 export const loadAccuracy = cachedJson<AccuracyFile>('accuracy.json');

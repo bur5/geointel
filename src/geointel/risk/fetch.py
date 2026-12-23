@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx
 
-from geointel.risk import regions
+from geointel.risk import last_good, regions
 from geointel.risk.sources import (
     advisories,
     early,
@@ -189,6 +189,12 @@ def _gdacs(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
     )
 
 
+def _last_good_dir(raw_dir: Path | None = None) -> Path:
+    """Where the last good downloads are kept (the workflow cache; see last_good.py)."""
+    default = (raw_dir.parent if raw_dir else Path("data")) / "last-good"
+    return Path(os.environ.get("GEOINTEL_LAST_GOOD_DIR") or default)
+
+
 def gdacs_fallback_max_days() -> float:
     try:
         return float(os.environ.get("GEOINTEL_GDACS_FALLBACK_DAYS", GDACS_FALLBACK_MAX_DAYS))
@@ -323,18 +329,36 @@ def _gvp(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
 def _advisories_extra(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     from geointel.risk.sources import advisories_extra as ax
 
-    result, errors = {}, {}
+    now = datetime.now(UTC)
+    result, errors, as_of = {}, {}, {}
     for key, url in (("ca", ax.CANADA_URL), ("de", ax.GERMANY_URL)):
         try:
             result[key] = _get(client, url).json()
+            as_of[key] = now.isoformat()
         except Exception as exc:  # noqa: BLE001 - one ministry failing is not fatal
             errors[key] = f"{type(exc).__name__}: {str(exc)[:160]}"
     if not result:
         raise RuntimeError("; ".join(f"{k}: {v}" for k, v in errors.items()))
+    # One ministry missing changes the median of the others (Germany failed on 14, 20 and 21
+    # December 2026 and 21 countries changed colour, Bahrain from 1 to 3): its last advice is
+    # kept, with its own date, for a few days.
+    if errors:
+        copy = last_good.load(_last_good_dir(), "advisories_extra", "one ministry missing", now)
+        earlier = json.loads(copy[0]) if copy else {}
+        for key in errors:
+            stamp = (earlier.get("as_of") or {}).get(key)
+            part = (earlier.get("payloads") or {}).get(key)
+            limit = last_good.MAX_AGE_DAYS["advisories_extra"]
+            if part and stamp and now - datetime.fromisoformat(stamp) <= timedelta(days=limit):
+                result[key], as_of[key] = part, stamp
+                print(f"[advisories] {key}: failed, using the copy of {stamp[:10]}", flush=True)
+    version = "+".join(
+        k if k not in errors else f"{k} (copy of {as_of[k][:10]})" for k in sorted(result)
+    )
     return (
-        json.dumps({"payloads": result, "errors": errors}).encode(),
+        json.dumps({"payloads": result, "errors": errors, "as_of": as_of}).encode(),
         ax.CANADA_URL,
-        "+".join(sorted(result)),
+        version,
     )
 
 
@@ -1373,6 +1397,20 @@ def fetch_all(raw_dir: Path, reference_year: int | None = None) -> dict:
                         }
                         print(f"[fetch] {key}: failed, using {fields['version']}", flush=True)
                         continue
+                copy = last_good.load(_last_good_dir(raw_dir), key, error)
+                if copy:
+                    payload, fields = copy
+                    (raw_dir / filename).write_bytes(payload)
+                    manifest[key] = {
+                        "status": "ok",
+                        **fields,
+                        "bytes": len(payload),
+                        "file": filename,
+                        "seconds": round(time.monotonic() - started, 1),
+                        "errors": [error],
+                    }
+                    print(f"[fetch] {key}: failed, using {fields['version']}", flush=True)
+                    continue
                 manifest[key] = {
                     "status": "failed",
                     "errors": [error],
@@ -1395,5 +1433,6 @@ def fetch_all(raw_dir: Path, reference_year: int | None = None) -> dict:
                 "retrieved_at": datetime.now(UTC).isoformat(),
                 "errors": [],
             }
+            last_good.store(_last_good_dir(raw_dir), key, payload, manifest[key])
     (raw_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
     return manifest
