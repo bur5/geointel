@@ -509,3 +509,33 @@ def test_digest_reports_new_headlines_under_signs_that_stay_active():
     # An old headline (older than two days) is not news any more.
     stale = notify.build({}, None, signals("Старое", "2026-12-01"), history, today)
     assert stale is None
+
+
+def test_indicator_row_text_source_and_link_come_from_one_record():
+    signs = [
+        {
+            "key": "posture",
+            "lr": 1.6,
+            "strength": 0.5,
+            "value_ru": "слабая",
+            "value_en": "weak",
+            "source": "news: a.example",
+            "url": "https://a.example/1",
+            "country": "POL",
+        },
+        {
+            "key": "posture",
+            "lr": 1.6,
+            "value_ru": "сильная",
+            "value_en": "strong",
+            "source": "news: b.example",
+            "url": "https://b.example/2",
+            "country": "EST",
+        },
+    ]
+    row = scenarios.indicator_list(signs, None)[0]
+    assert row["value_en"] == row["value"] == "strong"
+    assert row["value_ru"] == "сильная"
+    assert row["source"] == "news: b.example"
+    assert row["url"] == "https://b.example/2"
+    assert row["countries"] == ["POL", "EST"]
