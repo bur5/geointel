@@ -38,13 +38,15 @@ def links(html: str) -> dict[str, str | None]:
     }
 
 
-CELLS_VERSION = 5  # 3: country-centroid events left out (1.18.1); 4: kept as "imprecise" rows;
+CELLS_VERSION = 6  # 6: events in international waters are marked "sea" (1.24.0);
+# 3: country-centroid events left out (1.18.1); 4: kept as "imprecise" rows;
 # 5: the monthly conflict model table (1.22.0)
 # GED where_prec: 1 exact place … 4 first-level region, 5 estimated region, 6 country,
 # 7 international waters or air space. Events of precision 6–7 carry the coordinates of the
 # country's centre, which piled every unlocated death in Ukraine into Cherkasy (72,885 in 12
 # months); they are not placed in any region.
 MAX_PRECISION = 5
+WATERS = 7
 STATE_BASED = 1  # 1 state-based, 2 non-state (e.g. cartels fighting each other), 3 one-sided
 
 
@@ -63,9 +65,10 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
         if year < min_year:
             continue
         try:
-            imprecise = int(row.get("where_prec") or 1) > MAX_PRECISION
+            precision = int(row.get("where_prec") or 1)
         except ValueError:
-            imprecise = False
+            precision = 1
+        imprecise = precision > MAX_PRECISION
         event_id = str(row.get("id") or "").strip()
         if seen is not None and event_id:
             if event_id in seen:
@@ -82,23 +85,53 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
         if imprecise:
             # Located only to the country: never placed in a region (1.18.1), but kept so
             # that the country total and the share of such events can be checked.
-            acc[(code, None, None, month, kind)] += deaths
+            acc[(code, None, None, month, kind, precision == WATERS)] += deaths
         else:
-            acc[(code, round(lat, 1), round(lon, 1), month, kind)] += deaths
+            acc[(code, round(lat, 1), round(lon, 1), month, kind, False)] += deaths
     out = []
-    for (c, la, lo, m, k), d in acc.items():
+    for (c, la, lo, m, k, sea), d in acc.items():
         row = {"iso3": c, "lat": la, "lon": lo, "month": m, "type": k, "deaths": round(d, 1)}
         if la is None:
             row["imprecise"] = True
+        if sea:
+            row["sea"] = True
         out.append(row)
     return out
 
 
+def mark_sea(items: Iterable[dict], at_sea) -> list[dict]:
+    """The same rows, those more than 12 nautical miles from land marked "sea". A ship sunk
+    off Sri Lanka is not fighting in Sri Lanka (4 March 2026)."""
+    known: dict[tuple, bool] = {}
+    out = []
+    for item in items:
+        if item.get("lat") is not None and not item.get("sea"):
+            place = (item["iso3"], item["lat"], item["lon"])
+            if place not in known:
+                known[place] = at_sea(*place)
+            if known[place]:
+                item = {**item, "sea": True}
+        out.append(item)
+    return out
+
+
+def home_state_months(items: Iterable[Mapping]) -> dict[str, dict[tuple[int, int], float]]:
+    """ISO3 -> (year, month) -> deaths in state-based fighting, events at sea left out."""
+    acc: dict[str, dict[tuple[int, int], float]] = defaultdict(lambda: defaultdict(float))
+    for item in items:
+        if item.get("sea") or int(item.get("type", STATE_BASED)) != STATE_BASED:
+            continue
+        month = (int(item["month"][:4]), int(item["month"][5:7]))
+        acc[item["iso3"]][month] += float(item["deaths"])
+    return {c: dict(v) for c, v in acc.items()}
+
+
 def country_totals(items: Iterable[Mapping], today: date) -> dict[str, dict[str, float]]:
     """iso3 -> deaths in the last 12 months (all events), those located only to the country,
-    and state-based ones (for the current intensity of a conflict)."""
+    and state-based ones (for the current intensity of a conflict). Deaths at sea are not on
+    the country's territory and are counted apart (``sea_12m``)."""
     out: dict[str, dict[str, float]] = defaultdict(
-        lambda: {"deaths_12m": 0.0, "imprecise": 0.0, "state_12m": 0.0}
+        lambda: {"deaths_12m": 0.0, "imprecise": 0.0, "state_12m": 0.0, "sea_12m": 0.0}
     )
     for item in items:
         y, m = int(item["month"][:4]), int(item["month"][5:7])
@@ -106,6 +139,9 @@ def country_totals(items: Iterable[Mapping], today: date) -> dict[str, dict[str,
         if age >= 12 or age < 0:
             continue
         deaths = float(item["deaths"])
+        if item.get("sea"):
+            out[item["iso3"]]["sea_12m"] += deaths
+            continue
         out[item["iso3"]]["deaths_12m"] += deaths
         if int(item.get("type", STATE_BASED)) == STATE_BASED:
             out[item["iso3"]]["state_12m"] += deaths
@@ -187,7 +223,7 @@ def region_levels(
         # Months back from the current one: 0..11 is twelve months, 0..2 three months
         # (the windows were one month too long before 1.10.0, Fable round 4 #6).
         age = (today.year - y) * 12 + today.month - m
-        if age >= 12 or age < 0 or item.get("imprecise"):
+        if age >= 12 or age < 0 or item.get("imprecise") or item.get("sea"):
             continue
         found = locate(item["iso3"], item["lat"], item["lon"])
         if not found:

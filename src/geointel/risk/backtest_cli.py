@@ -69,6 +69,37 @@ def _regional(cells: list, periods: dict) -> tuple[dict, dict]:
         return {}, {}
 
 
+def _fresh_fighting(cells: list, first_years: dict) -> dict | None:
+    """Fresh fighting at home on tuning and validation, events at sea left out."""
+    import httpx
+
+    from geointel.risk import backtest_base, backtest_danger
+    from geointel.risk.regions import URL, RegionIndex
+    from geointel.risk.sources import ucdp_ged
+
+    if not cells:
+        return None
+    try:
+        with httpx.Client(timeout=180, follow_redirects=True) as client:
+            index = RegionIndex.from_bytes(client.get(URL).content)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[backtest] fresh fighting failed: {type(exc).__name__} {exc}")
+        return None
+    rows = ucdp_ged.mark_sea(cells, index.at_sea)
+    sea: dict[str, float] = {}
+    for r in rows:
+        if r.get("sea"):
+            sea[r["iso3"]] = sea.get(r["iso3"], 0.0) + r["deaths"]
+    top = dict(sorted(sea.items(), key=lambda x: -x[1])[:15])
+    print(f"[backtest] deaths at sea since 1989 (not at home): {top}")
+    periods = {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
+    result = backtest_danger.check_fresh_fighting(
+        ucdp_ged.home_state_months(rows), first_years, periods
+    )
+    print(f"[backtest] fresh fighting: {result}")
+    return result
+
+
 def _months(
     raw_dir: Path, manifest: dict, histories: dict, events: list, ged_monthly: dict
 ) -> dict:
@@ -298,15 +329,7 @@ def run(out: Path, raw_dir: Path) -> int:
         commit = ""
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["danger_broad"] = _danger_broad(violence, wanted, first_years)
-    if ged_monthly:
-        from geointel.risk import backtest_danger
-
-        result["fresh_fighting"] = backtest_danger.check_fresh_fighting(
-            ged_monthly,
-            first_years,
-            {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"},
-        )
-        print(f"[backtest] fresh fighting: {result['fresh_fighting']}")
+    result["fresh_fighting"] = _fresh_fighting(ged_cells, first_years)
     result["group_labels"] = _group_labels(wanted, first_years, regime_series)
     if holdout:
         result["views_comparison"] = _views_comparison(ged_monthly, first_years)
