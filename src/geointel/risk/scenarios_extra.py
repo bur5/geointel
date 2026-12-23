@@ -249,26 +249,29 @@ VENEZUELA_GUYANA = Scenario(
         "Венесуэла претендует на Эссекибо — более двух третей территории Гайаны и часть "
         "нефтяного блока Stabroek. После отстранения Мадуро в январе 2026 года и.о. президента "
         "Делси Родригес сохраняет претензию и не признаёт юрисдикцию суда, но действует "
-        "дипломатически; решение Международного суда ожидается между ноябрём 2026 и "
-        "январём 2027 года — это момент повышенного риска. Оценка GeoIntel: около 3% в год."
+        "дипломатически; решение Международного суда ожидается в начале 2027 года (президент "
+        "Гайаны 10 декабря 2026 года: «точного времени нам не сообщили, ждём решения в самом "
+        "начале нового года») — это момент повышенного риска. Оценка GeoIntel: около 3% в год."
     ),
     expert_basis_en=(
         "Venezuela claims Essequibo — over two-thirds of Guyana and part of the Stabroek oil "
         "block. Since Maduro's removal in January 2026, acting President Delcy Rodríguez has "
         "kept the claim and rejects the court's jurisdiction, but by diplomatic means; the ICJ "
-        "ruling is expected between November 2026 and January 2027, a moment of higher risk. "
+        "ruling is expected in early 2027 (Guyana's president on 10 December 2026: 'we have not "
+        "been given an exact time, but we are expecting a very early ruling in the New Year'), "
+        "a moment of higher risk. "
         "GeoIntel judgement: about 3% a year."
     ),
     side_a=_t("VEN"),
     side_b=_t("GUY"),
     key_dates=(
         KeyDate(
-            "2026-11-15",
-            "2027-01-31",
+            "2027-01-01",
+            "2027-02-28",
             2.0,
-            "ожидается решение Международного суда ООН по Эссекибо",
-            "the ICJ ruling on Essequibo is expected",
-            "https://riotimesonline.com/essequibo-guyana-ali-unga-venezuela-icj-ruling-2026",
+            "ожидается решение Международного суда ООН по Эссекибо (начало 2027 года)",
+            "the ICJ ruling on Essequibo is expected (early 2027)",
+            "https://www.caribbeannationalweekly.com/posts/guyana-expects-early-2027-icj-ruling-on-essequibo-border-dispute",
         ),
     ),
     market_queries=("Venezuela Guyana", "Essequibo"),
