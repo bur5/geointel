@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from geointel.risk.sources import early, keywords, telegram
-from geointel.risk.warning_signs import make_sign
+from geointel.risk.warning_signs import _ru, make_sign
 
 KEYWORD_SIGNS = {
     "military": "kw_military",
@@ -207,7 +207,7 @@ def build(
             make_sign(
                 "currency_crash",
                 "active" if change["change30"] >= 0.15 else "normal",
-                f"{currency}: {change['change30'] * 100:+.1f}% к доллару за 30 дней "
+                f"{currency}: {_ru(change['change30'] * 100, '+.1f')}% к доллару за 30 дней "
                 "(рост = обесценивание)",
                 f"{currency}: {change['change30'] * 100:+.1f}% per dollar in 30 days (up = weaker)",
                 source="ExchangeRate-API",
@@ -232,7 +232,7 @@ def build(
             make_sign(
                 "food_price_spike",
                 "active" if active else "normal",
-                f"{item['date']}: изменение за месяц {change:+.1f}%"
+                f"{item['date']}: изменение за месяц {_ru(change, '+.1f')}%"
                 if change is not None
                 else f"{item['date']}: {alert}",
                 f"{item['date']}: 1-month change {change:+.1f}%"

@@ -100,7 +100,8 @@ function countryName(country: CountryEntry | undefined, fallback = ''): string {
   if (!country) return fallback;
   try {
     regionNames ??= new Intl.DisplayNames([lang], { type: 'region' });
-    return regionNames.of(country.iso2) ?? country.name;
+    // ICU writes "Конго - Киншаса" / "Congo - Kinshasa": a hyphen with spaces that can start a line.
+    return (regionNames.of(country.iso2) ?? country.name).replace(' - ', '\u00a0– ');
   } catch {
     return country.name;
   }
@@ -131,6 +132,15 @@ const labelOf = (key: string) => typeLabel(typeEntry(key));
 // Advice must never contradict the danger level: verdicts are floored by it (capped at 4).
 const dangerOf = (c: CountryEntry) => signalsData?.countries[c.iso3]?.danger;
 const floorLevel = (level: number, c: CountryEntry) => Math.max(level, Math.min(4, dangerOf(c)?.level ?? 1)) as 1 | 2 | 3 | 4;
+/** The range behind a yearly figure in "Why this level": the sign-adjusted one where signs moved it, else the base one. */
+function yearRangeOf(c: CountryEntry, risk: string, p12: number) {
+  const close = (v?: Probability) => !!v && Math.abs(v.p - p12) < 0.0015;
+  const adj = signalsData?.countries[c.iso3]?.adjusted?.[risk];
+  const adjusted = adj?.horizons?.['1y'];
+  if (close(adjusted)) return { low: adjusted!.low, high: adjusted!.high, signs: Math.abs(adj!.factor - 1) > 0.001 };
+  const base = c.risks[risk]?.horizons?.['1y'];
+  return close(base) ? { low: base!.low, high: base!.high, signs: false } : undefined;
+}
 /** Ongoing events as the danger level sees them: conflict intensity and humanitarian severity. */
 const ongoingOf = (c: CountryEntry): Ongoing => {
   const drivers = dangerOf(c)?.drivers ?? [];
@@ -720,6 +730,7 @@ const CP = {
     hidden: (h: string) => `На срок «${h}» не показываем: такой прогноз нельзя проверить.`,
     hiddenShort: (h: string) => `на срок «${h}» не показываем`,
     notYet: 'Пока не считаем',
+    offToday: 'Сегодня без оценки — источник данных не загрузился, вернётся со следующим обновлением',
     details: 'Подробно по каждому событию — в разделе «Все риски» ниже.',
     neighbours: 'Соседи и последствия',
     background: 'фоновый', elevated: 'повышенный',
@@ -749,6 +760,7 @@ const CP = {
     hidden: (h: string) => `Not shown for "${h}": such a forecast cannot be checked.`,
     hiddenShort: (h: string) => `not shown for "${h}"`,
     notYet: 'Not estimated yet',
+    offToday: 'No estimate today: the data source failed to load; back with the next update',
     details: 'Details for every event are in "All risks" below.',
     neighbours: 'Neighbours and knock-on effects',
     background: 'background', elevated: 'elevated',
@@ -822,7 +834,7 @@ function eventsSection(country: CountryEntry) {
   const mc = country.monthly_conflict;
   const monthCard = mc ? `<div class="card ev-card"><h3>${escape(lang === 'ru' ? 'Бои в ближайший месяц' : 'Fighting this month')}</h3>
     <span class="ev-sub">${escape(lang === 'ru' ? 'Хотя бы один погибший в боях с участием государства (внутренний конфликт или война с другой страной)' : 'At least one death in fighting involving a state (internal conflict or war with another country)')}: <b>${pct(mc.p)}</b> (${range(mc)})</span>
-    <span class="ev-sub muted-text small">${escape(lang === 'ru' ? `Помесячная модель, проверена на 2000–2020 годах. Основа — сколько людей погибло в боях за последние известные три месяца (UCDP): ${mc.deaths_m2_m4 || 'никого'}.` : `Monthly model, checked on 2000–2020. Based on battle deaths in the last three known months (UCDP): ${mc.deaths_m2_m4 || 'none'}.`)}</span></div>` : '';
+    <span class="ev-sub muted-text small">${escape(lang === 'ru' ? `Помесячная модель, проверена на 2000–2020 годах. Основа — сколько людей погибло в боях за последние известные три месяца (UCDP): ${mc.deaths_m2_m4 ? mc.deaths_m2_m4.toLocaleString('ru-RU') : 'никого'}.` : `Monthly model, checked on 2000–2020. Based on battle deaths in the last three known months (UCDP): ${mc.deaths_m2_m4 ? mc.deaths_m2_m4.toLocaleString('en-GB') : 'none'}.`)}</span></div>` : '';
   // Going on now: the continuation question, plus the humanitarian situation.
   const ongoing = types.filter((e) => risk(e).question === 'active_at_end').map((e) => {
     const r = risk(e);
@@ -852,7 +864,7 @@ function eventsSection(country: CountryEntry) {
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
     ${shown.map(row).join('')}
-    ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(typeLabel(e).toLowerCase())} ${pct(risk(e).horizons[h].p)}`).join(', ')}.</p>` : ''}</div>` : '';
+    ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(typeLabel(e).toLowerCase())} ${pct(risk(e).horizons[h].p)} (${range(risk(e).horizons[h])})`).join(', ')}.</p>` : ''}</div>` : '';
   // Shown as a group only.
   const grouped = types.filter((e) => risk(e).question === 'onset_within' && risk(e).display?.mode === 'group');
   const groupCell = (e: EventTypeEntry) => {
@@ -865,10 +877,15 @@ function eventsSection(country: CountryEntry) {
   const groupCard = grouped.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${c.groupTitle}</h3><span class="muted-text small">${c.groupHint}</span></div>
     <div class="ev-groups">${grouped.map(groupCell).join('')}</div><p class="muted-text small">${c.groupNote}</p></div>` : '';
   const missing = (snapshot?.event_types ?? []).filter((e) => !(e.available && country.risks[e.key]));
+  // A modelled type that is missing today lost its source (e.g. GDACS timed out): say so, not "not estimated yet".
+  const offToday = missing.filter((e) => e.modeled && !e.available);
+  const notYet = missing.filter((e) => !offToday.includes(e));
+  const typeList = (list: EventTypeEntry[]) => list.map((e) => escape(typeLabel(e).toLowerCase())).join(', ');
   return `<section class="events" id="events" aria-labelledby="ev-h">
     <div class="events-head"><div><h2 id="ev-h">${c.eventsTitle}</h2><p>${c.eventsLead}</p></div>${horizonSwitch()}</div>
     <div class="ev-grid">${nowCard}${monthCard}${warCards}${onsetCard}${groupCard}</div>
-    ${missing.length ? `<p class="muted-text small">${c.notYet}: ${missing.map((e) => escape(typeLabel(e).toLowerCase())).join(', ')}.</p>` : ''}
+    ${offToday.length ? `<p class="muted-text small">${c.offToday}: ${typeList(offToday)}.</p>` : ''}
+    ${notYet.length ? `<p class="muted-text small">${c.notYet}: ${typeList(notYet)}.</p>` : ''}
     <p class="muted-text small"><a href="#all-risks" data-jump="all-risks">${c.details}</a></p>
   </section>`;
 }
@@ -957,7 +974,7 @@ function countryPage() {
       ${country ? audienceTiles(country) : ''}
     </section>
     ${country ? sectionNav() : ''}
-    ${country && d ? `<div class="why-grid">${dangerWhy(d, lang, labelOf, pct, escape)}${ministriesCard(d, lang, escape)}</div>` : ''}
+    ${country && d ? `<div class="why-grid">${dangerWhy(d, lang, labelOf, pct, escape, (risk, p12) => yearRangeOf(country, risk, p12))}${ministriesCard(d, lang, escape)}</div>` : ''}
     ${country ? humanitarianCard(country.humanitarian_severity, lang, escape) : ''}
     <section class="section" id="regional" aria-live="polite"></section>
     ${country ? eventsSection(country) : ''}
@@ -1210,9 +1227,14 @@ function generalContext() {
 
 function methodPage() {
   if (!snapshot) return '';
+  // A failed source: when it last loaded (signals.json keeps it), so the gap is visible.
+  const lastOk = (key: string) => {
+    const when = signalsData?.freshness?.[key]?.last_ok;
+    return when ? `<small>${escape(t().lastOk)} ${formatDate(when)}</small>` : '';
+  };
   const sources = snapshot.sources.map((s) => `<tr><th scope="row">${escape(s.name)}</th>
     <td><span class="status ${s.status}">${s.status === 'ok' ? t().ok : t().failed}</span></td>
-    <td>${s.version ? escape(t().version + ' ' + s.version) : ''}${s.retrieved_at ? '<br><small>' + formatDate(s.retrieved_at) + '</small>' : ''}</td></tr>`).join('');
+    <td>${s.version ? escape(t().version + ' ' + s.version) : ''}${s.retrieved_at ? '<br><small>' + formatDate(s.retrieved_at) + '</small>' : ''}${s.status !== 'ok' ? lastOk(s.key) : ''}</td></tr>`).join('');
   const types = snapshot.event_types.map((e) => `<tr><th scope="row">${escape(typeLabel(e))}</th>
     <td><span class="status ${e.available ? 'ok' : e.modeled ? 'failed' : 'pending'}">${!e.modeled ? t().inProgress : e.available ? t().ok : t().failed}</span></td>
     <td>${e.data_window ? `${t().window} ${e.data_window[0]}–${e.data_window[1]}` : ''}<br><small>${escape(lang === 'ru' ? e.resolution_ru : e.resolution_en)}</small></td></tr>`).join('');
@@ -1242,6 +1264,11 @@ function render() {
   document.documentElement.lang = lang;
   regionNames = undefined;
   const label = (key: Page) => t()[pages.find(([k]) => k === key)![1]];
+  // Tab title and skip link follow the language and the page (they were fixed Russian in index.html).
+  const where = page === 'country' && snapshot ? countryName(byIso().get(selected), selected) : page === 'overview' ? '' : label(page);
+  document.title = `${where ? where + ' — ' : ''}GeoIntel${lang === 'ru' ? ' — карта геополитических рисков' : ' — geopolitical risk map'}`;
+  const skip = document.querySelector<HTMLAnchorElement>('a.skip');
+  if (skip) skip.textContent = lang === 'ru' ? 'Перейти к содержимому' : 'Skip to content';
   const inMore = MORE_NAV.includes(page);
   root.innerHTML = `<header class="topbar">${skyLayer()}${garland()}
       <a class="brand" href="#overview" aria-label="${t().brand}">${brandHat()}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><path d="M2 12h20"/></svg><span>${t().brand}</span></a>
@@ -1508,7 +1535,7 @@ async function start() {
     void loadHazards().then((data) => { hazardsData = data; if (currentPage() === 'overview') render(); });
     void loadScenarios().then((data) => { scenariosData = data; if (['scenarios', 'country', 'lenses', 'accuracy'].includes(currentPage())) render(); });
     void loadLinks().then((data) => { linksData = data; if (['migration', 'country', 'overview'].includes(currentPage())) render(); });
-    void loadSignals().then((data) => { signalsData = data; rememberDanger(); if (['signals', 'country', 'overview', 'accuracy'].includes(currentPage())) render(); });
+    void loadSignals().then((data) => { signalsData = data; rememberDanger(); if (['signals', 'country', 'overview', 'accuracy', 'method'].includes(currentPage())) render(); });
     void loadBacktest().then((data) => { backtestData = data; if (currentPage() === 'accuracy') render(); });
     void loadRealBacktest().then((data) => { realBacktestData = data; if (currentPage() === 'accuracy') render(); });
     void loadAccuracy().then((data) => { accuracyData = data; if (currentPage() === 'accuracy') render(); });
