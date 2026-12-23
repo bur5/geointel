@@ -1103,6 +1103,122 @@ JOURNAL: tuple[Entry, ...] = tuple(
             "hormuz_reopening",
             0.5,  # attribution assessed as likely, not confirmed
         ),
+        # Week to 2026-12-21
+        _e(
+            "2026-12-17",
+            "ROU",
+            "hybrid",
+            "Минобороны Румынии заявило, что сорвало серию диверсий, координировавшихся из "
+            "России: разведку авиабазы НАТО Михаил-Когэлничану и поджоги на заводах "
+            "взрывчатки, дронов и объектах энергетики.",
+            "Romania's defence ministry said it foiled a series of sabotage plots coordinated "
+            "from Russia: scouting of the NATO air base at Mihail Kogalniceanu and arson at "
+            "explosives, drone and energy sites.",
+            "Associated Press (CP24)",
+            "https://www.cp24.com/news/world/2026/12/17/romania-says-it-foiled-russian-sabotage-plots-targeting-its-defence-and-energy-sectors/",
+            "RUS",
+            "russia_nato",
+        ),
+        _e(
+            "2026-12-17",
+            "POL",
+            "cyber",
+            "Атака вымогателей остановила колонки и оплату на заправках Orlen в Польше, Литве "
+            "и Чехии, у Tauron возможна утечка данных; министр энергетики считает вероятным "
+            "след России, министр цифровизации называет это неподтверждённым.",
+            "A ransomware attack halted pumps and payments at Orlen petrol stations in Poland, "
+            "Lithuania and Czechia and Tauron reported possible data theft; the energy minister "
+            "says Russia is the likely culprit, the digital minister says this is unconfirmed.",
+            "Notes from Poland",
+            "https://notesfrompoland.com/2026/12/18/polish-state-energy-firms-orlen-and-tauron-hit-by-cyberattacks/",
+            "RUS",
+            "russia_nato",
+            0.5,  # attribution not confirmed
+        ),
+    ]
+    + [
+        _e(
+            "2026-12-17",
+            c,
+            "rhetoric",
+            "Министр обороны России Белоусов на коллегии с Путиным заявил, что НАТО готовится "
+            "к большой войне против России к 2030 году и планирует блокаду и вторжение в "
+            "Калининградскую область.",
+            "Russian Defence Minister Belousov told a board meeting attended by Putin that NATO "
+            "is preparing for a large war against Russia around 2030 and plans a blockade and "
+            "invasion of the Kaliningrad region.",
+            "Meduza",
+            "https://meduza.io/en/news/2026/12/17/russian-defense-minister-belousov-says-nato-aims-to-inflict-strategic-defeat-on-moscow-around-2030",
+            "RUS",
+            "russia_nato",
+            0.5,  # official rhetoric, no matching physical sign yet
+        )
+        for c in ("LTU", "POL")
+    ]
+    + [
+        _e(
+            "2026-12-20",
+            "ISR",
+            "unrest",
+            "Крупнейший протест против правительства Эйзенкота в Тель-Авиве (7–8 тыс. человек "
+            "по оценке AFP) перекрыл шоссе; пострадали 43 полицейских, задержаны 45 человек.",
+            "The largest protest yet against the Eisenkot government in Tel Aviv (7,000–8,000 "
+            "people by AFP's estimate) blocked the highway; 43 officers were hurt and 45 people "
+            "arrested.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/20/thousands-join-israels-biggest-protest-yet-against-new-government",
+        ),
+        _e(
+            "2026-12-20",
+            "LBN",
+            "unrest",
+            "Около 200 тыс. сторонников «Хезболлы» вышли на митинг против правительства в "
+            "Бейруте; после митинга в стрельбе у суннитского квартала погибли двое.",
+            "About 200,000 Hezbollah supporters rallied against the government in Beirut; after "
+            "the rally two people were killed in a shooting near a Sunni-majority district.",
+            "The Times of Israel (Reuters)",
+            "https://www.timesofisrael.com/at-mass-beirut-rally-hezbollah-chief-says-protest-against-government-has-no-limits/",
+        ),
+        _e(
+            "2026-12-15",
+            "SAU",
+            "hybrid",
+            "Саудовская сторона сообщила о перехвате баллистической ракеты, летевшей на "
+            "Эр-Рияд, и шести беспилотников; хуситы заявили о шести атаках на объекты "
+            "королевства.",
+            "Saudi authorities reported intercepting a ballistic missile aimed at Riyadh and six "
+            "drones; the Houthis claimed six attacks on targets in the kingdom.",
+            "Khaleej Times",
+            "https://www.khaleejtimes.com/gulf/saudi-arabia-houthi-missile-drone-attacks-december-15",
+        ),
+        _e(
+            "2026-12-16",
+            "SAU",
+            "hybrid",
+            "Удар хуситов по электростанции в провинции Джизан нарушил её работу без "
+            "пострадавших; 16–17 декабря ПВО перехватила над Эр-Риядом две ракеты и два дрона.",
+            "A Houthi strike on a power plant in Jizan province disrupted operations without "
+            "casualties; on 16–17 December air defences intercepted two missiles and two drones "
+            "over Riyadh.",
+            "Critical Threats (AEI) / ISW, Iran Update",
+            "https://www.criticalthreats.org/analysis/iran-update-december-17-2026",
+        ),
+        _e(
+            "2026-12-19",
+            "OMN",
+            "hybrid",
+            "КСИР заявил, что два танкера подорвались на морских минах к востоку от Ормузского "
+            "пролива севернее Хасаба (Оман), и пригрозил «решительными мерами» за перевалку "
+            "нефти с судна на судно.",
+            "The IRGC said two tankers hit naval mines east of the Strait of Hormuz north of "
+            "Khasab, Oman, and threatened 'decisive measures' against ship-to-ship oil "
+            "transfers.",
+            "Middle East Eye (IRNA)",
+            "https://www.middleeasteye.net/live-blog/live-blog-update/irgc-says-ship-ship-transfers-face-decisive-measures-two-tankers-hit",
+            "IRN",
+            "hormuz_reopening",
+            0.5,  # IRGC claim, not independently confirmed
+        ),
     ]
 )
 
