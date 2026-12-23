@@ -148,7 +148,7 @@ function seriesChart(ctx: ViewContext, acc: AccuracyFile, scen: Map<string, Scen
     const last = pts[pts.length - 1].p1y, first = pts[0].p1y;
     return `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? t?.title_ru : t?.title_en) ?? k)}</th>
       <td><svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${path}" class="bt-year"/></svg></td>
-      <td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? `${scenarioWord(first, ctx.lang)} → ${scenarioWord(last, ctx.lang)}` : `${ctx.pct(first)} → ${ctx.pct(last)}`}</td></tr>`;
+      <td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? (scenarioWord(first, ctx.lang) === scenarioWord(last, ctx.lang) ? scenarioWord(last, ctx.lang) : `${scenarioWord(first, ctx.lang)} → ${scenarioWord(last, ctx.lang)}`) : `${ctx.pct(first)} → ${ctx.pct(last)}`}</td></tr>`;
   }).join('');
   return `<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
 }
