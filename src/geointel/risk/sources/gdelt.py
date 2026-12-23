@@ -175,6 +175,11 @@ def dyad_trend(days: Mapping[str, dict], pairs: Iterable[tuple[str, str]], today
             else:
                 base += n
                 base_days += 1
+        # Days store only non-zero dyad counts, so a pair added to the watch list later has no
+        # record in the older cached days. Zero events in the whole baseline but events now is
+        # read as "baseline unknown", not as a norm of 0 (RUS-UKR showed 1,548 vs "0.0").
+        if base == 0 and recent > 0:
+            continue
         if base_days >= MIN_BASELINE:
             expected = base / base_days * 30
             result[f"{a}-{b}"] = {

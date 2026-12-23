@@ -239,3 +239,19 @@ def test_backtest_rises_before_the_invasion():
     assert last["date"] == "2022-02-23" and last["p1m"] > 0.15
     autumn = max(p["p1y"] for d, p in points.items() if "2021-08" <= d < "2021-10")
     assert first["p1y"] < autumn < last["p1y"]
+
+
+def test_dyad_trend_unknown_baseline_is_not_zero():
+    # A pair added to the watch list later has no record in older days: the baseline is
+    # unknown, so no trend is published (a "normal 0.0" would fake a huge rise).
+    days = {}
+    for i in range(1, 100):
+        day = (TODAY - timedelta(days=i)).isoformat()
+        dyads = {"CHN>TWN": 3}
+        if i <= 15:
+            dyads["RUS>UKR"] = 50
+        days[day] = {"countries": {}, "dyads": dyads}
+    trend = gdelt.dyad_trend(days, [("CHN", "TWN"), ("RUS", "UKR"), ("ARM", "AZE")], TODAY)
+    assert "RUS-UKR" not in trend
+    assert trend["CHN-TWN"]["expected"] == 90.0
+    assert trend["ARM-AZE"] == {"recent": 0, "expected": 0.0, "ratio": 1.0}
