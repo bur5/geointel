@@ -292,6 +292,29 @@ fighting. The rule, fixed before any code or run:
   the 250+ step is dropped and the check repeated once; if it still fails, the rule is not
   adopted and the change log says so. Decision (b) stands either way (already decided).
 
+## Fresh fighting at home (written 2026-12-23, before any code or run)
+
+The country level learns about a conflict from the UCDP yearly release, which appears in the
+middle of the next year. A conflict that starts in between is not seen: on 23 December 2026
+Saudi Arabia had model level 1 with 25+ battle deaths on its territory in the last known
+months, while its Asir region was at level 4.
+
+- **Proposed rule.** 25 or more deaths in state-based fighting (UCDP type 1) on the country's
+  own territory in the last 12 known months (GED and Candidate) give the country at least
+  level 3. It never gives level 4 and never lowers a level.
+- **Rows.** Every country-month 2000-2020. A row is issued at the start of month *m* with GED
+  months up to *m* - 2. The yearly release known then: year *Y* - 1 from July, *Y* - 2 before.
+  Fresh fighting: 25+ deaths in months *m* - 13 .. *m* - 2 and fewer than 25 in the known
+  yearly release. Compared with: quiet (both under 25) and known conflict (yearly release
+  25-999).
+- **Truth.** 25+ deaths in state-based fighting at home in months *m* .. *m* + 11.
+- **Decision (one run, tuning and validation, control period closed).** The site's own band for
+  level 3 starts at a 5% chance in 12 months. The rule is adopted if, in both periods, the
+  share for fresh fighting has its lower 95% bound (resampling countries) at or above 5% and at
+  or above the share of the quiet rows. Otherwise the rule is not built. The limit of 25 deaths
+  is the UCDP definition of a conflict and is not tuned.
+- **Known weakness.** GED yearly data are cleaner than the Candidate data used live.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
