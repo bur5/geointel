@@ -314,6 +314,14 @@ months, while its Asir region was at level 4.
   or above the share of the quiet rows. Otherwise the rule is not built. The limit of 25 deaths
   is the UCDP definition of a conflict and is not tuned.
 - **Known weakness.** GED yearly data are cleaner than the Candidate data used live.
+- **Clarification (written 2026-12-23 after the first run and the first live preview, before
+  the second run).** The preview raised Sri Lanka: a US submarine sank an Iranian frigate in
+  international waters off its coast on 4 March 2026 and GED lists the dead under Sri Lanka.
+  The rule says "on the country's own territory", so events at sea do not count: GED precision
+  7 (international waters), or coordinates more than 0.2 degrees (12 nautical miles, the limit
+  of territorial waters) from any land. The same applies to deaths by region and to other
+  violence. The check is repeated once with this definition and the same decision rule; the
+  distance is a legal limit and is not tuned.
 
 ## Log
 - 2026-11-27: rules written; no run yet.
