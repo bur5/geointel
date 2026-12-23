@@ -241,6 +241,19 @@ CATALOGUE: tuple[Scenario, ...] = (
         exposures=_BALTIC_FRONT,
         warnings=(
             Warning(
+                "2026-12-14",
+                "UK Joint Intelligence Committee assessment, declassified by the Ministry of "
+                "Defence (reported by AP via ABC News)",
+                "https://abcnews.com/International/wireStory/russia-escalate-attacks-ukraine-avoid-war-nato-uk-138898979",
+                0,
+                "Объединённый разведкомитет Великобритании: Россия «почти наверняка» не хочет "
+                "войны с НАТО, но в 2027 году, вероятно, усилит войну против Украины и "
+                "гибридные атаки в Европе, ниже порога войны.",
+                "UK Joint Intelligence Committee: Russia 'almost certainly' does not want war "
+                "with NATO, but in 2027 it is likely to escalate its war against Ukraine and its "
+                "hybrid attacks in Europe, below the threshold of war.",
+            ),
+            Warning(
                 "2026-10-05",
                 "Martin Jäger, President of the German BND (reported by CP24/Reuters)",
                 "https://www.cp24.com/news/world/2026/10/05/germany-at-risk-of-violent-conflict-with-russia-intelligence-chief-says/",
@@ -434,6 +447,18 @@ CATALOGUE: tuple[Scenario, ...] = (
             ),
         ),
         warnings=(
+            Warning(
+                "2026-12-12",
+                "Al Jazeera",
+                "https://www.aljazeera.com/news/2026/12/12/russia-ukraine-agree-holiday-ceasefire-will-it-hold",
+                -1,
+                "После звонков Трампа Путину и Зеленскому Россия и Украина согласились на "
+                "праздничные перемирия 31 декабря – 2 января и 6–8 января; Кремль сообщил, что "
+                "обмен 1702 на 1702 пленных предварительно пройдёт 15–16 декабря.",
+                "After Trump's calls with Putin and Zelensky, Russia and Ukraine agreed holiday "
+                "truces on 31 December – 2 January and 6–8 January; the Kremlin said the "
+                "1,702-for-1,702 prisoner exchange would tentatively take place on 15–16 December.",
+            ),
             Warning(
                 "2026-11-11",
                 "Jamestown Foundation, Eurasia Daily Monitor",
