@@ -53,3 +53,15 @@ def test_international_waters_are_marked_when_read():
     )
     rows = ucdp_ged.cells(text, 2025)
     assert sorted((r["deaths"], bool(r.get("sea"))) for r in rows) == [(3.0, False), (104.0, True)]
+
+
+def test_a_sourced_correction_applies_only_to_its_event():
+    rows = [
+        {"iso3": "LKA", "lat": 6.5, "lon": 80.5, "month": "2026-03", "type": 1, "deaths": 104},
+        {"iso3": "LKA", "lat": 6.5, "lon": 80.5, "month": "2026-03", "type": 1, "deaths": 5},
+        {"iso3": "LKA", "lat": 6.5, "lon": 80.5, "month": "2026-05", "type": 1, "deaths": 90},
+        {"iso3": "IND", "lat": 9.5, "lon": 78.5, "month": "2026-03", "type": 1, "deaths": 90},
+    ]
+    marked = ucdp_ged.mark_sea(rows, INDEX.at_sea)
+    assert [bool(r.get("sea")) for r in marked] == [True, False, False, False]
+    assert all(source.startswith("https://") for *_x, source in ucdp_ged.AT_SEA_BY_SOURCE)

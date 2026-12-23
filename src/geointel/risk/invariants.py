@@ -38,14 +38,18 @@ LEVEL_JUMP = 10
 
 
 def moved_levels(signals: Mapping, previous: Mapping | None) -> list[str]:
-    """Countries whose map colour differs from the previous run: "SAU 3→4"."""
+    """Countries whose map colour differs from the previous run: "SAU 3→4 (why)"."""
     earlier = (previous or {}).get("countries") or {}
     out = []
     for code, entry in sorted((signals.get("countries") or {}).items()):
         now = (entry.get("danger") or {}).get("map_level")
         before = ((earlier.get(code) or {}).get("danger") or {}).get("map_level")
         if now and before and now != before:
-            out.append(f"{code} {before}→{now}")
+            danger = entry["danger"]
+            why = danger.get("map_by") or "?"
+            if why == "model" and danger.get("drivers"):
+                why = danger["drivers"][0].get("risk", why)
+            out.append(f"{code} {before}→{now} ({why})")
     return out
 
 
@@ -195,7 +199,7 @@ def check(
         True,
         0,
         moved if same_model and len(moved) >= LEVEL_JUMP else [],
-        f"{len(moved)} map colours changed since yesterday with the same model",
+        f"{len(moved)} map colours differ from the previous run",
     )
     return out
 

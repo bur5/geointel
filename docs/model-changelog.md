@@ -6,10 +6,19 @@ Every change that can move a published probability gets a new `MODEL_VERSION`
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.
-- Rule written before the run (`docs/backtest-rules.md`), time machine run 51438004626, control
+- Rule written before the run (`docs/backtest-rules.md`), time machine run 51450995386, control
   period closed. Share with 25+ more deaths in the next 12 months, fresh fighting against quiet
-  countries: 51% (40–61%) against 2.3% on 2000–2015; 62% (46–79%) against 1.6% on 2016–2020.
-- On the data of 23 December one country changes: Saudi Arabia, model level 1 → 3.
+  countries: 52% (41–62%) against 2.4% on 2000–2015; 62% (46–79%) against 1.6% on 2016–2020.
+- **Events at sea are not fighting at home.** GED events in international waters, or more than
+  12 nautical miles from any land, no longer count for the country, its regions or other
+  violence. One event is corrected by hand with a source: the Iranian frigate sunk off Sri Lanka
+  on 4 March 2026, which GED places next to Colombo (Colombo stood at level 3 because of it).
+- On the data of 23 December the model level rises in Saudi Arabia (1 → 3; the map already
+  showed 3 from the ministries) and Ghana (2 → 3). Lebanon, Chad, Mexico and Venezuela also meet
+  the rule but were at 3 already.
+- Known gaps: large lakes far from the shore count as sea (Lake Chad, Tanganyika: 154 deaths
+  since 1989). 1,000+ battle deaths at home without a yearly record still give 3, not 4
+  (Lebanon, about 4,600 in 12 months): the next rule to write and check.
 
 ## 1.23.0 (2026-12-10): fewer false alarms from news signs
 Site audit of 10 December (finding B2): "Putin's special envoy uses AI to prepare a deal with

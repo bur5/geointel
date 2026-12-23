@@ -99,6 +99,21 @@ def cells(text: str, min_year: int, seen: set | None = None) -> list[dict]:
     return out
 
 
+# Events GED places on or next to land although public sources put them in international
+# waters: (iso3, month, at least this many deaths in one cell, source). Added by hand, one by
+# one, with a source; never to change a level that looks wrong for another reason.
+AT_SEA_BY_SOURCE: tuple[tuple[str, str, float, str], ...] = (
+    # The Iranian frigate IRIS Dena, sunk by a US submarine about 40 nautical miles off Galle.
+    (
+        "LKA",
+        "2026-03",
+        80.0,
+        "https://www.aljazeera.com/news/2026/3/4/"
+        "at-least-100-missing-after-iranian-military-ship-sinks-off-sri-lanka-coast",
+    ),
+)
+
+
 def mark_sea(items: Iterable[dict], at_sea) -> list[dict]:
     """The same rows, those more than 12 nautical miles from land marked "sea". A ship sunk
     off Sri Lanka is not fighting in Sri Lanka (4 March 2026)."""
@@ -109,7 +124,10 @@ def mark_sea(items: Iterable[dict], at_sea) -> list[dict]:
             place = (item["iso3"], item["lat"], item["lon"])
             if place not in known:
                 known[place] = at_sea(*place)
-            if known[place]:
+            if known[place] or any(
+                item["iso3"] == iso3 and item["month"] == month and item["deaths"] >= deaths
+                for iso3, month, deaths, _source in AT_SEA_BY_SOURCE
+            ):
                 item = {**item, "sea": True}
         out.append(item)
     return out

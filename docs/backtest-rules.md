@@ -513,3 +513,9 @@ months, while its Asir region was at level 4.
   countries: tuning quiet 2.3% (1.7–3.1%), **fresh 51% (40–61%)**, known minor conflict 74%
   (64–81%), known war 89%; validation quiet 1.6% (0.9–2.6%), **fresh 62% (46–79%)**, known
   minor 80% (70–89%), known war 98%. Both lower bounds are far above 5%: **adopted** (1.24.0).
+- 2026-12-23, **fresh fighting at home, second run with events at sea left out** (branch
+  model/fresh-fighting, run 51450995386; tuning and validation only). Tuning: quiet 2.4%
+  (1.7–3.1%), **fresh 52% (41–62%)**, known minor 74%, known war 89%; validation: quiet 1.6%,
+  **fresh 62% (46–79%)**, known minor 80%, known war 98%. The rule stands: **adopted** (1.24.0).
+  The geometry did not catch the Sri Lankan case (GED places it next to the coast); it is
+  corrected by hand with a source (`AT_SEA_BY_SOURCE`), and the rule itself was not changed.
