@@ -76,10 +76,13 @@ def load_histories(
         hazard_events.extend(usgs.events(text))
 
     def gdacs_alerts(path: Path) -> None:
-        features = json.loads(path.read_text()).get("features", [])
+        payload = json.loads(path.read_text())
+        features = payload.get("features", [])
         extras["hazard_alerts"] = gdacs.current_alerts(features, datetime.now(UTC).date())
         events = gdacs.normalize_all(features)
-        histories.update(gdacs.histories(events, reference_year))
+        # A last-good snapshot (source down today) is labelled with its date and lowers
+        # confidence; see docs/gdacs-fallback.md.
+        histories.update(gdacs.histories(events, reference_year, payload.get("fallback")))
         hazard_events.extend(events)
 
     def tsunamis(path: Path) -> None:
@@ -338,6 +341,7 @@ def load_histories(
                 "retrieved_at": info.get("retrieved_at"),
                 "status": "failed" if error else "ok",
                 "error": error,
+                **({"fallback": info["fallback"]} if info.get("fallback") and not error else {}),
             }
         )
     return histories, sources, hazard_events

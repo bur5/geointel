@@ -93,8 +93,17 @@ def normalize_all(features: Iterable[Mapping]) -> list[dict]:
     return list(seen.values())
 
 
-def histories(events: list[dict], reference_year: int) -> dict[EventType, TypeHistory]:
+def histories(
+    events: list[dict], reference_year: int, fallback: Mapping | None = None
+) -> dict[EventType, TypeHistory]:
+    """Per-hazard histories. ``fallback`` (set when today's download failed and the last good
+    snapshot is used) is kept in the metadata and named in the source line."""
     end_year = reference_year - 1
+    source = SOURCE
+    metadata: dict = {}
+    if fallback:
+        source = f"{SOURCE} ({fallback.get('note_ru')} / {fallback.get('note_en')})"
+        metadata = {"fallback": dict(fallback)}
     result = {}
     for hazard, event_type in HAZARDS.items():
         data: dict[str, set[int]] = defaultdict(set)
@@ -111,13 +120,14 @@ def histories(events: list[dict], reference_year: int) -> dict[EventType, TypeHi
                 data[code].add(event["year"])
         result[event_type] = TypeHistory(
             event_type=event_type,
-            source=SOURCE,
+            source=source,
             start_year=FIRST_YEAR[hazard],
             end_year=end_year,
             years_with_event={k: frozenset(v) for k, v in data.items()},
             half_life_years=None,
             unresolved_labels=unresolved,
             records=records,
+            metadata=metadata,
         )
     return result
 

@@ -157,6 +157,10 @@ def apply_cluster(snapshot: dict, key: str, k: float) -> int:
     return changed
 
 
+def _lower_confidence(label: str) -> str:
+    return {"high": "medium", "medium": "low"}.get(label, label)
+
+
 def build_snapshot(
     histories: Mapping[EventType, TypeHistory | None],
     sources: list[dict],
@@ -188,6 +192,9 @@ def build_snapshot(
                 records=history.records,
                 unresolved_labels=history.unresolved_labels,
             )
+            fallback = (history.metadata or {}).get("fallback")
+            if fallback:
+                entry["fallback"] = fallback
             groups = None
             world_cap = None
             # 10-year forecasts are shown only for natural hazards, whose yearly rate is
@@ -214,7 +221,10 @@ def build_snapshot(
                     "question": item.question.value,
                     "active": item.active,
                     "state_as_of": item.state_as_of,
-                    "confidence": item.confidence,
+                    # Last-good snapshot instead of today's data: one step less confident.
+                    "confidence": _lower_confidence(item.confidence)
+                    if fallback
+                    else item.confidence,
                     "horizons": {
                         key: {"p": _round(v.p), "low": _round(v.low), "high": _round(v.high)}
                         for key, v in item.horizons.items()
