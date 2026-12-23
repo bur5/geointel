@@ -14,6 +14,8 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 
+from geointel.risk.news_rules import ESCALATION_WORDS, NEGOTIATION
+
 # category -> phrase stems (matched at a word start, case-insensitive)
 CATEGORIES: dict[str, tuple[str, ...]] = {
     "military": (
@@ -292,8 +294,20 @@ _NAMES = re.compile(
 _NOT_NIGER = ("nigeria", "нигери", "нігері")
 
 
+# Posts about talks, deals or a ceasefire mention troops, evacuations and borders without
+# being signs of preparation for war (1.23.0, site audit 2026-12-10).
+ESCALATION_CATEGORIES = frozenset({"military", "emergency"})
+
+
 def categories(text: str) -> set[str]:
-    return {k for k, p in _PATTERNS.items() if p.search(text)}
+    found = {k for k, p in _PATTERNS.items() if p.search(text)}
+    if (
+        found & ESCALATION_CATEGORIES
+        and NEGOTIATION.search(text)
+        and not ESCALATION_WORDS.search(text)
+    ):
+        found -= ESCALATION_CATEGORIES
+    return found
 
 
 def countries(text: str) -> set[str]:

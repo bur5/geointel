@@ -3,6 +3,27 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.23.0 (2026-12-10): fewer false alarms from news signs
+Site audit of 10 December (finding B2): "Putin's special envoy uses AI to prepare a deal with
+Ukraine" was classified as "embassy evacuations" (last stage, LR 4) and, pooled with two
+unrelated stories (an ambassador summoned, a border closed), counted as confirmed by three
+outlets; Russia's internal-conflict probability rose from 22% to 33%. New rules
+(`src/geointel/risk/news_rules.py`), applied to new headlines and to the 30-day cache:
+- **Context.** Last-stage signs (embassy evacuations, airspace closures, field hospitals,
+  removed markings) need their own words in the headline (EN, RU, UK, FR, ES/PT/IT, DE and a
+  few more). Headlines about talks, deals or a ceasefire give no sign of war preparation unless
+  they also report violence or a threat. Telegram keyword counts ignore troop and evacuation
+  words in posts about talks.
+- **Duplicates.** Links are compared without tracking parameters, port and `www.`; near-identical
+  headlines within three days are one story. `reports` counts stories, `outlets` outlets.
+- **Corroboration.** A last-stage sign from the news counts only with two independent outlets or
+  an official source (government, UN, NATO, EU, OSCE). Otherwise it is shown as "awaiting
+  confirmation" (status `normal`, `unconfirmed: true`) and moves no probability or alert level.
+  Each news sign carries `confidence`: low (one outlet), medium (two or more), high (official).
+- Replay on the 10 December data: Russia internal conflict 1 year 33% → 20% (base 22%; the
+  remaining signs include de-escalation); 25 of 689 cached entries dropped; alert level yellow →
+  green in BIH, CHN, DNK, EST, LVA, PRK, SAU (approximate replay without the persistence step).
+
 ## 1.22.1 (2026-12-09): the monthly model on its own line
 - 1.22.0 put the monthly model in place of the 1-month number of internal conflict. Its event
   is any death in state-based fighting, internal or interstate, so Ukraine read "internal
