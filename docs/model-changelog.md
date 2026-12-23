@@ -3,6 +3,16 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## Pipeline, 2026-12-10 (no model change): Telegram digest at one fixed time
+- **One send a day at 17:00 UTC** (09:00 in Los Angeles / Tijuana in winter, 10:00 in summer).
+  The retries at 13:00–16:00 UTC made the arrival time drift by hours and on 10 December sent
+  the previous day's digest at 16:00 (the run finished at 17:30). The Worker now sends at one
+  time only: today's digest; or yesterday's if it arrived after yesterday's send (with a note),
+  so each digest is sent exactly once; or a short "данные не обновились" note when the digest
+  was already sent or is older than 36 hours. `digest.json` carries `generated_at`.
+  How to change the time: `docs/telegram-digest.md`. Logic in `worker/morning.mjs`, with tests
+  run in CI.
+
 ## 1.23.0 (2026-12-10): fewer false alarms from news signs
 Site audit of 10 December (finding B2): "Putin's special envoy uses AI to prepare a deal with
 Ukraine" was classified as "embassy evacuations" (last stage, LR 4) and, pooled with two

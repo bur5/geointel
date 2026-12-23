@@ -1,8 +1,8 @@
 name: Risk snapshot
 
 on:
-  # Daily data run early, so the morning digest is ready before the Worker sends it at
-  # 13:00 UTC (2026-12-05). GitHub delays or drops scheduled runs at busy times, so a second slot
+  # Daily data run early, so the digest is ready before the Worker sends it at the fixed time
+  # (17:00 UTC since 2026-12-10, see docs/telegram-digest.md). GitHub delays or drops scheduled runs at busy times, so a second slot
   # catches up; it stops at once if today's snapshot is already published.
   schedule:
     - cron: "17 2 * * *" # daily, 02:17 UTC
@@ -124,8 +124,9 @@ jobs:
           python -m geointel.risk build --raw-dir data/raw --out data/site/risk.json $prev
           python -m geointel.risk accuracy --history-dir data/history --today data/site/scenarios.json --out data/site/accuracy.json
 
-      # The digest is built here and published to risk-data; the Cloudflare Worker sends it
-      # every morning at 13:00 UTC (2026-12-05). A manual run with send_digest=true sends at once.
+      # The digest is built here and published to risk-data; only the Cloudflare Worker sends it,
+      # once a day at a fixed time (docs/telegram-digest.md), so scheduled runs never send.
+      # A manual run with send_digest=true sends at once (in addition to the Worker's send).
       - name: Telegram digest (built every day; sent by the Worker at a fixed time)
         if: github.ref == 'refs/heads/main' && github.event_name != 'push'
         continue-on-error: true
