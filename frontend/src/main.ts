@@ -20,6 +20,7 @@ import { mountAssistant, openAssistant, refreshAssistant } from './assistant';
 import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer, themeFade, toggleMotion } from './motion';
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
+import { ALIASES, SHORT_RU } from './aliases';
 import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
 import { applyTheme, currentTheme, picker, pins, searchBox, setTheme, themeSaved, themeSwitch, togglePicker, togglePin, wireSearch } from './ui';
 import type { Theme } from './ui';
@@ -111,6 +112,7 @@ const modelVersion = () => (snapshot as unknown as { model_version?: string } | 
 let regionNames: Intl.DisplayNames | undefined;
 function countryName(country: CountryEntry | undefined, fallback = ''): string {
   if (!country) return fallback;
+  if (lang === 'ru' && SHORT_RU[country.iso3]) return SHORT_RU[country.iso3];
   try {
     regionNames ??= new Intl.DisplayNames([lang], { type: 'region' });
     // ICU writes "Конго - Киншаса" / "Congo - Kinshasa": a hyphen with spaces that can start a line.
@@ -119,6 +121,18 @@ function countryName(country: CountryEntry | undefined, fallback = ''): string {
     return country.name;
   }
 }
+
+/** Names the search also answers to: the other language, everyday names and the two-letter code. */
+const otherNames = (() => {
+  const cache = new Map<string, string[]>();
+  return (c: CountryEntry): string[] => {
+    if (!cache.has(c.iso3)) {
+      const official = (['ru', 'en'] as const).map((l) => { try { return new Intl.DisplayNames([l], { type: 'region' }).of(c.iso2) ?? ''; } catch { return ''; } });
+      cache.set(c.iso3, [...official, c.name, c.iso2, ...(ALIASES[c.iso3] ?? [])].filter(Boolean));
+    }
+    return cache.get(c.iso3)!;
+  };
+})();
 
 const byIso = () => new Map((snapshot?.countries ?? []).map((c) => [c.iso3, c]));
 function shapeToIso(): Map<string, string> {
@@ -1297,7 +1311,7 @@ function render() {
     <main id="workspace" tabindex="-1">${body(page)}</main>
     <footer class="footer"><p>${t().brand}. ${t().summaryCaveat} Natural Earth.</p>${snapshot ? `<p>${t().updated} ${formatDate(snapshot.generated_at)}${modelVersion() ? ` · ${t().modelVersion} ${escape(modelVersion()!)}` : ''}</p>` : ''}</footer>`;
   if (snapshot) {
-    wireSearch(root, () => (snapshot?.countries ?? []).map((c) => ({ iso3: c.iso3, name: countryName(c), level: mapLevelOf(c) || undefined })),
+    wireSearch(root, () => (snapshot?.countries ?? []).map((c) => ({ iso3: c.iso3, name: countryName(c), level: mapLevelOf(c) || undefined, alt: otherNames(c) })),
       (iso) => { selectCountry(iso); if (currentPage() !== 'country') location.hash = '#country'; else window.scrollTo(0, 0); }, lang);
   }
   if (page === 'country' && snapshot) {
