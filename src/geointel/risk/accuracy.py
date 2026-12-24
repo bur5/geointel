@@ -16,7 +16,17 @@ SCHEMA = "geointel-accuracy-v1"
 WINDOW_DAYS = 30
 
 # scenario key -> list of (date the event happened, public source URL)
-RESOLUTIONS: dict[str, list[tuple[str, str]]] = {}
+RESOLUTIONS: dict[str, list[tuple[str, str]]] = {
+    # Drone strike on a vehicle in Dhi Qar, 4 killed (3 Iranians); Iraq's Security Media
+    # Authority confirmed the deaths, a US official told Axios the US carried it out (AP report).
+    "iraq_strikes": [
+        (
+            "2026-12-21",
+            "https://abc7ny.com/post/iraq-attack-today-iran-blames-usa-rare-drone-strike-dhi-qar-"
+            "killed-3-iranians-iraqi-amid-ongoing-war/20187954/",
+        )
+    ],
+}
 RESOLUTIONS_CHECKED = "2026-11-25"
 
 
