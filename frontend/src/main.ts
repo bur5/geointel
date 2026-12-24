@@ -1135,7 +1135,7 @@ function hazardCard(type: string, h: HazardSummary) {
   const events = h.events.slice(0, 6).map((e) => `<li><span class="dot ${e.alert === 'Red' ? 'red' : 'orange'}"></span>
     <span class="ev-name">${escape(hazardName(e.name, lang) || typeLabel(entry))}</span>
     <span class="ev-meta">${e.month ? t().months[e.month - 1] + ' ' : ''}${e.year}${(lang === 'ru' ? e.region_ru : e.region_en) ? ' · ' + escape((lang === 'ru' ? e.region_ru : e.region_en)!) : ''}${severityText(e.severity, lang) ? ' · ' + escape(severityText(e.severity, lang)) : ''}</span></li>`).join('');
-  const regions = (h.regions ?? []).slice(0, 6).map((r) => `${escape(lang === 'ru' ? r.ru : r.en)} (${r.n})`).join(', ');
+  const regions = (type === 'tropical_cyclone' ? [] : h.regions ?? []).slice(0, 6).map((r) => `${escape(lang === 'ru' ? r.ru : r.en)} (${r.n})`).join(', ');
   return `<article class="hazard-card"><div class="hazard-head"><h3>${escape(typeLabel(entry))}</h3>
       <p>${escape(t().hazardCount(h.count, h.red, h.first_year, h.last_year))}</p>
       ${regions ? `<p class="where"><strong>${t().hazardWhere}:</strong> ${regions}</p>` : ''}</div>

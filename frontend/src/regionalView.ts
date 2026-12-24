@@ -49,6 +49,7 @@ const T = {
     noPop: 'Данных о населении регионов нет: регионы считаются равными.',
     often: 'Где чаще всего',
     perYear: (p: string) => `${p} в год`,
+    stormTrack: 'По регионам не показываем: источник (GDACS) отмечает у каждого шторма только последнюю точку пути, а не места, где он ударил.',
     countryEst: 'оценка по стране — в самом регионе мало событий',
     volcanoes: 'Вулканы, извергавшиеся с 1900 года',
     erupted: (y: number) => `последнее извержение — ${y}`,
@@ -73,6 +74,7 @@ const T = {
     noPop: 'No regional population data: regions are weighted equally.',
     often: 'Where most often',
     perYear: (p: string) => `${p} a year`,
+    stormTrack: 'Not shown by region: the source (GDACS) marks only the last point of each storm\'s track, not the places it hit.',
     countryEst: 'country estimate — few events in the region itself',
     volcanoes: 'Volcanoes that erupted since 1900',
     erupted: (y: number) => `last eruption ${y}`,
@@ -125,6 +127,9 @@ export async function fillRegional(
       const reg = byCode.get(r.code);
       return `<li>${esc(reg ? name(reg) : r.code)} — ${t.perYear(pct(r.p_year))}${r.own_estimate ? '' : ` <span class="muted-text small">(${t.countryEst})</span>`}</li>`;
     }).join('');
+    // Ian (2022) and Irma (2017) hit Florida but sit in Virginia and Georgia, so Florida had no storms
+    // and Maine led the list (site audit 24 Dec).
+    if (rows && key === 'tropical_cyclone') return `<div><h4>${esc(t.hazard[key])}</h4><p class="muted-text small">${esc(t.stormTrack)}</p></div>`;
     return rows ? `<div><h4>${esc(t.hazard[key] ?? key)}</h4><p class="muted-text small">${t.window(h.window[0], h.window[1])}</p><ul>${rows}</ul></div>` : '';
   }).join('');
   const volcanoes = data.regions.flatMap((r) => r.volcanoes.map((v) => ({ ...v, region: name(r) })))

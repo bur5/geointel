@@ -148,3 +148,16 @@ test('the trained-model note agrees with the table above it', async ({ page }) =
   await expect(page.locator('#acc-trained')).toContainText('Прошла проверку: попытка переворота.');
   await expect(page.locator('#acc-trained')).not.toContainText('ни одна не прошла');
 });
+
+test('tropical cyclones are not ranked by region: the source gives one point per storm', async ({ page }) => {
+  const region = (code: string, ru: string) => ({ code, en: ru, ru, population: 1, level: 1, reasons: [], volcanoes: [], tsunami_max: null });
+  const hazard = { window: [2008, 2025], country_years: 18, regions: [{ code: 'A', years: 2, p_year: 0.04, band: 2, own_estimate: false }] };
+  const file = { generated_at: '2026-12-24', countries: { USA: { level_median: 1, level_max: 1, max_regions: [], max_population_share: null, population_known: true,
+    regions: [region('A', 'Мэн'), region('B', 'Флорида')], hazards: { tropical_cyclone: hazard, flood: hazard } } } };
+  await page.route('**/data/regional/USA.json', (route) => route.fulfill({ body: JSON.stringify(file), contentType: 'application/json' }));
+  await page.goto('/#country/USA');
+  const blocks = page.locator('.regional-hazards > div');
+  await expect(blocks.filter({ hasText: 'Крупные наводнения' })).toContainText('Мэн');
+  await expect(blocks.filter({ hasText: 'Тропические циклоны' })).toContainText('только последнюю точку пути');
+  await expect(blocks.filter({ hasText: 'Тропические циклоны' })).not.toContainText('Мэн');
+});
