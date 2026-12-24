@@ -139,3 +139,12 @@ test('wide screens keep everything open', async ({ page }) => {
   await expect(page.locator('#all-risks [data-fold]')).toBeHidden();
   await expect(page.locator('#country-links .link-graph')).toBeVisible();
 });
+
+test('the trained-model note agrees with the table above it', async ({ page }) => {
+  const row = (decision: string) => ({ test_events: 99, bss_vs_base: { value: 0.028, ci95: [0.002, 0.055] }, decision });
+  const trained = { generated_at: '2026-12-04T00:00:00Z', types: { coup_attempt: row('switch on'), internal_armed_conflict: row('keep base rate') } };
+  await page.route('**/data/trained.json', (route) => route.fulfill({ body: JSON.stringify(trained), contentType: 'application/json' }));
+  await page.goto('/#accuracy');
+  await expect(page.locator('#acc-trained')).toContainText('Прошла проверку: попытка переворота.');
+  await expect(page.locator('#acc-trained')).not.toContainText('ни одна не прошла');
+});
