@@ -2,6 +2,7 @@
 import { band } from './data';
 import type { BacktestFile, CountryEntry, Lang, RealBacktestFile, RealCase, Sign, SignalsFile, SignSpec } from './data';
 import type { ViewContext } from './views';
+import { dayText, plural, signValue, sourceText } from './plain';
 
 const ru = {
   title: 'Признаки и сигналы',
@@ -16,7 +17,7 @@ const ru = {
   normalTitle: (n: number) => `Проверено, отклонений нет (${n})`,
   noDataTitle: (n: number) => `Нет данных (${n})`,
   weak: 'одно сообщение СМИ — вес снижен',
-  reports: (n: number) => `${n} сообщ.`,
+  reports: (n: number) => `${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')}`,
   source: 'источник',
   risk: {
     interstate_conflict: 'Война с другой страной', internal_armed_conflict: 'Внутренний вооружённый конфликт',
@@ -24,10 +25,10 @@ const ru = {
     humanitarian_crisis: 'Гуманитарный кризис', coup_attempt: 'Попытка переворота',
   } as Record<string, string>,
   pageTitle: 'Сигналы',
-  pageLead: 'Признаки подготовки к войне, кризисам и беспорядкам по всем странам: события в новостях, глушение GPS, изменения рекомендаций МИД, выборы, экономика, проверенный журнал событий и, когда подключены ключи, разбор новостей языковой моделью и спутниковые снимки.',
+  pageLead: 'Признаки подготовки к войне, кризисам и беспорядкам по всем странам: события в новостях, глушение GPS, изменения рекомендаций МИД, выборы, экономика, проверенный журнал событий, разбор новостей языковой моделью (ИИ) и спутниковые снимки.',
   mapLegend: 'Во сколько раз признаки повышают шансы (наибольший из рисков)',
   top: 'Где признаков больше всего',
-  activeSigns: (n: number) => `${n} актив.`,
+  activeSigns: (n: number) => `${n} ${plural(n, 'признак', 'признака', 'признаков')}`,
   catalogueTitle: 'Признаки и их сила',
   catalogueLead: 'Коэффициенты заданы заранее и одинаковы для всех стран. Автоматические сигналы вместе ограничены диапазоном × 1/3…3, проверенные признаки — до × 500. Коэффициенты — экспертная оценка GeoIntel, не подобраны под конкретный случай.',
   colSign: 'Признак', colGroup: 'Группа', colLr: 'Коэффициент', colApplies: 'К каким рискам', colKind: 'Как собирается',
@@ -37,8 +38,8 @@ const ru = {
   sourceNames: {
     gdelt: 'События в новостях (GDELT)', gpsjam: 'Глушение GPS (GPSJam)', advisories: 'Рекомендации Госдепа США',
     fcdo: 'Рекомендации МИД Великобритании', elections: 'Выборы (Wikidata)', imf: 'Прогноз МВФ', milex: 'Военные расходы (SIPRI)',
-    gpr: 'Индекс геополитического риска', newswire: 'Разбор новостей языковой моделью (ключ Claude API)',
-    sentinel: 'Спутники Sentinel-1 (ключ Copernicus)', metaculus: 'Metaculus (токен)', markets: 'Polymarket',
+    gpr: 'Индекс геополитического риска', newswire: 'Разбор новостей языковой моделью (ИИ)',
+    sentinel: 'Радарные спутники (Sentinel-1)', metaculus: 'Прогнозы сообщества (Metaculus)', markets: 'Рынки прогнозов (Polymarket)',
     ioda: 'Отключения интернета (IODA)', firms: 'Пожары со спутников (NASA FIRMS)', military: 'Военные самолёты (ADS-B: adsb.lol)',
     media: 'Русскоязычные СМИ: мобилизация и военное положение (GDELT)',
     fx: 'Курсы валют (ExchangeRate-API)', food: 'Цены на продовольствие (ВПП ООН)', telegram: 'Публичные Telegram-каналы',
@@ -78,7 +79,7 @@ const en: Dict = {
   normalTitle: (n: number) => `Checked, nothing unusual (${n})`,
   noDataTitle: (n: number) => `No data (${n})`,
   weak: 'one media report, weight reduced',
-  reports: (n: number) => `${n} reports`,
+  reports: (n: number) => `${n} report${n === 1 ? '' : 's'}`,
   source: 'source',
   risk: {
     interstate_conflict: 'War with another state', internal_armed_conflict: 'Internal armed conflict',
@@ -86,10 +87,10 @@ const en: Dict = {
     humanitarian_crisis: 'Humanitarian crisis', coup_attempt: 'Coup attempt',
   },
   pageTitle: 'Signals',
-  pageLead: 'Signs of preparation for war, crises and unrest in every country: events in the news, GPS interference, travel-advice changes, elections, the economy, a verified event journal and, once keys are connected, news classified by a language model and satellite imagery.',
+  pageLead: 'Signs of preparation for war, crises and unrest in every country: events in the news, GPS interference, travel-advice changes, elections, the economy, a verified event journal, news classified by a language model (AI) and satellite imagery.',
   mapLegend: 'How many times signs raise the odds (largest across risks)',
   top: 'Where signs are strongest',
-  activeSigns: (n: number) => `${n} active`,
+  activeSigns: (n: number) => `${n} sign${n === 1 ? '' : 's'}`,
   catalogueTitle: 'Signs and their strength',
   catalogueLead: 'Factors are fixed in advance and the same for every country. Automated signals together are limited to × 1/3–3, verified signs to × 500. Factors are GeoIntel judgements, not fitted to any case.',
   colSign: 'Sign', colGroup: 'Group', colLr: 'Factor', colApplies: 'Risks', colKind: 'Collected',
@@ -99,8 +100,8 @@ const en: Dict = {
   sourceNames: {
     gdelt: 'Events in the news (GDELT)', gpsjam: 'GPS interference (GPSJam)', advisories: 'US travel advisories',
     fcdo: 'UK travel advice', elections: 'Elections (Wikidata)', imf: 'IMF outlook', milex: 'Military spending (SIPRI)',
-    gpr: 'Geopolitical risk index', newswire: 'News classified by a language model (Claude API key)',
-    sentinel: 'Sentinel-1 satellites (Copernicus key)', metaculus: 'Metaculus (token)', markets: 'Polymarket',
+    gpr: 'Geopolitical risk index', newswire: 'News classified by a language model (AI)',
+    sentinel: 'Radar satellites (Sentinel-1)', metaculus: 'Community forecasts (Metaculus)', markets: 'Prediction markets (Polymarket)',
     ioda: 'Internet outages (IODA)', firms: 'Satellite fires (NASA FIRMS)', military: 'Military aircraft (ADS-B: adsb.lol)',
     media: 'Russian-language media: mobilisation and martial law (GDELT)',
     fx: 'Exchange rates (ExchangeRate-API)', food: 'Food prices (WFP)', telegram: 'Public Telegram channels',
@@ -150,8 +151,8 @@ function signRow(ctx: ViewContext, sign: Sign, spec: SignSpec | undefined, group
   const weak = sign.curated === false && (sign.strength ?? 1) < 1;
   return `<li class="sig ${lr >= 1 ? 'up' : 'down'}"><span class="sig-lr">×${fx(lr, ctx.lang)}</span>
     <div><strong>${ctx.esc(label)}</strong> <span class="muted-text small">${ctx.esc(group)}</span>
-    <p>${ctx.esc(ctx.lang === 'ru' ? sign.value_ru : sign.value_en)}</p>
-    <p class="muted-text small">${sign.date ? ctx.esc(sign.date) + ' · ' : ''}${ctx.esc(sign.source ?? '')}${sign.reports ? ' · ' + d.reports(sign.reports) : ''}${(sign as Sign & { persistent?: boolean }).persistent ? ' · ' + d.persistent : ''}${weak ? ' · ' + d.weak : ''}${sign.url ? ` · <a href="${ctx.esc(sign.url)}" rel="noreferrer">${d.source}</a>` : ''}</p></div></li>`;
+    <p>${ctx.esc(signValue(ctx.lang === 'ru' ? sign.value_ru : sign.value_en, ctx.lang))}</p>
+    <p class="muted-text small">${sign.date ? ctx.esc(dayText(sign.date, ctx.lang)) + ' · ' : ''}${ctx.esc(sourceText(sign.source, ctx.lang))}${sign.reports ? ' · ' + d.reports(sign.reports) : ''}${(sign as Sign & { persistent?: boolean }).persistent ? ' · ' + d.persistent : ''}${weak ? ' · ' + d.weak : ''}${sign.url ? ` · <a href="${ctx.esc(sign.url)}" rel="noreferrer">${d.source}</a>` : ''}</p></div></li>`;
 }
 
 export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, country: CountryEntry | undefined) {
@@ -176,7 +177,7 @@ export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, 
   const noData = entry.signs.filter((s) => s.status === 'no_data');
   const plain = (list: Sign[]) => `<ul class="plain small">${list.map((s) => {
     const spec = specs.get(s.key);
-    return `<li>${ctx.esc(spec ? (ctx.lang === 'ru' ? spec.label_ru : spec.label_en) : s.key)}: <span class="muted-text">${ctx.esc(ctx.lang === 'ru' ? s.value_ru : s.value_en)}</span></li>`;
+    return `<li>${ctx.esc(spec ? (ctx.lang === 'ru' ? spec.label_ru : spec.label_en) : s.key)}: <span class="muted-text">${ctx.esc(signValue(ctx.lang === 'ru' ? s.value_ru : s.value_en, ctx.lang))}</span></li>`;
   }).join('')}</ul>`;
   const combo = Object.values(entry.adjusted).some((a) => a.combo);
   const series = (entry as CountrySignalsEx).trend?.series ?? [];
@@ -235,7 +236,7 @@ export function backtestSection(ctx: ViewContext, data: BacktestFile | undefined
     <svg class="bt-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.esc(d.btTitle)}">${grid}${marks}${ticks}
       <path d="${line('p1y')}" class="bt-year"/><path d="${line('p1m')}" class="bt-month"/></svg>
     <div class="legend"><span class="legend-key"><i class="bt-year-key"></i>${d.btYear}</span><span class="legend-key"><i class="bt-month-key"></i>${d.btMonth}</span></div>
-    <details><summary>${d.btEvents}</summary><ul class="warnings">${data.timeline.map((e) => `<li><time>${ctx.esc(e.date)}</time><div><p>${ctx.esc(ctx.lang === 'ru' ? e.summary_ru : e.summary_en)}</p><span class="muted-text small">${ctx.esc(e.source)}</span></div></li>`).join('')}</ul></details>
+    <details><summary>${d.btEvents}</summary><ul class="warnings">${data.timeline.map((e) => `<li><time>${ctx.esc(dayText(e.date, ctx.lang))}</time><div><p>${ctx.esc(ctx.lang === 'ru' ? e.summary_ru : e.summary_en)}</p><span class="muted-text small">${ctx.esc(e.source)}</span></div></li>`).join('')}</ul></details>
     <p class="caveat">${d.btCaveat}</p></section>`;
 }
 
@@ -273,7 +274,7 @@ export function realBacktestSection(ctx: ViewContext, data: RealBacktestFile | u
 function freshnessNote(f: { last_ok: string | null; age_days: number | null; stale: boolean } | undefined, lang: 'ru' | 'en') {
   if (!f) return '';
   if (!f.last_ok) return lang === 'ru' ? ' <span class="stale">· данных пока нет</span>' : ' <span class="stale">· no data yet</span>';
-  const day = f.last_ok.slice(0, 10);
+  const day = dayText(f.last_ok.slice(0, 10), lang);
   if (!f.stale) return ` <span class="muted-text small">· ${lang === 'ru' ? 'данные от' : 'data from'} ${day}</span>`;
   return ` <span class="stale">· ${lang === 'ru' ? `данные от ${day} — устарели, источник не отвечает` : `data from ${day} — outdated, the source is not answering`}</span>`;
 }

@@ -44,6 +44,7 @@ const T = {
     most: (lvl: string) => `Большинство населения живёт в регионах с уровнем ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Выше всего — ${names}: ${lvl}${share ? ` (${share} населения)` : ''}.`,
     even: 'Сейчас уровень по регионам одинаковый.',
+    above: (l: number, why: string) => `Уровень страны выше — ${l}: он учитывает и то, что не привязано к одному региону${why ? ` (${why})` : ''}.`,
     noPop: 'Данных о населении регионов нет: регионы считаются равными.',
     often: 'Где чаще всего',
     perYear: (p: string) => `${p} в год`,
@@ -67,6 +68,7 @@ const T = {
     most: (lvl: string) => `Most of the population lives in regions at ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Highest in ${names}: ${lvl}${share ? ` (${share} of the population)` : ''}.`,
     even: 'The level is currently the same across regions.',
+    above: (l: number, why: string) => `The country level is higher, ${l}: it also counts what is not tied to one region${why ? ` (${why})` : ''}.`,
     noPop: 'No regional population data: regions are weighted equally.',
     often: 'Where most often',
     perYear: (p: string) => `${p} a year`,
@@ -97,7 +99,7 @@ function rewind(feature: Feature<MultiPolygon>): Feature<MultiPolygon> {
 
 export async function fillRegional(
   root: HTMLElement, iso3: string, lang: Lang, pct: (p: number) => string, esc: (s: string) => string,
-  stillCurrent: () => boolean, unplacedShare?: number | null,
+  stillCurrent: () => boolean, unplacedShare?: number | null, country?: { level: number; reasons: string[] },
 ) {
   const node = root.querySelector<HTMLElement>('#regional');
   if (!node) return;
@@ -113,6 +115,7 @@ export async function fillRegional(
     data.level_max > data.level_median
       ? t.worst(dangerBadge(data.level_max, lang), esc(data.max_regions.map(name).join(', ')), data.max_population_share != null ? pct(data.max_population_share) : '')
       : t.even,
+    country && country.level > data.level_max ? esc(t.above(country.level, country.reasons.join(', '))) : '',
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
   const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(x.name ?? '', x.alert ?? '') : (lang === 'ru' ? x.reason_ru : x.reason_en) ?? '')).join('; ')}</span></li>`).join('');

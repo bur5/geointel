@@ -12,7 +12,7 @@ export interface TrainedFile { generated_at: string; types: Record<string, TypeR
 const T = {
   ru: {
     title: 'Обученные модели: проверка «вперёд»',
-    lead: 'Мы проверили, предсказывают ли модели с учётом режима, экономики, соседей и истории лучше текущих базовых частот. Правила проверки записаны заранее (docs/validation-rules.md): для каждого года с 2005-го модель учится только на прошлом и прогнозирует следующий год.',
+    lead: 'Мы проверили, предсказывают ли модели с учётом режима, экономики, соседей и истории лучше текущих базовых частот. Правила проверки записаны заранее: для каждого года с 2005-го модель учится только на прошлом и прогнозирует следующий год.',
     type: 'Тип события', events: 'Событий в проверке', bss: 'Выигрыш в точности (Brier skill score)', aucpr: 'Различение (AUC-PR): модель / база', decision: 'Решение',
     decisions: { 'switch on': 'Включена', 'keep base rate': 'Остаётся базовая частота', 'not enough data': 'Мало данных', 'no current data': 'Нет свежих данных', 'no data': 'Нет данных' } as Record<string, string>,
     names: { coup_attempt: 'Попытка переворота', internal_armed_conflict: 'Начало внутреннего конфликта', mass_protest: 'Массовые протесты (10 000+ человек)' } as Record<string, string>,
@@ -20,7 +20,7 @@ const T = {
   },
   en: {
     title: 'Trained models: forward validation',
-    lead: 'We tested whether models using regime type, economy, neighbours and history predict better than the current base rates. The rules were written in advance (docs/validation-rules.md): for every year from 2005 the model learns only from the past and predicts the next year.',
+    lead: 'We tested whether models using regime type, economy, neighbours and history predict better than the current base rates. The rules were written in advance: for every year from 2005 the model learns only from the past and predicts the next year.',
     type: 'Event type', events: 'Test events', bss: 'Accuracy gain (Brier skill score)', aucpr: 'Discrimination (AUC-PR): model / base', decision: 'Decision',
     decisions: { 'switch on': 'Switched on', 'keep base rate': 'Base rate kept', 'not enough data': 'Not enough data', 'no current data': 'No current data', 'no data': 'No data' } as Record<string, string>,
     names: { coup_attempt: 'Coup attempt', internal_armed_conflict: 'Internal conflict onset', mass_protest: 'Mass protests (10,000+ people)' } as Record<string, string>,

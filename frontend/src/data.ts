@@ -87,7 +87,7 @@ export function band(p: number): Band {
 export function percent(p: number, lang: Lang): string {
   const value = p * 100;
   const digits = value < 1 && value > 0 ? 1 : 0;
-  const text = value > 0 && value < 0.1 ? '<0.1' : value.toFixed(digits);
+  const text = value > 0 && value < 0.1 ? '<0.1' : value.toFixed(digits).replace(/^1\.0$/, '1'); // 0.96–0.99% is "1%", not "1.0%"
   return (lang === 'ru' ? text.replace('.', ',') : text) + '%';
 }
 

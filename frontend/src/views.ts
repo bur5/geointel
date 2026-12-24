@@ -4,6 +4,7 @@ import { alertCard } from './alerts';
 import type { HorizonKey, Lang, LinksFile, Probability, Scenario, ScenarioFile, ScenarioRole } from './data';
 import { CHAIN_EVENTS, effect, formatPeople, linksOf } from './chains';
 import type { ChainEvent, CountryLink, LinkKind } from './chains';
+import { dayText, signValue, sourceText } from './plain';
 
 export interface ViewContext {
   lang: Lang;
@@ -14,29 +15,29 @@ export interface ViewContext {
 
 const ru = {
   scenariosTitle: 'Сценарии',
-  scenariosLead: 'Конкретные события вместо средней частоты. Вероятность каждого сценария собрана из нескольких независимых источников, рядом — сигналы эскалации и страны, которых он коснётся, с объяснением почему.',
+  scenariosLead: 'Конкретные события вместо средней частоты. Вероятность каждого сценария собрана из нескольких независимых источников, рядом — признаки обострения и страны, которых он коснётся, с объяснением почему.',
   definition: 'Что считается наступлением сценария',
-  deescalation: 'Сценарий деэскалации: высокая вероятность — хорошая новость.',
+  deescalation: 'Это хороший сценарий: чем выше вероятность, тем лучше.',
   componentsTitle: 'Из чего складывается вероятность',
-  componentsLead: 'Каждый источник показан отдельно. Итог — взвешенное среднее источников, затем поправка по индикаторам. Диапазон показывает разброс между источниками.',
+  componentsLead: 'Каждый источник показан отдельно. Итог — среднее по источникам (у надёжных вес больше), затем поправка по признакам. Диапазон показывает разброс между источниками.',
   colSource: 'Источник',
   colAnnual: 'За год',
   colRange: 'Диапазон',
   colWeight: 'Вес',
-  kind: { history: 'История конфликтов сторон (UCDP/PRIO)', expert: 'Экспертная априорная оценка GeoIntel', market: 'Рынок прогнозов (Polymarket)', official: 'Официальная оценка разведки (по шкале формулировок)', community: 'Сообщество прогнозистов (Metaculus)', panel: 'Анкета экспертов GeoIntel' },
+  kind: { history: 'История конфликтов сторон (UCDP/PRIO)', expert: 'Экспертная оценка GeoIntel до учёта признаков', market: 'Рынок прогнозов (Polymarket)', official: 'Официальная оценка разведки (по шкале формулировок)', community: 'Сообщество прогнозистов (Metaculus)', panel: 'Анкета экспертов GeoIntel' },
   communityOff: 'Metaculus не подключён (нужен токен) — источник не участвует.',
   communityNone: 'Подходящего вопроса Metaculus со сроком от 4 месяцев не нашлось.',
   combo: 'Активны признаки из трёх и более групп подготовки — дополнительный коэффициент × 1,5.',
   inCountries: 'где',
-  factor: (x: string) => `Поправка по индикаторам: шансы × ${x}`,
+  factor: (x: string) => `Поправка по признакам: шансы × ${x}`,
   pooled: 'Итог',
-  marketNone: 'Подходящего рынка прогнозов со сроком от 4 месяцев не нашлось — источник не участвует (рынки на ближайшие недели показаны в индикаторах).',
+  marketNone: 'Подходящего рынка прогнозов со сроком от 4 месяцев не нашлось — источник не участвует (рынки на ближайшие недели показаны среди признаков).',
   marketOff: 'Рынки прогнозов сегодня недоступны — источник не участвует.',
   candidates: 'Найденные рынки (для проверки)',
   inverse: 'обратный вопрос, вероятность сценария',
-  indicatorsTitle: 'Индикаторы эскалации и деэскалации',
+  indicatorsTitle: 'Признаки обострения и разрядки',
   indicatorsLead: 'Признаки, которые сдвигают оценку, с коэффициентом: во сколько раз каждый меняет шансы. Подробнее — на странице «Сигналы».',
-  dir: { 1: 'эскалация', 0: 'нейтрально', [-1]: 'деэскалация' } as Record<number, string>,
+  dir: { 1: 'обострение', 0: 'нейтрально', [-1]: 'разрядка' } as Record<number, string>,
   warningsTitle: 'Официальные оценки и события',
   affectedTitle: 'Кого затронет и почему',
   affectedLead: 'Роли стран: стороны сценария, передовая (граница, войска, логистика), союзники с обязательствами и экономически связанные страны.',
@@ -120,7 +121,7 @@ const en: Dict = {
   colAnnual: 'Per year',
   colRange: 'Range',
   colWeight: 'Weight',
-  kind: { history: 'Conflict history of the sides (UCDP/PRIO)', expert: 'GeoIntel expert prior', market: 'Prediction market (Polymarket)', official: 'Official intelligence judgement (wording scale)', community: 'Forecasting community (Metaculus)', panel: 'GeoIntel expert questionnaire' },
+  kind: { history: 'Conflict history of the sides (UCDP/PRIO)', expert: 'GeoIntel expert estimate before the signs', market: 'Prediction market (Polymarket)', official: 'Official intelligence judgement (wording scale)', community: 'Forecasting community (Metaculus)', panel: 'GeoIntel expert questionnaire' },
   communityOff: 'Metaculus is not connected (token needed), so this source is not used.',
   communityNone: 'No matching Metaculus question running 4+ months was found.',
   combo: 'Signs from three or more preparation groups are active, adding a further × 1.5.',
@@ -248,6 +249,10 @@ function detailText(s: Scenario, text: string, lang: Lang) {
     .replace(/(GeoIntel judgement: )about ([\d.,]+)% a year/g, (_m, head: string, x: string) => head + word(x));
 }
 
+/** Country codes in the GDELT and UCDP lines ("RUS–EST: 202 события") as names. */
+const isoNames = (ctx: ViewContext, text: string, source: string) =>
+  (/^(GDELT|UCDP)/.test(source) ? text.replace(/\b[A-Z]{3}\b/g, (code) => ctx.name(code)) : text);
+
 const arrow = (d: number) => (d > 0 ? '▲' : d < 0 ? '▼' : '•');
 
 export function scenarioTabs(ctx: ViewContext, file: ScenarioFile, current: string) {
@@ -271,8 +276,8 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
   const indicators = s.indicators.map((i) => `<li class="ind dir-${i.direction > 0 ? 'up' : i.direction < 0 ? 'down' : 'flat'}">
       <span class="ind-arrow" aria-label="${esc(d.dir[i.direction])}">${i.lr && i.lr !== 1 ? '×' + num(i.lr, lang, i.lr >= 10 ? 0 : 2).replace(/[,.]00$/, '') : arrow(i.direction)}</span>
       <span class="ind-label">${esc(lang === 'ru' ? i.label_ru : i.label_en)}</span>
-      <span class="ind-value">${esc((lang === 'ru' ? i.value_ru : i.value_en) ?? i.value)}${i.countries?.length ? ` <span class="muted-text">(${d.inCountries}: ${i.countries.map((c) => esc(ctx.name(c))).join(', ')})</span>` : ''}${i.url ? ` <a href="${esc(i.url)}" rel="noreferrer">↗</a>` : ''}</span><span class="ind-source">${esc(i.source)}</span></li>`).join('');
-  const warnings = s.warnings.map((w) => `<li><time>${esc(w.date)}</time><div><p>${esc(lang === 'ru' ? w.summary_ru : w.summary_en)}</p>
+      <span class="ind-value">${esc(isoNames(ctx, signValue((lang === 'ru' ? i.value_ru : i.value_en) ?? i.value, lang), i.source))}${i.countries?.length ? ` <span class="muted-text">(${d.inCountries}: ${i.countries.map((c) => esc(ctx.name(c))).join(', ')})</span>` : ''}${i.url ? ` <a href="${esc(i.url)}" rel="noreferrer">↗</a>` : ''}</span><span class="ind-source">${esc(sourceText(i.source, lang))}</span></li>`).join('');
+  const warnings = s.warnings.map((w) => `<li><time>${esc(dayText(w.date, lang))}</time><div><p>${esc(lang === 'ru' ? w.summary_ru : w.summary_en)}</p>
       <a href="${esc(w.url)}" rel="noreferrer">${esc(w.source)}</a></div></li>`).join('');
   const affected = ROLE_ORDER.map((role) => {
     const items = s.affected.filter((a) => a.role === role);
@@ -286,14 +291,14 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
       `<li><span class="role-countries">${codes.map((c) => `<button type="button" class="link" data-select="${c}">${esc(ctx.name(c))}</button>`).join(', ')}</span><span class="muted-text">${esc(reason)}</span></li>`).join('')}</ul></div>`;
   }).join('');
   const candidates = s.market_candidates.length ? `<details><summary>${d.candidates}</summary><ul class="candidates">${s.market_candidates.map((m) =>
-    `<li><a href="https://polymarket.com/event/${esc(m.slug)}" rel="noreferrer" lang="en">${esc(m.question)}</a> — ${m.inverse ? d.inverse + ' ' : ''}${ctx.pct(m.p)}, ${esc(m.end)}</li>`).join('')}</ul></details>` : '';
+    `<li><a href="https://polymarket.com/event/${esc(m.slug)}" rel="noreferrer" lang="en">${esc(m.question)}</a> — ${m.inverse ? d.inverse + ' ' : ''}${ctx.pct(m.p)}, ${lang === 'ru' ? 'до' : 'until'} ${esc(dayText(m.end, lang))}</li>`).join('')}</ul></details>` : '';
   const tree = s.tree ? treeSection(ctx, s) : '';
   const alert = s.alert ? alertCard(scenarioHidesNumber(s) ? { ...s.alert, p1m: null } : s.alert, lang, ctx.pct, esc) : '';
   const extra = ladderSection(ctx, s) + profileSection(ctx, s) + networkSection(ctx, s);
   return `<article class="scenario" id="scenario-detail">
     <div class="scenario-head"><h2>${esc(title(s, lang))}</h2>
       <p class="muted-text">${d.confidenceLabel}: ${d.confidence[s.confidence]}.${s.polarity < 0 ? ' ' + d.deescalation : ''}</p>${s.display ? `<p class="expert-note">${scenarioNote(ctx, s)}</p>` : ''}
-      <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${h} — ${lang === 'ru' ? 'до' : 'until'} ${w.to}`).join(' · ')}</p>` : ''}</details></div>
+      <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${esc(horizonLabels[h as HorizonKey] ?? h)} — ${lang === 'ru' ? 'до' : 'until'} ${esc(dayText(w.to, lang))}`).join(' · ')}</p>` : ''}</details></div>
     <div class="horizon-grid">${horizons}</div>
     ${alert}
     <div class="scenario-cols">
@@ -340,7 +345,7 @@ function profileSection(ctx: ViewContext, s: Scenario) {
   const d = PROFILE[ctx.lang];
   const top = Math.max(...s.profile.map((r) => r.p), 1e-6);
   const hide = scenarioHidesNumber(s);
-  const rows = s.profile.map((r) => `<tr><th scope="row">${ctx.esc(r.month)}</th><td><span class="tree-bar" style="width:${Math.round((r.p / top) * 100)}%"></span>${hide ? '' : ctx.pct(r.p)}</td>
+  const rows = s.profile.map((r) => `<tr><th scope="row">${ctx.esc(dayText(r.month, ctx.lang, true))}</th><td><span class="tree-bar" style="width:${Math.round((r.p / top) * 100)}%"></span>${hide ? '' : ctx.pct(r.p)}</td>
     <td class="muted-text">${ctx.esc((ctx.lang === 'ru' ? r.why_ru : r.why_en).join('; '))}</td></tr>`).join('');
   return `<section class="sub-section tree" id="scenario-profile"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
     <div class="table-wrap"><table class="table"><thead><tr><th>${d.month}</th><th>${hide ? d.relative : d.p}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -524,7 +529,7 @@ export function migrationSection(ctx: ViewContext, iso3: string, data: LinksFile
     const dir = (v: number) => v > 0 ? (lang === 'ru' ? 'ужесточение' : 'tightening') : v < 0 ? (lang === 'ru' ? 'смягчение' : 'easing') : (lang === 'ru' ? 'без явного направления' : 'no clear direction');
     cards.push(`<article class="ctx"><h3>${lang === 'ru' ? 'Миграционная политика' : 'Migration policy'}</h3>
       <p>${lang === 'ru' ? `3 месяца: ${dir(p.d90)}; 12 месяцев: ${dir(p.d365)}` : `3 months: ${dir(p.d90)}; 12 months: ${dir(p.d365)}`}</p>
-      <ul class="plain small">${p.entries.map((e) => `<li>${esc(e.date)} · ${e.sign === 'migration_tighten' ? '▲' : '▼'} <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(lang === 'ru' ? e.summary_ru : e.summary_en)}</a></li>`).join('')}</ul>
+      <ul class="plain small">${p.entries.map((e) => `<li>${esc(dayText(e.date, lang))} · ${e.sign === 'migration_tighten' ? '▲' : '▼'} <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(lang === 'ru' ? e.summary_ru : e.summary_en)}</a></li>`).join('')}</ul>
       <p class="muted-text small">${lang === 'ru' ? 'Сообщается в СМИ (заголовки, разобранные ИИ); официального подтверждения мы не проверяли.' : 'Reported in the media (headlines classified by AI); not checked against official sources.'}</p></article>`);
   }
   if (m?.idps) cards.push(`<article class="ctx"><h3>${d.idps}</h3><p class="big">${formatPeople(m.idps, lang)}</p></article>`);

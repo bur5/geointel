@@ -170,7 +170,7 @@ function liveSection(ctx: ViewContext, acc: AccuracyFile | undefined, scen: Map<
   const anyWord = summary.some(([k]) => scenarioHidesNumber(scen.get(k)));
   const table = summary.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>${d.colScenario}</th><th>${d.colN}</th><th>${d.colEvents}</th><th>${d.colMeanP}</th><th>${d.colBrier}</th></tr></thead><tbody>${summary.map(([k, s]) =>
     `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? acc.titles[k]?.title_ru : acc.titles[k]?.title_en) ?? k)}</th><td class="numcell">${s.n}</td><td class="numcell">${s.events}</td><td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? scenarioWord(s.mean_p, ctx.lang) : ctx.pct(s.mean_p)}</td><td class="numcell">${num(s.brier, ctx.lang)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  return `<section class="section">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(acc.resolutions_checked))}</p>
+  return `<section class="section">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(day(acc.resolutions_checked, ctx.lang)))}</p>
     <h3>${d.seriesTitle}</h3>${seriesChart(ctx, acc, scen)}</section>`;
 }
 
