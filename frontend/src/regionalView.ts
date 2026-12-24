@@ -45,6 +45,7 @@ const T = {
     most: (lvl: string) => `Большинство населения живёт в регионах с уровнем ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Выше всего — ${names}: ${lvl}${share ? ` (${share} населения)` : ''}.`,
     even: 'Сейчас уровень по регионам одинаковый.',
+    noHigher: 'Регионов с более высоким уровнем сейчас нет.',
     above: (l: number, why: string) => `Уровень страны выше — ${l}: он учитывает и то, что не привязано к одному региону${why ? ` (${why})` : ''}.`,
     noPop: 'Данных о населении регионов нет: регионы считаются равными.',
     often: 'Где чаще всего',
@@ -70,6 +71,7 @@ const T = {
     most: (lvl: string) => `Most of the population lives in regions at ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Highest in ${names}: ${lvl}${share ? ` (${share} of the population)` : ''}.`,
     even: 'The level is currently the same across regions.',
+    noHigher: 'No region is currently at a higher level.',
     above: (l: number, why: string) => `The country level is higher, ${l}: it also counts what is not tied to one region${why ? ` (${why})` : ''}.`,
     noPop: 'No regional population data: regions are weighted equally.',
     often: 'Where most often',
@@ -117,7 +119,7 @@ export async function fillRegional(
     t.most(dangerBadge(data.level_median, lang)),
     data.level_max > data.level_median
       ? t.worst(dangerBadge(data.level_max, lang), esc(data.max_regions.map(name).join(', ')), data.max_population_share != null ? pct(data.max_population_share) : '')
-      : t.even,
+      : data.regions.every((r) => r.level === data.level_max) ? t.even : t.noHigher,
     country && country.level > data.level_max ? esc(t.above(country.level, country.reasons.join(', '))) : '',
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
