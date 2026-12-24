@@ -28,6 +28,13 @@ def _lines(body: str) -> list[str]:
     return [re.sub(r"\s+", " ", line).strip() for line in text.split("\n") if line.strip()]
 
 
+def _page_url(page: Mapping) -> str | None:
+    """Link for readers. The content API gives the path ("/foreign-travel-advice/mexico") and
+    often no "web_url", which left the UK tile without a link for every country."""
+    path = str(page.get("base_path") or "")
+    return page.get("web_url") or (f"https://www.gov.uk{path}" if path.startswith("/") else None)
+
+
 def parse_country(page: Mapping) -> tuple[str | None, dict | None]:
     title = str(page.get("title") or "").replace(" travel advice", "").strip()
     name = _ALIASES.get(title.lower(), title)
@@ -63,7 +70,7 @@ def parse_country(page: Mapping) -> tuple[str | None, dict | None]:
         "level": level,
         "partial": any(s.endswith("_parts") for s in statuses),
         "statuses": statuses,
-        "url": page.get("web_url"),
+        "url": _page_url(page),
         "updated": page.get("public_updated_at"),
         "restrictions": restricted[:24],
     }

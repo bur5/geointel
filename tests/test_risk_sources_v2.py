@@ -268,6 +268,11 @@ def test_fcdo_levels_and_restrictions():
     code, entry = fcdo.parse_country(page)
     assert code == "ETH" and entry["level"] == 2 and entry["partial"]
     assert entry["restrictions"][:2] == ["FCDO advises against all travel to:", "• Amhara region"]
+    assert entry["url"] == "https://www.gov.uk/foreign-travel-advice/ethiopia"
+    page.pop("web_url")
+    assert fcdo.parse_country(page)[1]["url"] is None
+    page["base_path"] = "/foreign-travel-advice/ethiopia"
+    assert fcdo.parse_country(page)[1]["url"] == "https://www.gov.uk/foreign-travel-advice/ethiopia"
     code, entry = fcdo.parse_country(
         {
             "title": "Ukraine travel advice",
