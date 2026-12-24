@@ -104,6 +104,16 @@ const COMPASS: Record<string, string> = {
   ENE: 'востоко-северо-востоку', ESE: 'востоко-юго-востоку', WNW: 'западо-северо-западу', WSW: 'западо-юго-западу',
 };
 
+const CRISES_RU: [RegExp, string][] = [
+  [/^Complex crisis in /i, 'комплексный кризис'], [/^Multiple crises in /i, 'несколько кризисов сразу'],
+  [/^Conflict and climatic shocks in /i, 'вооружённый конфликт и климатические бедствия'],
+  [/^Climatic shocks and (conflict and )?violence in /i, 'климатические бедствия и насилие'], [/^Climatic shocks in /i, 'климатические бедствия'],
+  [/^Conflict in /i, 'вооружённый конфликт'], [/^Drought in /i, 'засуха'], [/^Floods? in /i, 'наводнения'],
+  [/^Internal displacement in /i, 'внутренние переселенцы'], [/^(International )?displacement (from|to) /i, 'приток беженцев'],
+];
+/** Name of a humanitarian crisis from the INFORM Severity Index, which lists them in English. */
+export const crisisName = (name: string, lang: Lang) => (lang === 'ru' ? CRISES_RU.find(([re]) => re.test(name))?.[1] ?? name : name);
+
 /** What is worth telling a visitor about a loaded source: a real version or how much was loaded.
  * Service text of the pipeline ("skipped …: HTTP 429", "21951 tokens", sizes in bytes) is left out. */
 export function sourceVersion(version: string | null | undefined, lang: Lang): string {

@@ -37,7 +37,7 @@ export function trainedSection(file: TrainedFile | undefined, lang: Lang, esc: (
     <td class="numcell">${r.bss_vs_base ? `${n(r.bss_vs_base.value)} <small>(${n(r.bss_vs_base.ci95[0])} … ${n(r.bss_vs_base.ci95[1])})</small>` : '—'}</td>
     <td class="numcell">${r.auc_pr?.model != null && r.auc_pr?.base_rate != null ? `${r.auc_pr.model.toFixed(2)} / ${r.auc_pr.base_rate.toFixed(2)}` : '—'}</td>
     <td>${esc(t.decisions[r.decision] ?? r.decision)}</td></tr>`).join('');
-  return `<section class="section"><div class="section-head"><h2>${t.title}</h2><p>${t.lead}</p></div>
-    <div class="table-wrap"><table class="table"><thead><tr><th>${t.type}</th><th>${t.events}</th><th>${t.bss}</th><th>${t.aucpr}</th><th>${t.decision}</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<section class="section" id="acc-trained"><div class="section-head"><h2>${t.title}</h2><p>${t.lead}</p></div>
+    <div class="table-wrap"><table class="table stack"><thead><tr><th>${t.type}</th><th>${t.events}</th><th>${t.bss}</th><th>${t.aucpr}</th><th>${t.decision}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="muted-text">${t.explain}</p></section>`;
 }

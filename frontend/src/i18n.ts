@@ -165,9 +165,6 @@ const ru = {
   } as Record<string, string>,
   tornadoNote: 'Торнадо пока не включены: открытые глобальные данные о них есть только по США.',
   langSwitch: 'English',
-  zoomIn: 'Приблизить',
-  zoomOut: 'Отдалить',
-  zoomReset: 'Показать весь мир',
 };
 
 type Dict = typeof ru;
@@ -336,9 +333,6 @@ const en: Dict = {
   },
   tornadoNote: 'Tornadoes are not included yet: open global data exists only for the United States.',
   langSwitch: 'Русский',
-  zoomIn: 'Zoom in',
-  zoomOut: 'Zoom out',
-  zoomReset: 'Show the whole world',
 };
 
 export const dictionaries: Record<Lang, Dict> = { ru, en };

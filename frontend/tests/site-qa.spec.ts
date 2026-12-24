@@ -106,3 +106,36 @@ test('texts do not contradict the data', async ({ page }) => {
   await expect(page.locator('.scenario-head')).toContainText('1 год — до 24 декабря 2027');
   await expect(page.locator('.scenario-head')).not.toContainText('1y —');
 });
+
+test('phones: tables become cards, long sections fold, the map is not covered, nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#scenarios');
+  const table = page.locator('table.comp');
+  await expect(table.locator('td[data-label]').first()).toBeVisible();
+  expect(await table.evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+  await page.goto('/#country/UKR');
+  const risks = page.locator('#all-risks');
+  await expect(risks.locator('.risk-block').first()).toBeHidden();
+  await risks.locator('[data-fold]').click();
+  await expect(risks.locator('.risk-block').first()).toBeVisible();
+  await expect(risks.locator('[data-fold]')).toHaveAttribute('aria-expanded', 'true');
+  // A link in "On this page" opens the folded section it leads to.
+  await page.locator('.section-nav [data-jump="country-migration"]').click();
+  await expect(page.locator('#country-migration [data-fold]')).toHaveAttribute('aria-expanded', 'true');
+  await page.goto('/#overview');
+  await expect(page.locator('#map path.country').first()).toBeVisible();
+  const map = (await page.locator('#map > svg').boundingBox())!;
+  const controls = (await page.locator('#map .map-controls').boundingBox())!;
+  expect(controls.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
+  await page.locator('[data-picker-toggle]').click();
+  const panel = (await page.locator('.picker-panel').boundingBox())!;
+  expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+});
+
+test('wide screens keep everything open', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#country/UKR');
+  await expect(page.locator('#all-risks .risk-block').first()).toBeVisible();
+  await expect(page.locator('#all-risks [data-fold]')).toBeHidden();
+  await expect(page.locator('#country-links .link-graph')).toBeVisible();
+});

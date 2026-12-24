@@ -3,6 +3,7 @@ import { band } from './data';
 import type { BacktestFile, CountryEntry, Lang, RealBacktestFile, RealCase, Sign, SignalsFile, SignSpec } from './data';
 import type { ViewContext } from './views';
 import { dayText, plural, signValue, sourceText } from './plain';
+import { mapControls } from './ui';
 
 const ru = {
   title: 'Признаки и сигналы',
@@ -14,6 +15,7 @@ const ru = {
   factor: (x: string) => `шансы × ${x}`,
   combo: 'Признаки из трёх и более групп подготовки одновременно — дополнительный коэффициент × 1,5.',
   ongoing: 'Конфликт уже идёт: признаки показаны, но вероятность «будет ли идти» не пересчитывается.',
+  moreSigns: (n: number) => `Ещё ${n} ${plural(n, 'признак', 'признака', 'признаков')} слабее`,
   normalTitle: (n: number) => `Проверено, отклонений нет (${n})`,
   noDataTitle: (n: number) => `Нет данных (${n})`,
   weak: 'одно сообщение СМИ — вес снижен',
@@ -76,6 +78,7 @@ const en: Dict = {
   factor: (x: string) => `odds × ${x}`,
   combo: 'Signs from three or more preparation groups at once add a further × 1.5.',
   ongoing: 'The conflict is already under way: signs are listed, but the probability that it continues is not recalculated.',
+  moreSigns: (n: number) => `${n} weaker sign${n === 1 ? '' : 's'}`,
   normalTitle: (n: number) => `Checked, nothing unusual (${n})`,
   noDataTitle: (n: number) => `No data (${n})`,
   weak: 'one media report, weight reduced',
@@ -130,6 +133,8 @@ const en: Dict = {
 const dicts: Record<Lang, Dict> = { ru, en };
 export const st = (lang: Lang) => dicts[lang];
 
+/** The strongest signs are listed at once, the rest under a button. */
+const SHOWN_SIGNS = 6;
 type CountrySignalsEx = SignalsFile['countries'][string] & { trend?: { series?: [string, number][] } };
 
 function trendLine(values: number[]) {
@@ -169,7 +174,7 @@ export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, 
     // Types without a per-country probability on the site show no numbers here either.
     const withheld = !!base?.display && !ongoing;
     const values = base && adj.horizons && !ongoing && !withheld
-      ? `<span class="adj-base">${d.base} ${ctx.pct(base.horizons['1y'].p)}</span> → <b class="${band(adj.horizons['1y'].p)}-text">${ctx.pct(adj.horizons['1y'].p)}</b> <span class="muted-text small">${d.perYear}</span>`
+      ? `<span class="adj-values"><span class="adj-base">${d.base} ${ctx.pct(base.horizons['1y'].p)}</span> → <b class="${band(adj.horizons['1y'].p)}-text">${ctx.pct(adj.horizons['1y'].p)}</b> <span class="muted-text small">${d.perYear}</span></span>`
       : '';
     return `<li><span class="adj-name">${ctx.esc(d.risk[risk] ?? risk)}</span><span class="adj-factor ${factorClass(adj.factor)}">${d.factor(fx(adj.factor, ctx.lang))}</span>${values}${ongoing ? `<span class="muted-text small">${d.ongoing}</span>` : ''}</li>`;
   }).join('');
@@ -179,12 +184,14 @@ export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, 
     const spec = specs.get(s.key);
     return `<li>${ctx.esc(spec ? (ctx.lang === 'ru' ? spec.label_ru : spec.label_en) : s.key)}: <span class="muted-text">${ctx.esc(signValue(ctx.lang === 'ru' ? s.value_ru : s.value_en, ctx.lang))}</span></li>`;
   }).join('')}</ul>`;
+  const signRows = active.sort((a, b) => Math.abs(Math.log(b.lr)) - Math.abs(Math.log(a.lr))).map((s) => signRow(ctx, s, specs.get(s.key), data.groups));
   const combo = Object.values(entry.adjusted).some((a) => a.combo);
   const series = (entry as CountrySignalsEx).trend?.series ?? [];
   const trend = series.length >= 3 ? `<h3 class="sub">${d.trendTitle}</h3>${trendLine(series.map((p) => p[1]))}` : '';
   return head + `<div class="signals-layout">
     <div>${risks ? `<ul class="adjusted">${risks}</ul>` : `<p class="muted-text">${d.none}</p>`}${combo ? `<p class="muted-text small">${d.combo}</p>` : ''}${trend}</div>
-    <div>${active.length ? `<ul class="sig-list">${active.sort((a, b) => Math.abs(Math.log(b.lr)) - Math.abs(Math.log(a.lr))).map((s) => signRow(ctx, s, specs.get(s.key), data.groups)).join('')}</ul>` : ''}
+    <div>${signRows.length ? `<ul class="sig-list">${signRows.slice(0, SHOWN_SIGNS).join('')}</ul>` : ''}
+      ${signRows.length > SHOWN_SIGNS ? `<details class="more-signs"><summary>${d.moreSigns(signRows.length - SHOWN_SIGNS)}</summary><ul class="sig-list">${signRows.slice(SHOWN_SIGNS).join('')}</ul></details>` : ''}
       ${normal.length ? `<details><summary>${d.normalTitle(normal.length)}</summary>${plain(normal)}</details>` : ''}
       ${noData.length ? `<details><summary>${d.noDataTitle(noData.length)}</summary>${plain(noData)}</details>` : ''}</div></div>`;
 }
@@ -204,14 +211,14 @@ export function signalsPage(ctx: ViewContext, data: SignalsFile | undefined) {
   return head + `<div class="explorer"><section class="map-card">
       <div class="map-stage" id="signals-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${ctx.esc(d.pageTitle)}"><g></g></svg>
         <div class="tooltip" hidden></div>
-        <div class="map-controls"><button data-map="in" aria-label="+">+</button><button data-map="out" aria-label="−">−</button><button data-map="reset" aria-label="⟲">⟲</button></div></div>
+        ${mapControls(ctx.lang)}</div>
       <div class="legend"><div class="legend-scale"><span class="legend-title">${d.mapLegend}</span>
         <div class="ramp">${steps.map(([cls, label]) => `<span class="${cls}"><i></i><small>×${label.replace(',', ctx.lang === 'ru' ? ',' : '.')}</small></span>`).join('')}</div></div></div></section>
-    <aside class="brief"><h3 class="aside-title">${d.top}</h3><ul class="mig-list">${top.map(([code, c]) =>
+    <aside class="brief"><h2 class="aside-title">${d.top}</h2><ul class="mig-list">${top.map(([code, c]) =>
       `<li><button type="button" class="link" data-select="${code}">${ctx.esc(ctx.name(code))}</button><span><b class="${factorClass(c.max_factor)}-text">×${fx(c.max_factor, ctx.lang)}</b> · ${d.activeSigns(c.active)}</span></li>`).join('')}</ul>
-      <h3 class="aside-title">${d.sourcesTitle}</h3><ul class="plain small src-status">${sources}</ul><p class="muted-text small">${d.fxCredit}</p></aside></div>
-    <section class="section"><div class="section-head"><h2>${d.catalogueTitle}</h2><p>${d.catalogueLead}</p></div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>${d.colSign}</th><th>${d.colGroup}</th><th>${d.colLr}</th><th>${d.colApplies}</th><th>${d.colKind}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+      <h2 class="aside-title">${d.sourcesTitle}</h2><ul class="plain small src-status">${sources}</ul><p class="muted-text small">${d.fxCredit}</p></aside></div>
+    <section class="section" id="sign-catalogue"><div class="section-head"><h2>${d.catalogueTitle}</h2><p>${d.catalogueLead}</p></div>
+      <div class="table-wrap"><table class="table stack"><thead><tr><th>${d.colSign}</th><th>${d.colGroup}</th><th>${d.colLr}</th><th>${d.colApplies}</th><th>${d.colKind}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 export function backtestSection(ctx: ViewContext, data: BacktestFile | undefined) {
@@ -231,10 +238,10 @@ export function backtestSection(ctx: ViewContext, data: BacktestFile | undefined
     return p.length ? ctx.pct(Math.max(...p.map((q) => q[key]))) : '—';
   };
   const last = data.points[data.points.length - 1];
-  return `<section class="section"><div class="section-head"><h2>${d.btTitle}</h2><p>${d.btLead}</p></div>
+  return `<section class="section" id="acc-2022"><div class="section-head"><h2>${d.btTitle}</h2><p>${d.btLead}</p></div>
     <p class="bt-summary">${ctx.esc(d.btSummary(at('2021-08', 'p1y'), at('2021-12', 'p1y'), ctx.pct(last.p1m)))}</p>
-    <svg class="bt-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.esc(d.btTitle)}">${grid}${marks}${ticks}
-      <path d="${line('p1y')}" class="bt-year"/><path d="${line('p1m')}" class="bt-month"/></svg>
+    <div class="bt-scroll"><svg class="bt-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.esc(d.btTitle)}">${grid}${marks}${ticks}
+      <path d="${line('p1y')}" class="bt-year"/><path d="${line('p1m')}" class="bt-month"/></svg></div>
     <div class="legend"><span class="legend-key"><i class="bt-year-key"></i>${d.btYear}</span><span class="legend-key"><i class="bt-month-key"></i>${d.btMonth}</span></div>
     <details><summary>${d.btEvents}</summary><ul class="warnings">${data.timeline.map((e) => `<li><time>${ctx.esc(dayText(e.date, ctx.lang))}</time><div><p>${ctx.esc(ctx.lang === 'ru' ? e.summary_ru : e.summary_en)}</p><span class="muted-text small">${ctx.esc(e.source)}</span></div></li>`).join('')}</ul></details>
     <p class="caveat">${d.btCaveat}</p></section>`;
@@ -251,8 +258,8 @@ function caseChart(ctx: ViewContext, c: RealCase) {
   const ticks = [0, 0.5, 1].map((f) => max * f).map((p) => `<line x1="${left}" x2="${w - right}" y1="${y(p)}" y2="${y(p)}" class="bt-grid"/><text x="${left - 6}" y="${y(p) + 4}" text-anchor="end" class="bt-axis">${Math.round(p * 100)}%</text>`).join('');
   const months = c.points.filter((p, i, a) => i === 0 || p.date.slice(0, 7) !== a[i - 1].date.slice(0, 7)).filter((_, i) => i % 2 === 0)
     .map((p) => `<text x="${x(p.date)}" y="${h - 10}" text-anchor="middle" class="bt-axis">${p.date.slice(2, 7).replace('-', '.')}</text>`).join('');
-  return `<svg class="bt-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.esc(ctx.lang === 'ru' ? c.title_ru : c.title_en)}">${ticks}${months}
-    <line x1="${w - right}" x2="${w - right}" y1="${top}" y2="${h - bottom}" class="bt-event"/><path d="${line('p1y')}" class="bt-year"/><path d="${line('p1m')}" class="bt-month"/></svg>`;
+  return `<div class="bt-scroll"><svg class="bt-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.esc(ctx.lang === 'ru' ? c.title_ru : c.title_en)}">${ticks}${months}
+    <line x1="${w - right}" x2="${w - right}" y1="${top}" y2="${h - bottom}" class="bt-event"/><path d="${line('p1y')}" class="bt-year"/><path d="${line('p1m')}" class="bt-month"/></svg></div>`;
 }
 
 export function realBacktestSection(ctx: ViewContext, data: RealBacktestFile | undefined, current: string) {
@@ -262,7 +269,7 @@ export function realBacktestSection(ctx: ViewContext, data: RealBacktestFile | u
   const c = data.cases.find((x) => x.key === current) ?? data.cases[0];
   const fmt = (v: number | null) => (v === null ? '—' : v.toFixed(4).replace('.', ctx.lang === 'ru' ? ',' : '.'));
   const tabs = `<div class="segmented wrap" role="group">${data.cases.map((x) => `<button type="button" data-btcase="${x.key}" aria-pressed="${x.key === c.key}">${ctx.esc(ctx.lang === 'ru' ? x.title_ru : x.title_en)}</button>`).join('')}</div>`;
-  return `<section class="section">${head}${tabs}
+  return `<section class="section" id="acc-real">${head}${tabs}
     <ul class="plain small bt-facts"><li><strong>${ctx.esc(d.realLeadDays(c.lead_days))}</strong></li>
       <li>${ctx.esc(d.realMax(fx(c.max_factor, ctx.lang)))} · ${ctx.esc(d.realElevated(c.elevated_weeks))}</li>
       <li>${ctx.esc(d.realBrier(fmt(c.brier), fmt(c.brier_base)))}</li>${c.monthly ? `<li class="muted-text">${d.realMonthly}</li>` : ''}</ul>

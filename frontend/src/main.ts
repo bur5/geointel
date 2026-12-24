@@ -21,9 +21,10 @@ import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer,
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
 import { ALIASES, SHORT_RU } from './aliases';
+import { applyFolds, labelTables, scrollRegions, toggleFold } from './layout';
 import { dayText, hazardName, lowerFirst, severityText, sourceVersion } from './plain';
 import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
-import { applyTheme, currentTheme, picker, pins, searchBox, setTheme, themeSaved, themeSwitch, togglePicker, togglePin, wireSearch } from './ui';
+import { applyTheme, currentTheme, mapControls, picker, pins, searchBox, setTheme, themeSaved, themeSwitch, togglePicker, togglePin, wireSearch } from './ui';
 import type { Theme } from './ui';
 import { assessLabels, dangerBadge, dangerName, dangerTexts, dangerTile, dangerWhy, levelHero, ministriesCard, trendChip } from './danger';
 import type { DangerInfo } from './danger';
@@ -368,7 +369,7 @@ function legend() {
 }
 
 function mapBlock() {
-  return `<section class="map-card" aria-labelledby="map-heading">
+  return `<div class="map-card">
     <div class="toolbar">
       ${picker(t().eventType, eventType, pickGroups())}
       ${isView(eventType) ? `<p class="toolbar-note">${eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? dangerNote() : eventType === 'view_travel' ? t().viewTravelNote : t().viewBusinessNote}</p>` : `<div class="toolbar-group"><span>${t().horizon}</span>${horizonSwitch()}</div>`}
@@ -379,10 +380,10 @@ function mapBlock() {
         <pattern id="nodata" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
         <rect class="nodata-bg" width="6" height="6"/><line class="nodata-line" x1="0" y1="0" x2="0" y2="6" stroke-width="1.4"/></pattern></defs><g></g></svg>
       <div class="tooltip" hidden></div>
-      <div class="map-controls"><button data-map="in" aria-label="${t().zoomIn}">+</button><button data-map="out" aria-label="${t().zoomOut}">−</button><button data-map="reset" aria-label="${t().zoomReset}">⟲</button></div>
+      ${mapControls(lang)}
     </div>
     ${legend()}
-  </section>`;
+  </div>`;
 }
 
 const groupsForLens = () => (lens === 'blocs' ? BLOCS : REGIONS);
@@ -474,7 +475,7 @@ function anomaliesSection() {
   const ru = lang === 'ru';
   const items = a.items.filter((x) => x.kind !== 'source_failed');
   const failed = a.items.filter((x) => x.kind === 'source_failed').length;
-  return `<section class="section"><div class="section-head"><h2>${ru ? 'Ежедневная проверка странностей' : 'Daily oddity check'}</h2>
+  return `<section class="section" id="acc-oddities"><div class="section-head"><h2>${ru ? 'Ежедневная проверка странностей' : 'Daily oddity check'}</h2>
     <p>${ru ? 'Программа каждый день ищет в цифрах то, что похоже на ошибку модели: скачки уровня на 2+ ступени за день, одинаковые вероятности у многих стран, риск переворота у демократии выше, чем у автократий, сильные расхождения с МИД. Это не обязательно ошибки, но каждую мы разбираем.' : 'Every day a program looks for numbers that resemble a model error: level jumps of 2+ steps in a day, many countries with the same probability, a democracy with a higher coup risk than autocracies, large gaps with foreign ministries. Not all are errors, but each is reviewed.'}</p></div>
     ${items.length ? `<ul class="plain small">${items.slice(0, 30).map((x) => `<li>${x.iso3 ? `<button type="button" class="link" data-select="${x.iso3}">${escape(countryName(byIso().get(x.iso3) ?? { iso3: x.iso3, name: x.iso3 } as CountryEntry))}</button>: ` : ''}${escape(ru ? x.ru : x.en)}</li>`).join('')}</ul>` : `<p class="muted-text">${ru ? 'Сегодня ничего подозрительного.' : 'Nothing suspicious today.'}</p>`}
     ${failed ? `<p class="muted-text small">${ru ? `Не загрузились источники: ${failed}.` : `Sources failed: ${failed}.`}</p>` : ''}</section>`;
@@ -750,7 +751,7 @@ const CP = {
     other: 'Другая страна', updated: 'обновлено', onPage: 'На этой странице',
     noLevel: 'Уровень опасности для этой страны пока не рассчитан, поэтому советов жителям нет.',
     who: { residents: 'Жителям', travel: 'Путешественникам', business: 'Бизнесу', relocation: 'Переезжающим' },
-    whyAdvice: 'Почему такой совет', moreAdvice: 'Ещё советы',
+    adviceTitle: 'Что делать: советы по ролям', whyAdvice: 'Почему такой совет', moreAdvice: 'Ещё советы',
     eventsTitle: 'Что может случиться',
     eventsLead: 'Каждое событие показано так, как его можно честно оценить: где-то процентом с диапазоном, где-то только «фоновый или повышенный», а войну между странами — только статусом.',
     nowTitle: 'Идёт сейчас',
@@ -780,7 +781,7 @@ const CP = {
     other: 'Another country', updated: 'updated', onPage: 'On this page',
     noLevel: 'No danger level has been computed for this country yet, so there is no advice for residents.',
     who: { residents: 'Residents', travel: 'Travellers', business: 'Business', relocation: 'Relocating' },
-    whyAdvice: 'Why this advice', moreAdvice: 'More advice',
+    adviceTitle: 'What to do: advice by role', whyAdvice: 'Why this advice', moreAdvice: 'More advice',
     eventsTitle: 'What could happen',
     eventsLead: 'Each event is shown as honestly as it can be estimated: some with a percentage and a range, some only as "background or elevated", and a war with another country only as a status.',
     nowTitle: 'Going on now',
@@ -838,7 +839,7 @@ function audienceTiles(country: CountryEntry) {
   const residents = texts ? `<article class="verdict aud"><h3>${c.who.residents}</h3><div class="aud-verdict">${dangerBadge(d!.level, lang)}</div>
       ${list(texts.residents.slice(0, 2))}${more(texts.residents.slice(2))}</article>`
     : `<article class="verdict aud"><h3>${c.who.residents}</h3><p class="muted-text">${signalsData ? c.noLevel : t().loading}</p></article>`;
-  return `<div class="aud-grid">${residents}
+  return `<h2 class="sr-only">${c.adviceTitle}</h2><div class="aud-grid">${residents}
     <article class="verdict aud"><h3>${c.who.travel}</h3><div class="aud-verdict">${levelBadge('travel', travel.level)}</div>
       ${list(texts ? dangerTexts(travel.level, lang).travel.slice(0, 2) : [])}${why(`<ul>${travel.reasons.map((r) => `<li>${escape(r)}</li>`).join('')}</ul>${travelExtra}`)}</article>
     <article class="verdict aud"><h3>${c.who.business}</h3><div class="aud-verdict">${levelBadge('business', business.level)}</div>
@@ -1098,7 +1099,7 @@ function contextSection(country: CountryEntry) {
   const o = country.outlook;
   if (o?.growth || o?.inflation) {
     const years = Object.keys({ ...(o.growth ?? {}), ...(o.inflation ?? {}) }).sort();
-    items.push(`<article class="ctx"><h3>${t().ctxImf}</h3><table class="mini"><thead><tr><th></th>${years.map((y) => `<th>${y}</th>`).join('')}</tr></thead><tbody>
+    items.push(`<article class="ctx"><h3>${t().ctxImf}</h3><table class="mini"><thead><tr><td></td>${years.map((y) => `<th>${y}</th>`).join('')}</tr></thead><tbody>
       <tr><th>${t().ctxGrowth}</th>${years.map((y) => `<td>${o.growth?.[y] !== undefined ? macro(o.growth[y]) : '—'}</td>`).join('')}</tr>
       <tr><th>${t().ctxInflation}</th>${years.map((y) => `<td>${o.inflation?.[y] !== undefined ? macro(o.inflation[y]) : '—'}</td>`).join('')}</tr>
       ${o.debt ? `<tr><th>${t().ctxDebt}</th>${years.map((y) => `<td>${o.debt?.[y] !== undefined ? macro(o.debt[y]) : '—'}</td>`).join('')}</tr>` : ''}</tbody></table>
@@ -1309,6 +1310,7 @@ function countryLevelReasons(iso3: string) {
 }
 /** A link in "On this page" that leads to a section this country does not have is hidden. */
 function hideMissingSections() {
+  // The regional block stays empty until its data arrive, so it is only hidden once it is removed.
   root.querySelectorAll<HTMLElement>('.section-nav [data-jump]').forEach((a) => { a.hidden = !root.querySelector(`#${a.dataset.jump}`); });
 }
 
@@ -1345,6 +1347,10 @@ function render() {
     const iso = selected;
     void import('./regionalView').then(({ fillRegional }) => fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share, countryLevelReasons(iso))).then(hideMissingSections).catch(() => undefined);
   }
+  if (snapshot) applyFolds(root, lang);
+  if (page === 'country' && snapshot) hideMissingSections();
+  labelTables(root);
+  scrollRegions(root);
   introHeading(root);
   refreshAssistant();
   drawExtraMaps();
@@ -1473,8 +1479,10 @@ root.addEventListener('click', (event) => {
   if (!target.closest('.picker')) togglePicker(root, false);
   const pin = target.closest<HTMLElement>('[data-pin]')?.dataset.pin;
   if (pin) { togglePin(pin); render(); return; }
+  const fold = target.closest<HTMLElement>('[data-fold]')?.dataset.fold;
+  if (fold) { toggleFold(root, fold, lang); return; }
   const jump = target.closest<HTMLElement>('[data-jump]')?.dataset.jump;
-  if (jump) { event.preventDefault(); root.querySelector(`#${jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (jump) { event.preventDefault(); toggleFold(root, jump, lang, true); root.querySelector(`#${jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const open = target.closest<HTMLElement>('[data-open]')?.dataset.open;
   if (open) { event.preventDefault(); selected = open; store('geointel.country', open); location.hash = `#country/${open}`; return; }
   const select = target.closest<HTMLElement>('[data-select]')?.dataset.select;
@@ -1497,7 +1505,7 @@ root.addEventListener('click', (event) => {
     chainEvent = chain;
     store('geointel.chain', chain);
     const node = root.querySelector<HTMLElement>('#country-links');
-    if (node) node.innerHTML = linksSection(viewContext(), selected, chainEvent, neighbourCodes(selected), linksData);
+    if (node) { node.innerHTML = linksSection(viewContext(), selected, chainEvent, neighbourCodes(selected), linksData); applyFolds(root, lang); }
     return;
   }
   const bt = target.closest<HTMLElement>('[data-btcase]')?.dataset.btcase;

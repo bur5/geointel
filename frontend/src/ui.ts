@@ -43,6 +43,12 @@ export function themeSwitch(theme: Theme, lang: Lang) {
     `<button type="button" data-theme-set="${k}" aria-pressed="${k === theme}" title="${l[k]}">${ICON[k]}<span class="theme-label">${l[k]}</span></button>`).join('')}</div>`;
 }
 
+/** Zoom buttons of every map, with names a screen reader can say. */
+export function mapControls(lang: Lang) {
+  const [zoomIn, zoomOut, reset] = lang === 'ru' ? ['Приблизить', 'Отдалить', 'Показать весь мир'] : ['Zoom in', 'Zoom out', 'Show the whole world'];
+  return `<div class="map-controls"><button type="button" data-map="in" aria-label="${zoomIn}">+</button><button type="button" data-map="out" aria-label="${zoomOut}">−</button><button type="button" data-map="reset" aria-label="${reset}">⟲</button></div>`;
+}
+
 // ------------------------------------------------------------------ country search
 export interface SearchItem { iso3: string; name: string; level?: number; /** other names: the other language, everyday names, ISO codes */ alt?: string[] }
 
