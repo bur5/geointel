@@ -4,7 +4,7 @@ import { geoArea, geoMercator, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
 import type { Lang } from './data';
 import { dangerBadge, dangerTile } from './danger';
-import { ruNumbers } from './plain';
+import { hazardName, ruNumbers } from './plain';
 
 export interface RegionRow {
   code: string; en: string; ru: string; population: number; level: number;
@@ -121,7 +121,7 @@ export async function fillRegional(
     country && country.level > data.level_max ? esc(t.above(country.level, country.reasons.join(', '))) : '',
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
-  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(x.name ?? '', x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))).join('; ')}</span></li>`).join('');
+  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(hazardName(x.name, lang), x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))).join('; ')}</span></li>`).join('');
   const hazards = (Object.entries(data.hazards) as [string, RegionalCountry['hazards'][string]][]).map(([key, h]) => {
     const rows = h.regions.slice(0, 4).filter((r) => r.years > 0).map((r) => {
       const reg = byCode.get(r.code);

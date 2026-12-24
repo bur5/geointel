@@ -99,6 +99,11 @@ test('texts do not contradict the data', async ({ page }) => {
   await expect(why).toContainText('Гуманитарный кризис: идёт сейчас (тяжесть 9,1 из 10');
   await expect(why).not.toContainText('вооружённый конфликт');
   await expect(why).toContainText('(M6,5+)');
+  // Panama, 24 December: level 2 only from its regions, and the card said "no serious threats".
+  signals.countries.UKR.danger = { ...signals.countries.UKR.danger, level: 2, model_level: 1, drivers: [], regional: { median: 2, max: 2, max_regions: [], max_population_share: null } };
+  await page.reload();
+  await expect(why).toContainText('Большинство населения живёт в регионах с таким уровнем');
+  await expect(why).not.toContainText('угроз по имеющимся данным не видно');
   // A type without a percentage says so once, not once per horizon.
   const war = page.locator('.risk-block', { hasText: 'Межгосударственный вооружённый конфликт' });
   await expect(war.locator('.value')).toHaveCount(1);

@@ -268,6 +268,7 @@ const W = {
     why: (l: number) => `Почему уровень ${l}`,
     whyLead: 'Уровень ставится по самой тяжёлой угрозе. Остальное — для полноты картины.',
     calm: 'Серьёзных угроз по имеющимся данным не видно.',
+    byRegions: 'Большинство населения живёт в регионах с таким уровнем; причина названа ниже, в блоке «По регионам».',
     regionalOnly: 'Только в отдельных регионах',
     regionalTail: 'на уровень страны не влияет',
     ministriesTitle: 'Что говорят министерства иностранных дел',
@@ -286,6 +287,7 @@ const W = {
     why: (l: number) => `Why level ${l}`,
     whyLead: 'The level follows the most severe threat. The rest is for the full picture.',
     calm: 'No serious threats in the available data.',
+    byRegions: 'Most of the population lives in regions at this level; the reason is named below, under "By region".',
     regionalOnly: 'Only in some regions',
     regionalTail: 'does not change the country level',
     ministriesTitle: 'What foreign ministries say',
@@ -357,6 +359,10 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
     const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) + yearNote(d.risk, d.p12) : '';
     return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>${what ? ': ' + esc(what) : ''}</span></li>`;
   });
+  // The regional floor can lift a country above every listed threat (Panama: a drought alert); the
+  // card then said "level 2: no serious threats".
+  const top = Math.max(1, ...info.drivers.filter((d) => !d.regional).map((d) => d.level));
+  if (info.level > top && (info.regional?.median ?? 0) >= info.level) main.unshift(`<li>${dangerTile(info.level, lang)}<span>${esc(w.byRegions)}</span></li>`);
   const regional = info.drivers.filter((d) => d.regional).map((d) => esc(lowerFirst(label(d.risk))));
   return `<section class="card why-card" id="why" aria-labelledby="why-h"><h2 id="why-h">${w.why(info.level)}</h2><p class="muted-text">${w.whyLead}</p>
     <ul class="why-list">${main.join('') || `<li>${dangerTile(info.level, lang)}<span>${w.calm}</span></li>`}
