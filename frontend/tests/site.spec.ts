@@ -206,8 +206,7 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
   await expect(page.locator('#map path.country.d-4.by-mfa')).toHaveCount(1);
   await shoot(page, 'redesign-home-newyear');
   await page.locator('[data-theme-set="dark"]').click();
-  await page.evaluate((code) => localStorage.setItem('geointel.country', code), iso);
-  await page.goto('/#country');
+  await page.goto(`/#country/${iso}`);
   await page.reload();
   await expect(page.locator('.lh-travel')).toContainText('4 из 4');
   await expect(page.locator('.level-hero')).toContainText('по оценке МИДов');
@@ -269,8 +268,7 @@ test('pages load only their own data; regional data per country', async ({ page 
   }
   expect(asked.some((x) => x.startsWith('regional'))).toBe(false);
 
-  await page.evaluate(() => localStorage.setItem('geointel.country', 'JPN'));
-  await page.goto('/#country');
+  await page.goto('/#country/JPN');
   await page.reload();
   await expect(page.locator('#regional .regional-summary')).toContainText('Окинава');
   await expect(page.locator('#regional svg path.region.d-2')).toHaveCount(1);

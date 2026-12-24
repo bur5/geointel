@@ -86,7 +86,21 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]!));
 // #assistant is no longer a page: the floating chat opens instead (old links keep working).
-const currentPage = (): Page => { const p = pages.find(([key]) => '#' + key === location.hash)?.[0]; return p && p !== 'assistant' ? p : 'overview'; };
+// A country and a scenario have their own address (#country/MEX, #scenarios/china_taiwan): the link
+// can be sent to someone, and Back returns to the previous country. The short #country still works.
+const route = () => { const [page = '', arg = ''] = location.hash.slice(1).split('/'); return { page, arg }; };
+const currentPage = (): Page => { const p = pages.find(([key]) => key === route().page)?.[0]; return p && p !== 'assistant' ? p : 'overview'; };
+function applyRoute() {
+  const { page, arg } = route();
+  if (page === 'country' && /^[a-z]{3}$/i.test(arg) && (!snapshot || byIso().has(arg.toUpperCase()))) { selected = arg.toUpperCase(); store('geointel.country', selected); }
+  if (page === 'scenarios' && /^[a-z_]+$/.test(arg)) { currentScenario = arg; store('geointel.scenario', arg); }
+}
+/** Writes the shown country or scenario into the address without a new history entry. */
+function syncAddress() {
+  const page = currentPage();
+  const shown = page === 'country' ? selected : page === 'scenarios' ? shownScenarios(scenariosData).find((s) => s.key === currentScenario)?.key : undefined;
+  if (shown && location.hash !== `#${page}/${shown}`) history.replaceState(null, '', `${location.pathname}${location.search}#${page}/${shown}`);
+}
 
 // The world map code and its country shapes (d3-geo, topojson, world-atlas) are a separate
 // download, fetched only by pages that draw a map; text pages do not wait for them.
@@ -442,7 +456,7 @@ function briefPanel() {
     ${country ? `<div class="brief-verdicts"><div><span>${t().forTravel}</span>${levelBadge('travel', travelOf(country).level)}</div>
       <div><span>${t().forBusiness}</span>${levelBadge('business', businessOf(country).level)}</div>
       <div><span>${t().forRelocation}</span>${relocBadge(relocationParts(country)[1].level)}</div></div>` : ''}
-    <a class="button" href="#country">${t().openCountry}</a>
+    <a class="button" href="#country/${escape(selected)}">${t().openCountry}</a>
     <details class="brief-more"><summary>${lang === 'ru' ? 'Коротко о рисках и все оценки' : 'Risks in brief and all estimates'}</summary>
       <div class="brief-summary">${summarySentences(country, horizon)}</div>
       <ul class="brief-list">${rows}</ul></details>
@@ -635,7 +649,7 @@ function changedBy(iso3: string, d: DangerInfo): 'model' | 'ministries' {
 const dangerEntries = () => Object.entries(signalsData?.countries ?? {})
   .map(([iso3, c]) => [iso3, c.danger] as const).filter((x): x is readonly [string, DangerInfo] => !!x[1]);
 const fiveRegions = (d: DangerInfo) => (d.regional?.max === 5 ? d.regional.max_regions.length : 0);
-const openLink = (iso3: string) => `<a href="#country" data-open="${iso3}">${escape(nameOf(iso3))}</a>`;
+const openLink = (iso3: string) => `<a href="#country/${iso3}" data-open="${iso3}">${escape(nameOf(iso3))}</a>`;
 
 function changesAside() {
   const h = hl();
@@ -1289,6 +1303,7 @@ function body(page: Page) {
 
 function render() {
   const page = currentPage();
+  if (snapshot) syncAddress();
   if (MAP_PAGES.includes(page)) void loadMap();
   if (snapshot) ensureData(page);
   document.documentElement.lang = lang;
@@ -1312,7 +1327,7 @@ function render() {
     <footer class="footer"><p>${t().brand}. ${t().summaryCaveat} Natural Earth.</p>${snapshot ? `<p>${t().updated} ${formatDate(snapshot.generated_at)}${modelVersion() ? ` · ${t().modelVersion} ${escape(modelVersion()!)}` : ''}</p>` : ''}</footer>`;
   if (snapshot) {
     wireSearch(root, () => (snapshot?.countries ?? []).map((c) => ({ iso3: c.iso3, name: countryName(c), level: mapLevelOf(c) || undefined, alt: otherNames(c) })),
-      (iso) => { selectCountry(iso); if (currentPage() !== 'country') location.hash = '#country'; else window.scrollTo(0, 0); }, lang);
+      (iso) => { selected = iso; store('geointel.country', iso); if (location.hash === `#country/${iso}`) { render(); window.scrollTo(0, 0); } else location.hash = `#country/${iso}`; }, lang);
   }
   if (page === 'country' && snapshot) {
     void fillHazards(selected);
@@ -1386,7 +1401,7 @@ function drawExtraMaps() {
         const role = roles.get(iso);
         return `${iso ? nameOf(iso) : fallback}${role ? ': ' + vt(lang).role[role].toLowerCase() : ''}`;
       },
-      (key) => { const iso = shapes.get(key); if (iso) { selectCountry(iso); location.hash = '#country'; } },
+      (key) => { const iso = shapes.get(key); if (iso) location.hash = `#country/${iso}`; },
       SCENARIO_FOCUS[scenario.key]);
   }
   const signalsMap = root.querySelector<HTMLElement>('#signals-map');
@@ -1398,7 +1413,7 @@ function drawExtraMaps() {
         const c = of(iso);
         return `${iso ? nameOf(iso) : fallback}${c ? `: ×${c.max_factor.toFixed(2).replace('.', lang === 'ru' ? ',' : '.')} · ${st(lang).activeSigns(c.active)}` : ''}`;
       },
-      (key) => { const iso = shapes.get(key); if (iso) { selectCountry(iso); location.hash = '#country'; } });
+      (key) => { const iso = shapes.get(key); if (iso) location.hash = `#country/${iso}`; });
   }
   const migrationMap = root.querySelector<HTMLElement>('#migration-map');
   if (migrationMap && linksData) {
@@ -1409,7 +1424,7 @@ function drawExtraMaps() {
         const v = per(iso);
         return `${iso ? nameOf(iso) : fallback}: ${v === undefined ? vt(lang).migNoData.toLowerCase() : vt(lang).perThousand(v.toFixed(1).replace('.', lang === 'ru' ? ',' : '.'))}`;
       },
-      (key) => { const iso = shapes.get(key); if (iso) { selectCountry(iso); location.hash = '#country'; } });
+      (key) => { const iso = shapes.get(key); if (iso) location.hash = `#country/${iso}`; });
   }
 }
 
@@ -1421,6 +1436,8 @@ function selectCountry(iso3: string) {
     panel.outerHTML = briefPanel();
     const key = [...shapeToIso()].find(([, iso]) => iso === iso3)?.[0];
     if (key) updateMapSelection?.(key);
+  } else if (currentPage() === 'country') {
+    location.hash = `#country/${iso3}`; // a new history entry; the hashchange handler renders
   } else {
     render();
   }
@@ -1448,11 +1465,11 @@ root.addEventListener('click', (event) => {
   const jump = target.closest<HTMLElement>('[data-jump]')?.dataset.jump;
   if (jump) { event.preventDefault(); root.querySelector(`#${jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const open = target.closest<HTMLElement>('[data-open]')?.dataset.open;
-  if (open) { event.preventDefault(); selected = open; store('geointel.country', open); if (currentPage() === 'country') { render(); window.scrollTo(0, 0); } else location.hash = '#country'; return; }
+  if (open) { event.preventDefault(); selected = open; store('geointel.country', open); location.hash = `#country/${open}`; return; }
   const select = target.closest<HTMLElement>('[data-select]')?.dataset.select;
   if (select) {
     selectCountry(select);
-    if (currentPage() !== 'overview') location.hash = '#country';
+    if (currentPage() !== 'overview') location.hash = `#country/${select}`;
     else root.querySelector('#country-panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     return;
   }
@@ -1460,7 +1477,8 @@ root.addEventListener('click', (event) => {
   if (scenarioKey) {
     currentScenario = scenarioKey;
     store('geointel.scenario', scenarioKey);
-    if (currentPage() === 'scenarios') render(); else location.hash = '#scenarios';
+    event.preventDefault();
+    if (currentPage() === 'scenarios') { history.pushState(null, '', `#scenarios/${scenarioKey}`); render(); } else location.hash = `#scenarios/${scenarioKey}`;
     return;
   }
   const chain = target.closest<HTMLElement>('[data-chain]')?.dataset.chain as ChainEvent | undefined;
@@ -1548,6 +1566,7 @@ function assistantRoute(previous = '#overview') {
 }
 
 window.addEventListener('hashchange', (event) => {
+  applyRoute();
   if (assistantRoute(event.oldURL)) { render(); openAssistant(); return; }
   render(); window.scrollTo(0, 0); root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
 });
@@ -1591,7 +1610,7 @@ async function start() {
     }
     writeVisit(snapshot);
     if (!isView(eventType) && !typeEntry(eventType)?.available) eventType = snapshot.event_types.find((e) => e.available)?.key ?? eventType;
-    if (!byIso().has(selected)) selected = snapshot.countries[0]?.iso3 ?? '';
+    if (!byIso().has(selected)) selected = byIso().has('UKR') ? 'UKR' : snapshot.countries[0]?.iso3 ?? '';
   } catch {
     loadError = true;
   }
@@ -1605,6 +1624,7 @@ mountAssistant({
   context: () => (currentPage() === 'country' ? assistantContext() : generalContext()),
 });
 if (assistantRoute()) openAssistant();
+applyRoute();
 void start();
 
 /** Advice levels for every country, for the automatic consistency checks (Fable round 7, 3.4):

@@ -29,3 +29,22 @@ test('search answers to everyday names, the other language and codes', async ({ 
   await page.locator('#country-search').fill('америка');
   await expect(page.locator('[role=option]').first()).toContainText('США');
 });
+
+test('a country and a scenario have their own address; Back returns to the previous one', async ({ page }) => {
+  await page.goto('/#country/USA');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('США');
+  await page.locator('[data-field="country"]').selectOption('JPN');
+  await expect(page).toHaveURL(/#country\/JPN$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Япония');
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('США');
+  await page.goto('/#country'); // old links still open the last country and get the full address
+  await expect(page).toHaveURL(/#country\/USA$/);
+  await page.goto('about:blank');
+  await page.goto('/#country/XXX');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Украина');
+  await page.goto('/#scenarios');
+  await page.locator('[data-scenario="china_taiwan"]').click();
+  await expect(page).toHaveURL(/#scenarios\/china_taiwan$/);
+  await expect(page.locator('#scenario-detail h2')).toContainText('Тайван');
+});

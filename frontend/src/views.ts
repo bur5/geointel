@@ -405,7 +405,7 @@ export function countryScenarios(ctx: ViewContext, file: ScenarioFile | undefine
       <p>${ctx.esc(ctx.lang === 'ru' ? a.reason_ru : a.reason_en)}</p>
       <div class="sc-probs">${(['1y', '5y'] as const).map((h) => { const x = scenarioText(s, h, ctx.lang); return `<span><b class="${h === '1y' ? shownClass(s, '1y') + '-text' : ''}">${ctx.esc(x.exact ?? x.word)}</b> ${h === '1y' ? d.perYear : d.in5y}${x.word ? ` <small>${x.range}</small>` : ''}</span>`; }).join('')}</div>
       ${s.display ? `<p class="muted-text small">${scenarioNote(ctx, s)}</p>` : ''}
-      <a class="link" href="#scenarios" data-scenario="${s.key}">${d.openScenario}</a></article>`).join('')}</div>`;
+      <a class="link" href="#scenarios/${s.key}" data-scenario="${s.key}">${d.openScenario}</a></article>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------------------- links graph
