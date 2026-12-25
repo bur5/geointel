@@ -10,7 +10,7 @@ Russia's internal-conflict probability from 22% to 33% (site audit, 2026-12-10).
   in the headline (evacuation, airspace, field hospital ...). A headline about talks, a deal or
   a ceasefire is not a sign of preparation for war unless it also reports violence or a threat
   (strike, attack, warns ...).
-* **Meaning** (1.26.0). Four more signs need words of what they claim: troops ("posture": forces
+* **Meaning** (1.27.0). Four more signs need words of what they claim: troops ("posture": forces
   AND a movement, build-up, exercise or readiness), repression (an arrest, ban or dispersal, not
   a story about war, crime or migration), legal groundwork (annexation, recognition, war powers)
   and staged incidents. On 23 December 2026 only 14 of 134 stored "troops" headlines were about
@@ -129,7 +129,7 @@ EVIDENCE: dict[str, re.Pattern] = {
 }
 
 # --------------------------------------------------------------------------------------
-# Meaning of four signs (1.26.0)
+# Meaning of four signs (1.27.0)
 
 _FORCES = (
     r"(?:troops?|soldiers?|forces|army|military|marines|navy|naval|fleet|warships?|warplanes?|"

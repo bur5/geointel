@@ -3,7 +3,7 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
-## 1.26.0 (2026-12-24): four more news signs must mean what they say
+## 1.27.0 (2026-12-24): four more news signs must mean what they say
 Proposed by the site audit of 24 December; merged only with the owner's decision. Report with
 before/after: `docs/sign-words-2026-12-24.md`.
 - "Troops near the border", "repression", "legal groundwork" and "staged incidents" need words of

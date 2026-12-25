@@ -82,7 +82,7 @@ def test_talks_and_ceasefire_are_not_escalation():
         "Peace in Ukraine won't end Russian sabotage in Europe, Poland warns",
     ):
         assert news_rules.context_reject("rhetoric", headline) is None, headline
-        # Since 1.26.0 they are not "troops near the border": no troops move in them.
+        # Since 1.27.0 they are not "troops near the border": no troops move in them.
         assert news_rules.context_reject("posture", headline) == "no_sign_words", headline
     # De-escalation and political signs are not affected.
     assert news_rules.context_reject("deescalation", ENVOY_EN) is None

@@ -1,4 +1,4 @@
-"""Meaning of four news signs (model 1.26.0): the headline must be about what the sign claims."""
+"""Meaning of four news signs (model 1.27.0): the headline must be about what the sign claims."""
 
 import pytest
 
