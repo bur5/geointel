@@ -730,7 +730,7 @@ function changesAside() {
   const moved = dangerEntries().filter(([iso3]) => levelChanged(iso3))
     .map(([iso3, d]) => ({ iso3, from: prevMapLevel(iso3)!, to: d.map_level ?? d.level, by: changedBy(iso3, d) }))
     .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from) || b.to - a.to || nameOf(a.iso3).localeCompare(nameOf(b.iso3), lang));
-  const shown = moved.slice(0, 8);
+  const shown = moved.slice(0, 4); // a longer list pushes the map out of the first screen
   const rows = shown.map((m) => `<li><span class="chg-dot" aria-hidden="true"></span>${openLink(m.iso3)}
     ${dangerTile(m.from, lang)}<svg class="arrow" viewBox="0 0 18 12" aria-label="${h.became}" role="img"><path d="M1 6h15M11 1l5 5-5 5"/></svg>${dangerTile(m.to, lang)}
     <span class="chg-word">${m.to > m.from ? h.higher : h.lower}<small>${m.by === 'ministries' ? h.byMinistries : h.byModel}</small></span></li>`).join('');

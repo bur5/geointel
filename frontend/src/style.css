@@ -395,7 +395,7 @@ main:focus { outline: none; }
 .version-note { padding-left: 12px; border-left: 2px solid var(--chg); font-size: 14px; color: var(--ink-2); }
 
 /* World scale: every country on one ruler. Each level is as wide as its share, its number stands under it. */
-.world-scale { display: grid; gap: 12px; align-content: end; min-width: 0; }
+.world-scale { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .ws-bar { display: none; gap: 2px; height: 14px; }
 .ws-bar i { display: block; flex: var(--n) 1 0; }
 .danger-legend, .legend-more { list-style: none; padding: 0; }
