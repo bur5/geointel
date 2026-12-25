@@ -1,0 +1,164 @@
+/* Charts. Text is always in text colours; colour sits in the marks. */
+/* The one place where the map and the charts meet a design: names of its colours, with what other
+   designs call the same thing. Everything below uses only these, the text colours (--ink, --ink-2,
+   --muted), the lines (--line, --line-strong), --land and the risk steps (--d1…--d5, --r-…).
+   A design may set any --gi-… itself. */
+:where(:root) {
+  --gi-card: var(--surface, var(--panel, var(--paper, #fff)));
+  --gi-accent: var(--accent, var(--new, #2457d6));
+  --gi-new: var(--chg, var(--new, var(--accent, #2457d6)));   /* changed since the last visit */
+  --gi-soft: var(--chip, var(--tint, var(--raised, var(--well, #eef2f4))));
+  --gi-hover: var(--hover, var(--gi-soft));
+  --gi-worse: var(--up, var(--bad, #b3261e));
+  --gi-better: var(--down, var(--good, #1d6b48));
+  --gi-radius: var(--radius, var(--r, 6px));                  /* buttons and boxes */
+  --gi-radius-pop: var(--radius-pop, var(--gi-radius));       /* what opens on top */
+}
+.gi-scale { --tone: var(--unclear, #8794a0); position: relative; display: block; }
+.tone-minimal { --tone: var(--unclear, #8794a0); }
+.tone-low { --tone: color-mix(in srgb, var(--r-low) 72%, var(--ink)); }
+.tone-elevated { --tone: var(--r-elevated); }
+.tone-high { --tone: var(--r-high); }
+.tone-critical, .tone-active { --tone: var(--r-critical); }
+.tone-good { --tone: var(--good); }
+.gi-track {
+  position: relative; display: block; height: 14px;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 50% / 100% 1px no-repeat,
+    linear-gradient(90deg, var(--line-strong) 1px, transparent 1px) 0 50% / var(--step, 25%) 7px repeat-x;
+}
+.gi-track::after { content: ""; position: absolute; right: 0; top: 50%; width: 1px; height: 7px; margin-top: -3.5px; background: var(--line-strong); }
+.gi-band {
+  position: absolute; top: 3px; bottom: 3px; z-index: 1; box-sizing: border-box; border: solid var(--tone); border-width: 0 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 30%, var(--gi-card)), color-mix(in srgb, var(--tone) 88%, var(--gi-card)) var(--peak, 50%), color-mix(in srgb, var(--tone) 30%, var(--gi-card)));
+}
+.gi-band.is-even { background: color-mix(in srgb, var(--tone) 52%, var(--gi-card)); }
+.gi-mark { position: absolute; top: 50%; z-index: 2; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--gi-card); }
+.is-zero .gi-mark { background: var(--gi-card); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px var(--gi-card); }
+.gi-average { position: absolute; bottom: -2px; z-index: 2; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 6px solid var(--muted); }
+.gi-scale.is-none .gi-track { background: repeating-linear-gradient(45deg, var(--line-strong) 0 1.5px, transparent 1.5px 6px); }
+.gi-scale.is-none .gi-track::after { display: none; }
+.gi-ticks { container-type: inline-size; position: relative; display: block; height: 15px; font-size: 11px; line-height: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gi-ticks i { position: absolute; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+.gi-ticks i:first-child { transform: none; } .gi-ticks i:last-child { transform: translateX(-100%); }
+@container (max-width: 175px) { .gi-ticks .gi-side { display: none; } }
+.gi-sure span[aria-hidden] { display: inline-flex; gap: 2px; vertical-align: 1px; }
+.gi-sure i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.2px var(--muted); }
+.gi-sure i.on { background: var(--muted); }
+.value .gi-scale { align-self: center; }
+.value-lg .gi-scale { min-width: 0; }
+.range .gi-sure { margin-left: 8px; }
+
+/* Level and factor history */
+.gi-history { display: block; width: 100%; max-width: 420px; height: auto; overflow: visible; }
+.gi-history path, .gi-reliability path { fill: none; }
+.gi-grid { stroke: var(--line); stroke-width: 1; }
+.gi-fig { font-size: 9.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.gi-end { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.lv-1 { --lv: var(--d1); } .lv-2 { --lv: var(--d2); } .lv-3 { --lv: var(--d3); } .lv-4 { --lv: var(--d4); } .lv-5 { --lv: var(--d5); }
+.gi-run { stroke: var(--lv); stroke-width: 5; }
+.gi-riser { stroke: var(--muted); stroke-width: 1; }
+.gi-gap { fill: var(--line); opacity: .7; }
+.gi-now { fill: var(--lv, var(--ink)); stroke: var(--ink); stroke-width: 1.5; }
+.gi-line { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.gi-usual { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.gi-version { stroke: var(--gi-accent); stroke-width: 1.2; stroke-dasharray: 2 2; }
+.gi-version-key::before { content: ""; display: inline-block; height: 12px; margin-right: 8px; border-left: 1.5px dashed var(--gi-accent); vertical-align: -2px; }
+.gi-hit { fill: transparent; stroke: none; }
+.card.gi-history-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; }
+.gi-history-card > div { display: grid; gap: 6px; }
+.gi-history-card .gi-history { flex: 0 1 420px; min-width: 240px; }
+.ev-row.gi-ev-axis { min-height: 0; padding: 4px 0; border-top: 0; }
+.ev-row.gi-ev-axis + .ev-row { border-top: 1px solid var(--line); }
+.gi-chart-tip { position: fixed; left: 0; top: 0; z-index: 60; max-width: 280px; padding: 8px 10px; display: grid; gap: 1px; pointer-events: none; background: var(--gi-card); color: var(--ink-2, var(--ink)); border: 1px solid var(--line-strong); border-radius: var(--gi-radius-pop); font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+.gi-chart-tip b { color: var(--ink); font-weight: 600; }
+
+/* Scenarios on one scale */
+.gi-compare { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.gi-compare th, .gi-compare td { padding: 9px 20px 9px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); font-weight: 400; }
+.gi-compare thead th { border-top: 0; vertical-align: bottom; color: var(--muted); font-size: 12.5px; }
+.gi-compare th:first-child { width: 34%; }
+.gi-compare tbody th a { color: var(--ink); font-weight: 500; text-decoration-color: var(--line-strong); }
+.gi-compare tbody th small { display: block; color: var(--good); font-size: 12px; }
+.gi-compare .is-current th a { font-weight: 700; text-decoration: none; }
+.gi-compare .is-current th::before { content: ""; float: left; width: 3px; height: 1.3em; margin: 1px 9px 0 0; background: var(--ink); }
+.gi-compare td > span:last-child { color: var(--ink-2, var(--ink)); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Before and after */
+.gi-change { --way: var(--muted); position: relative; display: block; grid-column: 1 / -1; height: 14px; margin-top: 6px; background: linear-gradient(var(--line-strong), var(--line-strong)) 0 50% / 100% 1px no-repeat; }
+.gi-change.is-worse { --way: var(--gi-worse); } .gi-change.is-better { --way: var(--gi-better); }
+.gi-change i { position: absolute; top: 50%; }
+.gi-reach { height: 8px; margin-top: -4px; background: var(--line); }
+.gi-way { height: 3px; margin-top: -1.5px; background: var(--way); }
+.gi-was, .gi-is { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--gi-card); }
+.gi-was { background: var(--gi-card); border: 2px solid var(--way); }
+.gi-is { background: var(--way); }
+.changes .change-detail .gi-change { width: 200px; margin-left: auto; }
+.gi-change-axis { width: 200px; margin: 0 0 -4px auto; }
+
+/* Reliability */
+.acc-reliability h2 { font-size: 24px; }
+.acc-reliability > p { max-width: 78ch; }
+.gi-panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 28px; }
+.gi-reliability { margin: 0; display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 8px; align-content: start; }
+.gi-reliability figcaption { display: grid; align-content: start; gap: 2px; font-size: 14px; line-height: 1.35; }
+.gi-reliability figcaption span { color: var(--muted); font-size: 12.5px; }
+.gi-reliability svg { width: 100%; height: auto; overflow: visible; }
+.gi-perfect { stroke: var(--ink-2, var(--ink)); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.gi-zone, .gi-axis { font-size: 9.5px; fill: var(--muted); }
+.gi-zone { font-style: italic; }
+.gi-point { outline: none; }
+.gi-point circle:not(.gi-hit) { fill: var(--gi-accent); stroke: var(--gi-card); stroke-width: 1.5; }
+.gi-spread { stroke: var(--gi-accent); stroke-width: 2; opacity: .42; }
+.gi-point:hover .gi-spread, .gi-point:focus-visible .gi-spread { opacity: 1; }
+.gi-point:focus-visible circle:not(.gi-hit) { stroke: var(--ink); }
+.gi-figures { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.gi-figures th, .gi-figures td { padding: 4px 8px 4px 0; text-align: left; border-top: 1px solid var(--line); font-weight: 400; }
+.gi-figures th { color: var(--muted); border-top: 0; }
+
+/* Escalation: stages as steps, branches as lines that split */
+.ladder.gi-stages { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: end; gap: 0 3px; }
+.gi-stages li { display: grid; align-content: start; gap: 4px; padding: 10px 12px 12px; min-height: calc(74px + var(--i) * 20px); border-top: 4px solid var(--line-strong); background: linear-gradient(var(--gi-soft), transparent); font-size: 13.5px; line-height: 1.35; font-weight: 400; }
+.gi-stages li.passed { border-top-color: var(--muted); }
+.gi-stages li.current { border-top-color: var(--c); border-top-width: 8px; }
+.gi-stages li b { justify-self: start; padding: 0 8px; border-radius: 999px; background: var(--c); color: var(--on); font-size: 12px; font-weight: 600; }
+.gi-tree { --rail: var(--muted); display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); align-items: center; gap: 0 28px; font-size: 14px; }
+.gi-tree ul { list-style: none; margin: 0; padding: 0; }
+.gi-root { padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--gi-radius); font-weight: 600; line-height: 1.3; }
+.gi-tree li { --w: 2px; position: relative; padding: 5px 0 5px 34px; }
+.gi-tree li.w-2 { --w: 5px; } .gi-tree li.w-3 { --w: 10px; }
+.gi-tree li::before { content: ""; position: absolute; left: -28px; width: 58px; top: 50%; height: var(--w); margin-top: calc(var(--w) / -2); background: var(--rail); opacity: .55; }
+.gi-tree li::after { content: ""; position: absolute; left: -29px; top: 0; bottom: 0; width: 1.5px; background: var(--rail); opacity: .55; }
+.gi-tree li:first-child::after { top: 50%; } .gi-tree li:last-child::after { bottom: 50%; } .gi-tree li:only-child::after { display: none; }
+.gi-tree > ul > li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); align-items: center; gap: 0 28px; }
+.gi-fork, .gi-leaf { position: relative; z-index: 1; display: grid; gap: 1px; padding: 7px 10px; background: var(--gi-card); border: 1px solid var(--line); border-radius: var(--gi-radius); line-height: 1.35; }
+.gi-fork b, .gi-leaf b { font-weight: 500; }
+.gi-fork span { color: var(--muted); font-size: 13px; }
+.gi-leaf { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; }
+.gi-leaf dl { margin: 0; display: flex; gap: 16px; }
+.gi-leaf dt { color: var(--muted); font-size: 11.5px; } .gi-leaf dd { margin: 0; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .ev-row.gi-ev-axis { grid-template-columns: 1fr; } .gi-ev-axis > span:not(.ev-bar):not(.gi-tip-key) { display: none; }
+  .gi-compare, .gi-compare tbody, .gi-compare tr, .gi-compare th, .gi-compare td { display: block; width: auto; }
+  /* One axis on top; the column names stand at the scales themselves. */
+  .gi-compare thead { display: block; } .gi-compare thead th { display: none; } .gi-compare thead th:nth-child(2) { display: block; position: relative; }
+  .gi-compare thead th > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .gi-compare tr { padding: 10px 0; border-top: 1px solid var(--line); }
+  .gi-compare thead tr { padding: 0; border: 0; }
+  .gi-compare th, .gi-compare td { padding: 3px 0; border-top: 0; }
+  .gi-compare th:first-child { width: auto; }
+  .gi-compare td::before { content: attr(data-col); display: block; color: var(--muted); font-size: 12px; }
+  .changes .change-detail .gi-change, .gi-change-axis { width: 130px; }
+  .ladder.gi-stages { grid-template-columns: 1fr; gap: 3px; }
+  .gi-stages li { min-height: 0; border-top: 0; border-left: 4px solid var(--line-strong); }
+  .gi-stages li.passed { border-left-color: var(--muted); } .gi-stages li.current { border-left-color: var(--c); border-left-width: 8px; }
+  .gi-tree, .gi-tree > ul > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .gi-tree li { padding: 5px 0 5px 28px; }
+  .gi-tree li::before { left: 10px; width: 18px; top: 26px; }
+  .gi-tree li::after { left: 10px; } .gi-tree li:first-child::after { top: -8px; }
+  .gi-tree li:last-child::after { bottom: calc(100% - 26px); }
+  .gi-tree li:only-child::after { display: block; }
+  .gi-leaf { grid-template-columns: minmax(0, 1fr); }
+}
+@media print { .gi-chart-tip { display: none; } .gi-scale, .gi-change, .gi-history, .gi-reliability, .gi-stages, .gi-tree { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

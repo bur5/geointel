@@ -1,9 +1,9 @@
 // Regions of a country: current level by region (alerts, conflicts), how often each hazard
 // struck each region, named volcanoes and the highest recorded tsunami wave.
-import { geoArea, geoMercator, geoPath } from 'd3-geo';
-import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
+import type { FeatureCollection, MultiPolygon } from 'geojson';
 import type { Lang } from './data';
-import { dangerBadge, dangerTile } from './danger';
+import { dangerBadge, dangerName, dangerTile } from './danger';
+import { flatShapes } from './map/flat';
 import { hazardName, ruNumbers } from './plain';
 
 export interface RegionRow {
@@ -42,6 +42,7 @@ const T = {
   ru: {
     title: 'По регионам',
     lead: 'Опасность редко одинакова по всей стране. Карта показывает текущий уровень по регионам; ниже — где чаще всего случаются стихийные бедствия.',
+    noData: 'нет данных',
     most: (lvl: string) => `Большинство населения живёт в регионах с уровнем ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Выше всего — ${names}: ${lvl}${share ? ` (${share} населения)` : ''}.`,
     even: 'Сейчас уровень по регионам одинаковый.',
@@ -68,6 +69,7 @@ const T = {
   en: {
     title: 'By region',
     lead: 'Danger is rarely the same across a country. The map shows the current level by region; below, where natural hazards strike most often.',
+    noData: 'no data',
     most: (lvl: string) => `Most of the population lives in regions at ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Highest in ${names}: ${lvl}${share ? ` (${share} of the population)` : ''}.`,
     even: 'The level is currently the same across regions.',
@@ -92,15 +94,6 @@ const T = {
     source: 'Sources: region borders — Natural Earth; population — GeoNames (cities of 15,000+); events — USGS, GDACS, NOAA NCEI; volcanoes — Smithsonian GVP.',
   },
 };
-
-function rewind(feature: Feature<MultiPolygon>): Feature<MultiPolygon> {
-  // Natural Earth rings follow the GeoJSON (counter-clockwise) rule; d3 wants the opposite.
-  const polys = feature.geometry.coordinates.map((poly) => poly.map((ring) => {
-    const test: Feature<MultiPolygon> = { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [[ring]] } };
-    return geoArea(test) > 2 * Math.PI ? [...ring].reverse() : ring;
-  }));
-  return { ...feature, geometry: { type: 'MultiPolygon', coordinates: polys } };
-}
 
 export async function fillRegional(
   root: HTMLElement, iso3: string, lang: Lang, pct: (p: number) => string, esc: (s: string) => string,
@@ -148,17 +141,14 @@ export async function fillRegional(
     <p class="muted-text small">${t.source}</p>`;
   const svg = node.querySelector('svg');
   if (svg && geo) {
-    const features = geo.features.map(rewind);
-    const collection = { type: 'FeatureCollection', features } as FeatureCollection<MultiPolygon>;
-    const projection = geoMercator().fitExtent([[8, 8], [592, 372]], collection);
-    const path = geoPath(projection);
-    svg.innerHTML = `<defs><pattern id="rhatch5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="rh-bg" width="6" height="6"/><line class="rh-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern></defs>` + features.map((f) => {
+    const drawn = flatShapes(geo.features.map((f) => f.geometry.coordinates), 600, 380, 8);
+    svg.innerHTML = `<defs><pattern id="rhatch5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="rh-bg" width="6" height="6"/><line class="rh-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern>
+      <pattern id="rnodata" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="nodata-bg" width="6" height="6"/><line class="nodata-line" x1="0" y1="0" x2="0" y2="6" stroke-width="1.4"/></pattern></defs>` + geo.features.map((f, i) => {
+      const { d, edge } = drawn[i];
+      const region = (cls: string, tip: string) => `<path class="region ${cls}${edge ? ' is-cut' : ''}" d="${d}" data-gi-tip="${esc(tip)}"/>${edge ? `<path class="region-edge" d="${edge}"/>` : ''}`;
       const row = byCode.get(String(f.properties?.code ?? ''));
       // A region without a data row is "no data", never level 1 (audit L4).
-      if (!row) return `<path class="region nodata" d="${path(f) ?? ''}"><title>${esc(String(f.properties?.name ?? ''))}: —</title></path>`;
-      const level = row.level;
-      const label = `${name(row)}: ${level}`;
-      return `<path class="region d-${level}" d="${path(f) ?? ''}"><title>${esc(label)}</title></path>`;
+      return row ? region(`d-${row.level}`, `${name(row)}|${row.level} — ${dangerName(row.level, lang)}`) : region('nodata', `${f.properties?.name ?? '—'}|${t.noData}`);
     }).join('');
   }
 }
