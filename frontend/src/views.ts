@@ -4,6 +4,8 @@ import { alertCard } from './alerts';
 import type { HorizonKey, Lang, LinksFile, Probability, Scenario, ScenarioFile, ScenarioRole } from './data';
 import { CHAIN_EVENTS, effect, formatPeople, linksOf } from './chains';
 import type { ChainEvent, CountryLink, LinkKind } from './chains';
+import { dayText, signValue, sourceText } from './plain';
+import { mapControls } from './ui';
 
 export interface ViewContext {
   lang: Lang;
@@ -14,29 +16,30 @@ export interface ViewContext {
 
 const ru = {
   scenariosTitle: 'Сценарии',
-  scenariosLead: 'Конкретные события вместо средней частоты. Вероятность каждого сценария собрана из нескольких независимых источников, рядом — сигналы эскалации и страны, которых он коснётся, с объяснением почему.',
+  scenariosLead: 'Конкретные события вместо средней частоты. Вероятность каждого сценария собрана из нескольких независимых источников, рядом — признаки обострения и страны, которых он коснётся, с объяснением почему.',
   definition: 'Что считается наступлением сценария',
-  deescalation: 'Сценарий деэскалации: высокая вероятность — хорошая новость.',
+  deescalation: 'Это хороший сценарий: чем выше вероятность, тем лучше.',
   componentsTitle: 'Из чего складывается вероятность',
-  componentsLead: 'Каждый источник показан отдельно. Итог — взвешенное среднее источников, затем поправка по индикаторам. Диапазон показывает разброс между источниками.',
+  componentsLead: 'Каждый источник показан отдельно. Итог — среднее по источникам (у надёжных вес больше), затем поправка по признакам. Диапазон показывает разброс между источниками.',
   colSource: 'Источник',
   colAnnual: 'За год',
   colRange: 'Диапазон',
   colWeight: 'Вес',
-  kind: { history: 'История конфликтов сторон (UCDP/PRIO)', expert: 'Экспертная априорная оценка GeoIntel', market: 'Рынок прогнозов (Polymarket)', official: 'Официальная оценка разведки (по шкале формулировок)', community: 'Сообщество прогнозистов (Metaculus)', panel: 'Анкета экспертов GeoIntel' },
+  kind: { history: 'История конфликтов сторон (UCDP/PRIO)', expert: 'Экспертная оценка GeoIntel до учёта признаков', market: 'Рынок прогнозов (Polymarket)', official: 'Официальная оценка разведки (по шкале формулировок)', community: 'Сообщество прогнозистов (Metaculus)', panel: 'Анкета экспертов GeoIntel' },
   communityOff: 'Metaculus не подключён (нужен токен) — источник не участвует.',
   communityNone: 'Подходящего вопроса Metaculus со сроком от 4 месяцев не нашлось.',
   combo: 'Активны признаки из трёх и более групп подготовки — дополнительный коэффициент × 1,5.',
   inCountries: 'где',
-  factor: (x: string) => `Поправка по индикаторам: шансы × ${x}`,
-  pooled: 'Итог',
-  marketNone: 'Подходящего рынка прогнозов со сроком от 4 месяцев не нашлось — источник не участвует (рынки на ближайшие недели показаны в индикаторах).',
+  factor: (x: string) => `Поправка по признакам: шансы × ${x}`,
+  pooled: 'Промежуточный итог',
+  finalNote: (x: string) => `Окончательное число на год — вверху страницы: ${x}. В нём учтены ещё известные даты (выборы, решения судов, окончание перемирий) и то, что влияние сегодняшних признаков со временем слабеет.`,
+  marketNone: 'Подходящего рынка прогнозов со сроком от 4 месяцев не нашлось — источник не участвует (рынки на ближайшие недели показаны среди признаков).',
   marketOff: 'Рынки прогнозов сегодня недоступны — источник не участвует.',
   candidates: 'Найденные рынки (для проверки)',
   inverse: 'обратный вопрос, вероятность сценария',
-  indicatorsTitle: 'Индикаторы эскалации и деэскалации',
+  indicatorsTitle: 'Признаки обострения и разрядки',
   indicatorsLead: 'Признаки, которые сдвигают оценку, с коэффициентом: во сколько раз каждый меняет шансы. Подробнее — на странице «Сигналы».',
-  dir: { 1: 'эскалация', 0: 'нейтрально', [-1]: 'деэскалация' } as Record<number, string>,
+  dir: { 1: 'обострение', 0: 'нейтрально', [-1]: 'разрядка' } as Record<number, string>,
   warningsTitle: 'Официальные оценки и события',
   affectedTitle: 'Кого затронет и почему',
   affectedLead: 'Роли стран: стороны сценария, передовая (граница, войска, логистика), союзники с обязательствами и экономически связанные страны.',
@@ -120,13 +123,14 @@ const en: Dict = {
   colAnnual: 'Per year',
   colRange: 'Range',
   colWeight: 'Weight',
-  kind: { history: 'Conflict history of the sides (UCDP/PRIO)', expert: 'GeoIntel expert prior', market: 'Prediction market (Polymarket)', official: 'Official intelligence judgement (wording scale)', community: 'Forecasting community (Metaculus)', panel: 'GeoIntel expert questionnaire' },
+  kind: { history: 'Conflict history of the sides (UCDP/PRIO)', expert: 'GeoIntel expert estimate before the signs', market: 'Prediction market (Polymarket)', official: 'Official intelligence judgement (wording scale)', community: 'Forecasting community (Metaculus)', panel: 'GeoIntel expert questionnaire' },
   communityOff: 'Metaculus is not connected (token needed), so this source is not used.',
   communityNone: 'No matching Metaculus question running 4+ months was found.',
   combo: 'Signs from three or more preparation groups are active, adding a further × 1.5.',
   inCountries: 'where',
   factor: (x: string) => `Indicator adjustment: odds × ${x}`,
-  pooled: 'Result',
+  pooled: 'Interim result',
+  finalNote: (x: string) => `The final one-year figure is at the top of the page: ${x}. It also counts known dates (elections, court rulings, ends of truces) and the fading effect of today's signs.`,
   marketNone: 'No matching prediction market running at least 4 months was found, so this source is not used (near-term markets appear among the indicators).',
   marketOff: 'Prediction markets were unavailable today, so this source is not used.',
   candidates: 'Markets found (for checking)',
@@ -248,6 +252,10 @@ function detailText(s: Scenario, text: string, lang: Lang) {
     .replace(/(GeoIntel judgement: )about ([\d.,]+)% a year/g, (_m, head: string, x: string) => head + word(x));
 }
 
+/** Country codes in the GDELT and UCDP lines ("RUS–EST: 202 события") as names. */
+const codesToNames = (ctx: ViewContext, text: string) => text.replace(/\b[A-Z]{3}\b/g, (code) => ctx.name(code));
+const isoNames = (ctx: ViewContext, text: string, source: string) => (/^(GDELT|UCDP)/.test(source) ? codesToNames(ctx, text) : text);
+
 const arrow = (d: number) => (d > 0 ? '▲' : d < 0 ? '▼' : '•');
 
 export function scenarioTabs(ctx: ViewContext, file: ScenarioFile, current: string) {
@@ -271,8 +279,8 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
   const indicators = s.indicators.map((i) => `<li class="ind dir-${i.direction > 0 ? 'up' : i.direction < 0 ? 'down' : 'flat'}">
       <span class="ind-arrow" aria-label="${esc(d.dir[i.direction])}">${i.lr && i.lr !== 1 ? '×' + num(i.lr, lang, i.lr >= 10 ? 0 : 2).replace(/[,.]00$/, '') : arrow(i.direction)}</span>
       <span class="ind-label">${esc(lang === 'ru' ? i.label_ru : i.label_en)}</span>
-      <span class="ind-value">${esc((lang === 'ru' ? i.value_ru : i.value_en) ?? i.value)}${i.countries?.length ? ` <span class="muted-text">(${d.inCountries}: ${i.countries.map((c) => esc(ctx.name(c))).join(', ')})</span>` : ''}${i.url ? ` <a href="${esc(i.url)}" rel="noreferrer">↗</a>` : ''}</span><span class="ind-source">${esc(i.source)}</span></li>`).join('');
-  const warnings = s.warnings.map((w) => `<li><time>${esc(w.date)}</time><div><p>${esc(lang === 'ru' ? w.summary_ru : w.summary_en)}</p>
+      <span class="ind-value">${esc(isoNames(ctx, signValue((lang === 'ru' ? i.value_ru : i.value_en) ?? i.value, lang), i.source))}${i.countries?.length ? ` <span class="muted-text">(${d.inCountries}: ${i.countries.map((c) => esc(ctx.name(c))).join(', ')})</span>` : ''}${i.url ? ` <a href="${esc(i.url)}" rel="noreferrer">${lang === 'ru' ? 'источник' : 'source'}</a>` : ''}</span><span class="ind-source">${esc(sourceText(i.source, lang))}</span></li>`).join('');
+  const warnings = s.warnings.map((w) => `<li><time>${esc(dayText(w.date, lang))}</time><div><p>${esc(lang === 'ru' ? w.summary_ru : w.summary_en)}</p>
       <a href="${esc(w.url)}" rel="noreferrer">${esc(w.source)}</a></div></li>`).join('');
   const affected = ROLE_ORDER.map((role) => {
     const items = s.affected.filter((a) => a.role === role);
@@ -286,21 +294,21 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
       `<li><span class="role-countries">${codes.map((c) => `<button type="button" class="link" data-select="${c}">${esc(ctx.name(c))}</button>`).join(', ')}</span><span class="muted-text">${esc(reason)}</span></li>`).join('')}</ul></div>`;
   }).join('');
   const candidates = s.market_candidates.length ? `<details><summary>${d.candidates}</summary><ul class="candidates">${s.market_candidates.map((m) =>
-    `<li><a href="https://polymarket.com/event/${esc(m.slug)}" rel="noreferrer" lang="en">${esc(m.question)}</a> — ${m.inverse ? d.inverse + ' ' : ''}${ctx.pct(m.p)}, ${esc(m.end)}</li>`).join('')}</ul></details>` : '';
+    `<li><a href="https://polymarket.com/event/${esc(m.slug)}" rel="noreferrer" lang="en">${esc(m.question)}</a> — ${m.inverse ? d.inverse + ' ' : ''}${ctx.pct(m.p)}, ${lang === 'ru' ? 'до' : 'until'} ${esc(dayText(m.end, lang))}</li>`).join('')}</ul></details>` : '';
   const tree = s.tree ? treeSection(ctx, s) : '';
   const alert = s.alert ? alertCard(scenarioHidesNumber(s) ? { ...s.alert, p1m: null } : s.alert, lang, ctx.pct, esc) : '';
   const extra = ladderSection(ctx, s) + profileSection(ctx, s) + networkSection(ctx, s);
   return `<article class="scenario" id="scenario-detail">
     <div class="scenario-head"><h2>${esc(title(s, lang))}</h2>
       <p class="muted-text">${d.confidenceLabel}: ${d.confidence[s.confidence]}.${s.polarity < 0 ? ' ' + d.deescalation : ''}</p>${s.display ? `<p class="expert-note">${scenarioNote(ctx, s)}</p>` : ''}
-      <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${h} — ${lang === 'ru' ? 'до' : 'until'} ${w.to}`).join(' · ')}</p>` : ''}</details></div>
+      <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${esc(horizonLabels[h as HorizonKey] ?? h)} — ${lang === 'ru' ? 'до' : 'until'} ${esc(dayText(w.to, lang))}`).join(' · ')}</p>` : ''}</details></div>
     <div class="horizon-grid">${horizons}</div>
     ${alert}
     <div class="scenario-cols">
       <section class="sub-section"><h3>${d.componentsTitle}</h3><p class="muted-text">${d.componentsLead}</p>
-        <div class="table-wrap"><table class="table comp"><thead><tr><th>${d.colSource}</th><th>${d.colAnnual}</th><th>${d.colRange}</th><th>${d.colWeight}</th></tr></thead>
+        <div class="table-wrap"><table class="table comp stack"><thead><tr><th>${d.colSource}</th><th>${d.colAnnual}</th><th>${d.colRange}</th><th>${d.colWeight}</th></tr></thead>
         <tbody>${rows}${marketRow}${communityRow}<tr class="main-row pooled"><th scope="row">${d.pooled}</th><td class="numcell">${sv(ctx, s, s.annual.p)}</td><td class="numcell">${sr(ctx, s, s.annual.low, s.annual.high)}</td><td></td></tr>
-        <tr class="detail-row"><td colspan="4" class="detail">${esc(d.factor(num(s.indicator_factor, lang, 2)))}</td></tr></tbody></table></div>${candidates}</section>
+        <tr class="detail-row"><td colspan="4" class="detail">${esc(d.factor(num(s.indicator_factor, lang, 2)))}.${s.profile?.length ? ` ${esc(d.finalNote(scenarioText(s, '1y', lang).text))}` : ''}</td></tr></tbody></table></div>${candidates}</section>
       <section class="sub-section"><h3>${d.indicatorsTitle}</h3><p class="muted-text">${d.indicatorsLead}</p><ul class="indicators">${indicators}</ul>${s.sign_combo ? `<p class="muted-text small">${d.combo}</p>` : ''}
         ${warnings ? `<h3>${d.warningsTitle}</h3><ul class="warnings">${warnings}</ul>` : ''}</section>
     </div>
@@ -308,7 +316,7 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
     <section class="sub-section"><h3>${d.affectedTitle}</h3><p class="muted-text">${d.affectedLead}</p>
       <div class="affected-layout"><div class="map-stage scenario-map" id="scenario-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${esc(d.affectedTitle)}"><g></g></svg>
         <div class="tooltip" hidden></div>
-        <div class="map-controls"><button data-map="in" aria-label="+">+</button><button data-map="out" aria-label="−">−</button><button data-map="reset" aria-label="⟲">⟲</button></div></div>
+        ${mapControls(ctx.lang)}</div>
       <div class="legend">${ROLE_ORDER.map((r) => `<span class="legend-key"><i class="${roleClass(r)}"></i>${esc(d.role[r])}</span>`).join('')}</div>
       <div class="roles">${affected}</div></div></section>
     <p class="caveat">${d.uncalibrated}</p>
@@ -340,7 +348,7 @@ function profileSection(ctx: ViewContext, s: Scenario) {
   const d = PROFILE[ctx.lang];
   const top = Math.max(...s.profile.map((r) => r.p), 1e-6);
   const hide = scenarioHidesNumber(s);
-  const rows = s.profile.map((r) => `<tr><th scope="row">${ctx.esc(r.month)}</th><td><span class="tree-bar" style="width:${Math.round((r.p / top) * 100)}%"></span>${hide ? '' : ctx.pct(r.p)}</td>
+  const rows = s.profile.map((r) => `<tr><th scope="row">${ctx.esc(dayText(r.month, ctx.lang, true))}</th><td><span class="tree-bar" style="width:${Math.round((r.p / top) * 60)}%"></span>${hide ? '' : ctx.pct(r.p)}</td>
     <td class="muted-text">${ctx.esc((ctx.lang === 'ru' ? r.why_ru : r.why_en).join('; '))}</td></tr>`).join('');
   return `<section class="sub-section tree" id="scenario-profile"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
     <div class="table-wrap"><table class="table"><thead><tr><th>${d.month}</th><th>${hide ? d.relative : d.p}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -358,9 +366,9 @@ function networkSection(ctx: ViewContext, s: Scenario) {
   const d = NETWORK[ctx.lang];
   const rows = s.network.slice(0, 20).map((n) => `<tr><th scope="row"><button type="button" class="link" data-select="${n.iso3}">${ctx.esc(ctx.name(n.iso3))}</button>${n.ring === 2 ? ` <span class="muted-text small">(${d.ring2})</span>` : ''}</th>
     <td class="numcell">${n.involve ? sv(ctx, s, n.involve) : '—'}</td><td class="numcell">${n.econ ? econWord(ctx.lang, n.econ) : '—'}</td>
-    <td class="muted-text small">${ctx.esc((ctx.lang === 'ru' ? n.why_ru : n.why_en).join(' · '))}</td></tr>`).join('');
+    <td class="muted-text small">${ctx.esc(codesToNames(ctx, (ctx.lang === 'ru' ? n.why_ru : n.why_en).join(' · ')))}</td></tr>`).join('');
   return `<section class="sub-section" id="scenario-network"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
-    <div class="table-wrap"><table class="table"><thead><tr><th>${d.country}</th><th>${d.involve}</th><th>${d.econ}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    <div class="table-wrap"><table class="table stack"><thead><tr><th>${d.country}</th><th>${d.involve}</th><th>${d.econ}</th><th>${d.why}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 function treeSection(ctx: ViewContext, s: Scenario) {
@@ -369,14 +377,14 @@ function treeSection(ctx: ViewContext, s: Scenario) {
   const start = new Date().getFullYear();
   const top = Math.max(...t.yearly.map((y) => y.annual), 1e-6);
   const years = t.yearly.map((y) => `<tr><th scope="row">${start + y.year - 1}</th>
-    <td><span class="tree-bar" style="width:${Math.round((y.annual / top) * 100)}%"></span>${sv(ctx, s, y.annual)}</td><td class="numcell">${sv(ctx, s, y.cumulative)}</td></tr>`).join('');
+    <td><span class="tree-bar" style="width:${Math.round((y.annual / top) * 60)}%"></span>${sv(ctx, s, y.annual)}</td><td class="numcell">${sv(ctx, s, y.cumulative)}</td></tr>`).join('');
   const branches = [...t.branches].sort((a, b) => b.weight - a.weight).map((b) => `<tr><th scope="row">${ctx.esc(d.ukraine[b.ukraine])}; ${ctx.esc(d.us[b.us])}</th>
     <td class="numcell">${sv(ctx, s, b.weight)}</td><td class="numcell">${sv(ctx, s, b.p5y)}</td><td class="numcell">${sv(ctx, s, b.p10y)}</td></tr>`).join('');
   return `<section class="sub-section tree" id="scenario-tree"><h3>${d.treeTitle}</h3>
     <p class="muted-text">${ctx.esc(ctx.lang === 'ru' ? t.basis_ru : t.basis_en)}</p>
     <p class="muted-text">${ctx.esc(d.treeInputs(sv(ctx, s, t.inputs.annual_now), sv(ctx, s, t.inputs.annual_base ?? t.inputs.annual_now), sv(ctx, s, t.inputs.ceasefire_annual), sv(ctx, s, t.inputs.us_weak_annual)))}</p>
     <div class="scenario-cols"><div class="table-wrap"><table class="table"><thead><tr><th>${d.treeYear}</th><th>${d.treeAnnual}</th><th>${d.treeCum}</th></tr></thead><tbody>${years}</tbody></table></div>
-    <div class="table-wrap"><table class="table"><caption>${d.treeBranches}</caption><thead><tr><th>${d.treeBranch}</th><th>${d.treeWeight}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${branches}</tbody></table></div></div>
+    <div class="table-wrap"><table class="table stack"><caption>${d.treeBranches}</caption><thead><tr><th>${d.treeBranch}</th><th>${d.treeWeight}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${branches}</tbody></table></div></div>
     ${t.sensitivity?.length ? `<div class="table-wrap"><table class="table"><caption>${ctx.lang === 'ru' ? 'Насколько результат зависит от допущений (каждое меняется отдельно, от низкого к высокому значению)' : 'How much the result depends on assumptions (each varied alone, low to high)'}</caption>
       <thead><tr><th>${ctx.lang === 'ru' ? 'Допущение' : 'Assumption'}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${t.sensitivity.map((r) => `<tr><th scope="row">${ctx.esc(ctx.lang === 'ru' ? r.label_ru : r.label_en)}</th><td class="numcell">${sr(ctx, s, r.p5y[0], r.p5y[1])}</td><td class="numcell">${sr(ctx, s, r.p10y[0], r.p10y[1])}</td></tr>`).join('')}</tbody></table>
       <p class="muted-text small">${ctx.lang === 'ru' ? 'Диапазоны на 5 и 10 лет на этой странице включают эти разбросы. Горизонты 5 и 10 лет — сценарная оценка: проверить её в обозримый срок нельзя.' : 'The 5- and 10-year ranges on this page include these spreads. The 5- and 10-year horizons are a scenario estimate that cannot be checked any time soon.'}</p></div>` : ''}</section>`;
@@ -405,7 +413,7 @@ export function countryScenarios(ctx: ViewContext, file: ScenarioFile | undefine
       <p>${ctx.esc(ctx.lang === 'ru' ? a.reason_ru : a.reason_en)}</p>
       <div class="sc-probs">${(['1y', '5y'] as const).map((h) => { const x = scenarioText(s, h, ctx.lang); return `<span><b class="${h === '1y' ? shownClass(s, '1y') + '-text' : ''}">${ctx.esc(x.exact ?? x.word)}</b> ${h === '1y' ? d.perYear : d.in5y}${x.word ? ` <small>${x.range}</small>` : ''}</span>`; }).join('')}</div>
       ${s.display ? `<p class="muted-text small">${scenarioNote(ctx, s)}</p>` : ''}
-      <a class="link" href="#scenarios" data-scenario="${s.key}">${d.openScenario}</a></article>`).join('')}</div>`;
+      <a class="link" href="#scenarios/${s.key}" data-scenario="${s.key}">${d.openScenario}</a></article>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------------------- links graph
@@ -442,7 +450,7 @@ export function linksSection(
 }
 
 function graph(ctx: ViewContext, iso3: string, links: CountryLink[]) {
-  const w = 560, h = 440, cx = w / 2, cy = h / 2;
+  const w = 720, h = 440, cx = w / 2, cy = h / 2; // wide enough for the longest names on both sides
   const max = Math.max(...links.map((l) => l.score));
   const nodes = links.map((link, i) => {
     const angle = (i / links.length) * Math.PI * 2 - Math.PI / 2;
@@ -459,7 +467,7 @@ function graph(ctx: ViewContext, iso3: string, links: CountryLink[]) {
       <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.size.toFixed(1)}" class="k-${n.link.reasons[0].kind}"/>
       <text x="${(n.x + dx).toFixed(1)}" y="${(n.y + dy).toFixed(1)}" text-anchor="${anchor}">${name}</text></g>`;
   }).join('');
-  return `<svg class="link-graph" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.esc(vt(ctx.lang).linksTitle)}">${edges}${dots}
+  return `<svg class="link-graph" viewBox="0 0 ${w} ${h}" role="group" aria-label="${ctx.esc(vt(ctx.lang).linksTitle)}">${edges}${dots}
     <circle cx="${cx}" cy="${cy}" r="30" class="center"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" class="center-label">${ctx.esc(ctx.name(iso3)).slice(0, 14)}</text></svg>`;
 }
 
@@ -524,7 +532,7 @@ export function migrationSection(ctx: ViewContext, iso3: string, data: LinksFile
     const dir = (v: number) => v > 0 ? (lang === 'ru' ? 'ужесточение' : 'tightening') : v < 0 ? (lang === 'ru' ? 'смягчение' : 'easing') : (lang === 'ru' ? 'без явного направления' : 'no clear direction');
     cards.push(`<article class="ctx"><h3>${lang === 'ru' ? 'Миграционная политика' : 'Migration policy'}</h3>
       <p>${lang === 'ru' ? `3 месяца: ${dir(p.d90)}; 12 месяцев: ${dir(p.d365)}` : `3 months: ${dir(p.d90)}; 12 months: ${dir(p.d365)}`}</p>
-      <ul class="plain small">${p.entries.map((e) => `<li>${esc(e.date)} · ${e.sign === 'migration_tighten' ? '▲' : '▼'} <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(lang === 'ru' ? e.summary_ru : e.summary_en)}</a></li>`).join('')}</ul>
+      <ul class="plain small">${p.entries.map((e) => `<li>${esc(dayText(e.date, lang))} · ${e.sign === 'migration_tighten' ? '▲' : '▼'} <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(lang === 'ru' ? e.summary_ru : e.summary_en)}</a></li>`).join('')}</ul>
       <p class="muted-text small">${lang === 'ru' ? 'Сообщается в СМИ (заголовки, разобранные ИИ); официального подтверждения мы не проверяли.' : 'Reported in the media (headlines classified by AI); not checked against official sources.'}</p></article>`);
   }
   if (m?.idps) cards.push(`<article class="ctx"><h3>${d.idps}</h3><p class="big">${formatPeople(m.idps, lang)}</p></article>`);
@@ -601,15 +609,15 @@ export function migrationPage(ctx: ViewContext, data: LinksFile | undefined, mod
   const routes = data.routes.map((r) => `<li><strong>${esc(lang === 'ru' ? r.ru : r.en)}</strong>
     <span>${r.from.map((c) => `<button type="button" class="link" data-select="${c}">${esc(ctx.name(c))}</button>`).join(', ')} → ${r.to.map((c) => `<button type="button" class="link" data-select="${c}">${esc(ctx.name(c))}</button>`).join(', ')}</span></li>`).join('');
   return head + `<div class="explorer"><section class="map-card">
-      <div class="toolbar"><div class="segmented" role="group">${(['hosted', 'abroad'] as const).map((k) =>
+      <div class="toolbar"><div class="segmented wrap" role="group" aria-label="${esc(d.migPageTitle)}">${(['hosted', 'abroad'] as const).map((k) =>
         `<button type="button" data-migmode="${k}" aria-pressed="${k === mode}">${k === 'hosted' ? d.migMapHosted : d.migMapAbroad}</button>`).join('')}</div></div>
       <div class="map-stage" id="migration-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${esc(d.migPageTitle)}"><g></g></svg>
         <div class="tooltip" hidden></div>
-        <div class="map-controls"><button data-map="in" aria-label="+">+</button><button data-map="out" aria-label="−">−</button><button data-map="reset" aria-label="⟲">⟲</button></div></div>
+        ${mapControls(ctx.lang)}</div>
       <div class="legend"><div class="legend-scale"><span class="legend-title">${d.migLegend}</span>
         <div class="ramp">${steps.map(([cls, label]) => `<span class="${cls}"><i></i><small>${label}</small></span>`).join('')}</div></div>
         <span class="legend-key"><i class="swatch-none"></i>${d.migNoData}</span></div></section>
-    <aside class="brief"><h3 class="aside-title">${d.topHosts}</h3><ul class="mig-list">${top('hosted')}</ul><h3 class="aside-title">${d.topOrigins}</h3><ul class="mig-list">${top('abroad')}</ul></aside></div>
+    <aside class="brief"><h2 class="aside-title">${d.topHosts}</h2><ul class="mig-list">${top('hosted')}</ul><h2 class="aside-title">${d.topOrigins}</h2><ul class="mig-list">${top('abroad')}</ul></aside></div>
     ${euRows ? `<section class="section"><div class="section-head"><h2>${d.euTableTitle}</h2><p>${d.euTableLead}</p></div>
       <div class="table-wrap"><table class="table"><thead><tr><th>${d.colCountry}</th><th>${d.colLast12}</th><th>${d.colChange}</th><th>${d.colTrend}</th></tr></thead><tbody>${euRows}</tbody></table></div></section>` : ''}
     <section class="section"><div class="section-head"><h2>${d.routesTitle}</h2><p>${d.routesLead}</p></div><ul class="routes">${routes}</ul></section>`;

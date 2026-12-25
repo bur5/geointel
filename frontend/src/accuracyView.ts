@@ -52,7 +52,7 @@ const ru = {
   scoring: (n: number, ev: number, b: string) => `Оценено прогнозов: ${n}; наступивших событий: ${ev}; средняя ошибка Брайера: ${b}.`,
   waiting: 'Первые прогнозы уже прожили свои 30 дней. Оценка появится, когда мы сверим по источникам, какие события произошли до конца срока: «не проверили» не значит «не случилось».',
   windowRow: (from: string, to: string, n: number, e: string, h: number) => `Прогнозы от ${from} на срок до ${to}: по ${n} сценариям ожидалось ${e} события, произошло ${h}.`,
-  resolutions: (d: string) => `Наступление событий проверяется вручную по публичным источникам; последняя проверка: ${d}.`,
+  resolutions: (d: string) => `Наступление событий проверяется вручную по публичным источникам; последняя проверка: ${d.replace(/\.$/, '')}.`,
   colScenario: 'Сценарий', colN: 'Прогнозов', colEvents: 'Событий', colMeanP: 'Средний прогноз',
   seriesTitle: 'Как менялась годовая вероятность сценариев',
   seriesNone: 'История пока короткая — график появится, когда накопится несколько дней.',
@@ -131,8 +131,8 @@ function casesTable(ctx: ViewContext, data: RealBacktestFile | undefined) {
       <td class="numcell">${c.lead_days ?? '—'}</td><td class="numcell">×${num(c.max_factor, ctx.lang, 2)}</td>
       <td class="numcell">${c.brier === null ? '—' : num(c.brier, ctx.lang)}</td><td class="numcell">${c.brier_base === null ? '—' : num(c.brier_base, ctx.lang)}</td><td>${verdict}</td></tr>`;
   }).join('');
-  return `<section class="section"><div class="section-head"><h2>${d.casesTitle}</h2><p>${d.brierNote}</p></div>
-    <div class="table-wrap"><table class="table"><thead><tr><th>${d.colCase}</th><th>${d.colLead}</th><th>${d.colMax}</th><th>${d.colBrier}</th><th>${d.colBase}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  return `<section class="section" id="acc-cases"><div class="section-head"><h2>${d.casesTitle}</h2><p>${d.brierNote}</p></div>
+    <div class="table-wrap"><table class="table stack"><thead><tr><th>${d.colCase}</th><th>${d.colLead}</th><th>${d.colMax}</th><th>${d.colBrier}</th><th>${d.colBase}</th><td></td></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 function seriesChart(ctx: ViewContext, acc: AccuracyFile, scen: Map<string, Scenario>) {
@@ -168,9 +168,9 @@ function liveSection(ctx: ViewContext, acc: AccuracyFile | undefined, scen: Map<
   const summary = Object.entries(acc.summary).filter(([k]) => isShown(scen, k));
   const hiddenCount = Object.keys(acc.summary).length - summary.length;
   const anyWord = summary.some(([k]) => scenarioHidesNumber(scen.get(k)));
-  const table = summary.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>${d.colScenario}</th><th>${d.colN}</th><th>${d.colEvents}</th><th>${d.colMeanP}</th><th>${d.colBrier}</th></tr></thead><tbody>${summary.map(([k, s]) =>
+  const table = summary.length ? `<div class="table-wrap"><table class="table stack"><thead><tr><th>${d.colScenario}</th><th>${d.colN}</th><th>${d.colEvents}</th><th>${d.colMeanP}</th><th>${d.colBrier}</th></tr></thead><tbody>${summary.map(([k, s]) =>
     `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? acc.titles[k]?.title_ru : acc.titles[k]?.title_en) ?? k)}</th><td class="numcell">${s.n}</td><td class="numcell">${s.events}</td><td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? scenarioWord(s.mean_p, ctx.lang) : ctx.pct(s.mean_p)}</td><td class="numcell">${num(s.brier, ctx.lang)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  return `<section class="section">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(acc.resolutions_checked))}</p>
+  return `<section class="section">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(day(acc.resolutions_checked, ctx.lang)))}</p>
     <h3>${d.seriesTitle}</h3>${seriesChart(ctx, acc, scen)}</section>`;
 }
 
@@ -256,7 +256,7 @@ function promiseCard(ctx: ViewContext, tm: TimeMachineFile | undefined) {
     return `<div class="pr-row"><span class="danger-tile danger-${l}" aria-hidden="true">${l}</span>
       <span class="pr-track" role="img" aria-label="${ctx.esc(`${l}: ${pc(v.rate, ctx.lang, 1)}${promise ? ', ' + d.promised(pc(promise[0], ctx.lang), pc(promise[1], ctx.lang)) : ''}`)}">
         ${promise ? `<i class="pr-promise" style="left:${promise[0] * 100}%;width:${Math.max((promise[1] - promise[0]) * 100, 1.2)}%"></i>` : ''}<i class="pr-bar danger-${l}" style="width:${Math.max(v.rate * 100, 0.6)}%"></i></span>
-      <span class="pr-val"><b>${pc(v.rate, ctx.lang, 1)}</b> <small>n=${v.n}</small>${promise ? `<br><small>${d.promised(pc(promise[0], ctx.lang), pc(promise[1], ctx.lang))}</small>` : ''}</span></div>`;
+      <span class="pr-val"><b>${pc(v.rate, ctx.lang, 1)}</b> <small>${ctx.lang === 'ru' ? `(наблюдений: ${v.n})` : `(${v.n} observations)`}</small>${promise ? `<br><small>${d.promised(pc(promise[0], ctx.lang), pc(promise[1], ctx.lang))}</small>` : ''}</span></div>`;
   }).join('');
   return `<section class="card" aria-labelledby="pr-h"><h2 id="pr-h">${d.promiseTitle}</h2><p class="muted-text">${d.promiseLead(lo, hi)}</p>${rows}
     <p class="muted-text small">${danger.order_ok ? d.orderGood : d.orderBad}</p></section>`;

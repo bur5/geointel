@@ -4,6 +4,7 @@ import { geoArea, geoMercator, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
 import type { Lang } from './data';
 import { dangerBadge, dangerTile } from './danger';
+import { hazardName, ruNumbers } from './plain';
 
 export interface RegionRow {
   code: string; en: string; ru: string; population: number; level: number;
@@ -44,9 +45,12 @@ const T = {
     most: (lvl: string) => `Большинство населения живёт в регионах с уровнем ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Выше всего — ${names}: ${lvl}${share ? ` (${share} населения)` : ''}.`,
     even: 'Сейчас уровень по регионам одинаковый.',
+    noHigher: 'Регионов с более высоким уровнем сейчас нет.',
+    above: (l: number, why: string) => `Уровень страны выше — ${l}: он учитывает и то, что не привязано к одному региону${why ? ` (${why})` : ''}.`,
     noPop: 'Данных о населении регионов нет: регионы считаются равными.',
     often: 'Где чаще всего',
     perYear: (p: string) => `${p} в год`,
+    stormTrack: 'По регионам не показываем: источник (GDACS) отмечает у каждого шторма только последнюю точку пути, а не места, где он ударил.',
     countryEst: 'оценка по стране — в самом регионе мало событий',
     volcanoes: 'Вулканы, извергавшиеся с 1900 года',
     erupted: (y: number) => `последнее извержение — ${y}`,
@@ -67,9 +71,12 @@ const T = {
     most: (lvl: string) => `Most of the population lives in regions at ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Highest in ${names}: ${lvl}${share ? ` (${share} of the population)` : ''}.`,
     even: 'The level is currently the same across regions.',
+    noHigher: 'No region is currently at a higher level.',
+    above: (l: number, why: string) => `The country level is higher, ${l}: it also counts what is not tied to one region${why ? ` (${why})` : ''}.`,
     noPop: 'No regional population data: regions are weighted equally.',
     often: 'Where most often',
     perYear: (p: string) => `${p} a year`,
+    stormTrack: 'Not shown by region: the source (GDACS) marks only the last point of each storm\'s track, not the places it hit.',
     countryEst: 'country estimate — few events in the region itself',
     volcanoes: 'Volcanoes that erupted since 1900',
     erupted: (y: number) => `last eruption ${y}`,
@@ -97,7 +104,7 @@ function rewind(feature: Feature<MultiPolygon>): Feature<MultiPolygon> {
 
 export async function fillRegional(
   root: HTMLElement, iso3: string, lang: Lang, pct: (p: number) => string, esc: (s: string) => string,
-  stillCurrent: () => boolean, unplacedShare?: number | null,
+  stillCurrent: () => boolean, unplacedShare?: number | null, country?: { level: number; reasons: string[] },
 ) {
   const node = root.querySelector<HTMLElement>('#regional');
   if (!node) return;
@@ -112,15 +119,19 @@ export async function fillRegional(
     t.most(dangerBadge(data.level_median, lang)),
     data.level_max > data.level_median
       ? t.worst(dangerBadge(data.level_max, lang), esc(data.max_regions.map(name).join(', ')), data.max_population_share != null ? pct(data.max_population_share) : '')
-      : t.even,
+      : data.regions.every((r) => r.level === data.level_max) ? t.even : t.noHigher,
+    country && country.level > data.level_max ? esc(t.above(country.level, country.reasons.join(', '))) : '',
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
-  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(x.name ?? '', x.alert ?? '') : (lang === 'ru' ? x.reason_ru : x.reason_en) ?? '')).join('; ')}</span></li>`).join('');
+  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(hazardName(x.name, lang), x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))).join('; ')}</span></li>`).join('');
   const hazards = (Object.entries(data.hazards) as [string, RegionalCountry['hazards'][string]][]).map(([key, h]) => {
     const rows = h.regions.slice(0, 4).filter((r) => r.years > 0).map((r) => {
       const reg = byCode.get(r.code);
       return `<li>${esc(reg ? name(reg) : r.code)} — ${t.perYear(pct(r.p_year))}${r.own_estimate ? '' : ` <span class="muted-text small">(${t.countryEst})</span>`}</li>`;
     }).join('');
+    // Ian (2022) and Irma (2017) hit Florida but sit in Virginia and Georgia, so Florida had no storms
+    // and Maine led the list (site audit 24 Dec).
+    if (rows && key === 'tropical_cyclone') return `<div><h4>${esc(t.hazard[key])}</h4><p class="muted-text small">${esc(t.stormTrack)}</p></div>`;
     return rows ? `<div><h4>${esc(t.hazard[key] ?? key)}</h4><p class="muted-text small">${t.window(h.window[0], h.window[1])}</p><ul>${rows}</ul></div>` : '';
   }).join('');
   const volcanoes = data.regions.flatMap((r) => r.volcanoes.map((v) => ({ ...v, region: name(r) })))
@@ -129,7 +140,7 @@ export async function fillRegional(
   const waves = data.regions.filter((r) => r.tsunami_max).sort((a, b) => b.tsunami_max!.height - a.tsunami_max!.height).slice(0, 3)
     .map((r) => `<li>${esc(name(r))}: ${esc(t.wave(String(r.tsunami_max!.height).replace('.', lang === 'ru' ? ',' : '.'), r.tsunami_max!.place, r.tsunami_max!.year))}</li>`).join('');
   node.innerHTML = `<div class="section-head"><h2>${t.title}</h2><p>${t.lead}</p></div>
-    <div class="regional-grid"><div class="regional-map">${geo ? '<svg viewBox="0 0 600 380" role="img"></svg>' : ''}${unplacedShare != null && unplacedShare >= 0.3 ? `<p class="note-line unplaced">${esc(t.unplaced(pct(unplacedShare)))}</p>` : ''}</div>
+    <div class="regional-grid"><div class="regional-map">${geo ? `<svg viewBox="0 0 600 380" role="img" aria-label="${esc(t.title)}"></svg>` : ''}${unplacedShare != null && unplacedShare >= 0.3 ? `<p class="note-line unplaced">${esc(t.unplaced(pct(unplacedShare)))}</p>` : ''}</div>
     <div class="regional-summary">${summary}${reasons ? `<ul class="region-reasons">${reasons}</ul>` : ''}</div></div>
     ${hazards ? `<h3 class="sub">${t.often}</h3><div class="regional-hazards">${hazards}</div>` : ''}
     ${volcanoes ? `<h3 class="sub">${t.volcanoes}</h3><ul>${volcanoes}</ul>` : ''}

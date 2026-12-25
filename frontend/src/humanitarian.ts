@@ -1,6 +1,7 @@
 // Humanitarian crisis: category and severity (INFORM Severity Index) and what it means
 // for residents, travellers, business and people relocating.
 import type { Lang } from './data';
+import { crisisName } from './plain';
 
 export interface Severity { score: number; category: string; crisis: string; impact: number | null; conditions: number | null; complexity: number | null }
 
@@ -70,7 +71,7 @@ export function humanitarianCard(s: Severity | null | undefined, lang: Lang, esc
     .map(([k, v]) => `<li>${t[k]}: <b>${num(v as number)}</b> / 10</li>`).join('');
   const col = (k: keyof typeof t.who) => `<div><h4>${t.who[k]}</h4><p>${esc(t.advice[k][b])}</p></div>`;
   return `<section class="hum-card hum-${b}" id="humanitarian"><h3>${t.title}: ${t.bands[b]}</h3>
-    <p>${esc(t.lead(s.crisis || '—', num(s.score), s.category || t.bands[b]))}</p><p>${esc(t.meaning[b])}</p>
+    <p>${esc(t.lead(crisisName(s.crisis, lang) || '—', num(s.score), s.category || t.bands[b]))}</p><p>${esc(t.meaning[b])}</p>
     ${dims ? `<h4 class="sub">${t.dims}</h4><ul>${dims}</ul>` : ''}
     <div class="alert-grid">${col('residents')}${col('travel')}${col('business')}${col('relocation')}</div>
     <p class="muted-text small">${t.source}</p></section>`;
@@ -82,5 +83,5 @@ export function humanitarianLine(s: Severity | null | undefined, lang: Lang) {
   const t = T[lang];
   const b = band(s);
   const num = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', lang === 'ru' ? ',' : '.');
-  return { band: b, title: t.title, state: t.bands[b], text: t.lead(s.crisis || '—', num(s.score), s.category || t.bands[b]) };
+  return { band: b, title: t.title, state: t.bands[b], text: t.lead(crisisName(s.crisis, lang) || '—', num(s.score), s.category || t.bands[b]) };
 }

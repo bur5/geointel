@@ -43,8 +43,31 @@ export function themeSwitch(theme: Theme, lang: Lang) {
     `<button type="button" data-theme-set="${k}" aria-pressed="${k === theme}" title="${l[k]}">${ICON[k]}<span class="theme-label">${l[k]}</span></button>`).join('')}</div>`;
 }
 
+/** Zoom buttons of every map, with names a screen reader can say. */
+export function mapControls(lang: Lang) {
+  const [zoomIn, zoomOut, reset] = lang === 'ru' ? ['Приблизить', 'Отдалить', 'Показать весь мир'] : ['Zoom in', 'Zoom out', 'Show the whole world'];
+  return `<div class="map-controls"><button type="button" data-map="in" aria-label="${zoomIn}">+</button><button type="button" data-map="out" aria-label="${zoomOut}">−</button><button type="button" data-map="reset" aria-label="${reset}">⟲</button></div>`;
+}
+
 // ------------------------------------------------------------------ country search
-export interface SearchItem { iso3: string; name: string; level?: number }
+export interface SearchItem { iso3: string; name: string; level?: number; /** other names: the other language, everyday names, ISO codes */ alt?: string[] }
+
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[’'.]/g, '').replace(/[-–—\u00a0\s]+/g, ' ').trim();
+/** 0–4: how well a country answers the query (lower is better), or -1. Other names count only
+ * from the start of a word, codes only as a whole, so short queries do not bring odd matches. */
+function matchRank(item: SearchItem, q: string): number {
+  const name = norm(item.name);
+  const alt = (item.alt ?? []).map(norm);
+  if (name === q || alt.includes(q) || item.iso3.toLowerCase() === q) return 0;
+  if (name.startsWith(q)) return 1;
+  if (name.includes(' ' + q)) return 2;
+  if (q.length > 2 && alt.some((a) => a.startsWith(q) || a.includes(' ' + q))) return 3;
+  return q.length > 2 && name.includes(q) ? 4 : -1;
+}
+export const searchCountries = (items: SearchItem[], query: string): SearchItem[] => {
+  const q = norm(query);
+  return q ? items.map((i) => ({ i, r: matchRank(i, q) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r).slice(0, 8).map((x) => x.i) : [];
+};
 
 export function searchBox(lang: Lang) {
   const ph = lang === 'ru' ? 'Найти страну' : 'Find a country';
@@ -61,11 +84,9 @@ export function wireSearch(root: HTMLElement, items: () => SearchItem[], pick: (
   if (!input || !list) return;
   let active = 0;
   let found: SearchItem[] = [];
-  const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
   const show = () => {
-    const q = norm(input.value.trim());
-    found = q ? items().filter((i) => norm(i.name).includes(q) || i.iso3.toLowerCase() === q)
-      .sort((a, b) => Number(!norm(a.name).startsWith(q)) - Number(!norm(b.name).startsWith(q))).slice(0, 8) : [];
+    const q = input.value.trim();
+    found = searchCountries(items(), q);
     active = 0;
     list.innerHTML = found.length ? found.map((i, n) => `<li role="option" id="opt-${i.iso3}" data-pick-country="${i.iso3}" aria-selected="${n === active}">
       <span>${i.name.replace(/[&<>"]/g, '')}</span>${i.level ? `<i class="dot d-${i.level}" aria-hidden="true"></i>` : ''}</li>`).join('')

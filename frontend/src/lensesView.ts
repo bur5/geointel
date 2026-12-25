@@ -69,9 +69,9 @@ const LENSES: Lens[] = [
 ];
 
 const ru = {
-  title: 'Линзы и анкета эксперта',
+  title: 'Идеи из исследований и анкета эксперта',
   lead: 'Какие идеи из исследований войн, переворотов и прогнозирования заложены в модель, и как эксперт может дать свою оценку. Тезисы пересказаны своими словами; читайте первоисточники.',
-  lensesTitle: 'Линзы: что мы берём из литературы',
+  lensesTitle: 'Что мы берём из исследований',
   inModel: 'Как это используется',
   formTitle: 'Анкета экспертной оценки',
   formLead: 'Если вы специалист по региону или военному делу, дайте свою вероятность по сценариям. Ответ остаётся у вас в браузере: нажмите «Подготовить ответ» и отправьте текст владельцу сайта. После проверки он войдёт в расчёт как отдельный источник «панель экспертов» с указанием, сколько человек ответили.',
@@ -85,9 +85,9 @@ const ru = {
 };
 type Dict = typeof ru;
 const en: Dict = {
-  title: 'Lenses and expert questionnaire',
+  title: 'Ideas from research and an expert survey',
   lead: 'Which ideas from research on war, coups and forecasting are built into the model, and how an expert can give their own estimate. Theses are summarised in our own words; read the originals.',
-  lensesTitle: 'Lenses: what we take from the literature',
+  lensesTitle: 'What we take from research',
   inModel: 'How it is used',
   formTitle: 'Expert questionnaire',
   formLead: 'If you are a regional or military specialist, give your probability for the scenarios. Your answer stays in your browser: press "Prepare answer" and send the text to the site owner. After review it enters the calculation as a separate "expert panel" source, stating how many people answered.',

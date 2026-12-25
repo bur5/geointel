@@ -1,4 +1,5 @@
 import type { Lang } from './data';
+import { plural } from './plain';
 
 const ru = {
   brand: 'GeoIntel',
@@ -10,7 +11,7 @@ const ru = {
   navScenarios: 'Сценарии',
   navSignals: 'Сигналы',
   navAccuracy: 'Точность',
-  navLenses: 'Линзы',
+  navLenses: 'Идеи и анкета',
   navMigration: 'Миграция',
   navCountry: 'Страны',
   navChanges: 'Изменения',
@@ -45,7 +46,7 @@ const ru = {
   summaryActive: (type: string, p: string, h: string) => `${type}: идёт сейчас. Вероятность, что он продолжится через ${h}, — ${p}.`,
   summaryOnset: (type: string, p: string, h: string, cmp: string) => `${type}: вероятность в течение ${h} — ${p}, ${cmp}.`,
   summaryCalm: 'По имеющимся данным заметных рисков нет: все оценки ниже среднего по миру.',
-  summaryCaveat: 'Базовые оценки основаны на событиях с 1990 года; текущие признаки и новости показаны отдельно на странице «Сигналы» и в разделе страны.',
+  summaryCaveat: 'Границы стран — Natural Earth. Базовые оценки основаны на событиях с 1990 года; текущие признаки и новости показаны отдельно на странице «Сигналы» и в разделе страны.',
   qOnsetConflict: 'Вероятность, что конфликт начнётся в течение срока.',
   qActive: 'Идёт сейчас. Вероятность, что ситуация ещё будет продолжаться в конце срока.',
   qEvent: 'Вероятность хотя бы одного такого события в течение срока.',
@@ -89,7 +90,8 @@ const ru = {
   failed: 'недоступен',
   lastOk: 'последняя удачная загрузка:',
   inProgress: 'в разработке',
-  version: 'версия',
+  loadedAt: 'загружено',
+  dashNote: '«—» — на этот срок число не показываем: такой прогноз нельзя проверить.',
   window: 'данные',
   loading: 'Загружаем данные',
   loadError: 'Не удалось загрузить данные. Проверьте подключение к интернету.',
@@ -123,7 +125,7 @@ const ru = {
   groupViews: 'Сводные оценки',
   viewTravel: 'Для путешественника',
   viewBusiness: 'Для бизнеса',
-  viewTravelNote: 'Официальный уровень Госдепартамента США, а где его нет — оценка GeoIntel по конфликтам, кризисам и сезону бедствий.',
+  viewTravelNote: 'Советы министерств иностранных дел США, Великобритании, Канады и Германии (средняя из их оценок), но не ниже уровня боёв на территории самой страны. Где советов нет — оценка GeoIntel.',
   viewBusinessNote: 'Оценка GeoIntel: конфликты, гуманитарные и экономические кризисы, бедствия, бьющие по логистике.',
   rankTravel: 'Куда лучше не ехать (уровни 3–4)',
   rankBusiness: 'Где риск для бизнеса высокий или критический',
@@ -134,7 +136,7 @@ const ru = {
   forOthers: 'Влияние на другие страны и рынки',
   implicationsTitle: 'Что это значит',
   implicationsLead: 'Практические выводы из цифр выше: для поездок, для бизнеса и для соседей.',
-  officialSource: 'Официальная оценка Госдепартамента США',
+  officialSource: 'Источник: советы министерств иностранных дел (все оценки — в блоке ниже)',
   modelSource: 'Оценка GeoIntel (официальной оценки нет)',
   officialText: 'Текст рекомендации Госдепартамента (на английском)',
   groupConflict: 'Конфликты',
@@ -145,7 +147,7 @@ const ru = {
   hazardsNone: 'Серьёзных стихийных бедствий по данным GDACS, NOAA и USGS не зафиксировано.',
   hazardsLoading: 'Загружаем данные о стихийных бедствиях',
   hazardCount: (n: number, red: number, from: number, to: number) =>
-    `${n} ${n === 1 ? 'событие' : n < 5 ? 'события' : 'событий'} за ${from}–${to}` + (red ? `, из них ${red} с тяжёлыми последствиями` : ''),
+    `${n} ${plural(n, 'событие', 'события', 'событий')}${from === to ? `, ${from} год` : ` за ${from}–${to} годы`}` + (red ? `, из них ${red} с тяжёлыми последствиями` : ''),
   hazardSeason: 'Когда случается чаще',
   hazardImpactTitle: 'Как это отражается на жизни',
   hazardEvents: 'Крупнейшие события',
@@ -163,9 +165,6 @@ const ru = {
   } as Record<string, string>,
   tornadoNote: 'Торнадо пока не включены: открытые глобальные данные о них есть только по США.',
   langSwitch: 'English',
-  zoomIn: 'Приблизить',
-  zoomOut: 'Отдалить',
-  zoomReset: 'Показать весь мир',
 };
 
 type Dict = typeof ru;
@@ -180,7 +179,7 @@ const en: Dict = {
   navScenarios: 'Scenarios',
   navSignals: 'Signals',
   navAccuracy: 'Accuracy',
-  navLenses: 'Lenses',
+  navLenses: 'Ideas and survey',
   navMigration: 'Migration',
   navCountry: 'Countries',
   navChanges: 'Changes',
@@ -215,7 +214,7 @@ const en: Dict = {
   summaryActive: (type: string, p: string, h: string) => `${type}: ongoing. Probability it is still ongoing in ${h}: ${p}.`,
   summaryOnset: (type: string, p: string, h: string, cmp: string) => `${type}: ${p} within ${h}, ${cmp}.`,
   summaryCalm: 'No notable risks in the available data: every estimate is below the world average.',
-  summaryCaveat: 'Base estimates rest on events since 1990; current signs and news are shown separately on the Signals page and in each country section.',
+  summaryCaveat: 'Country borders: Natural Earth. Base estimates rest on events since 1990; current signs and news are shown separately on the Signals page and in each country section.',
   qOnsetConflict: 'Probability that a conflict starts within the horizon.',
   qActive: 'Ongoing now. Probability that it is still ongoing at the end of the horizon.',
   qEvent: 'Probability of at least one such event within the horizon.',
@@ -259,7 +258,8 @@ const en: Dict = {
   failed: 'unavailable',
   lastOk: 'last loaded:',
   inProgress: 'in development',
-  version: 'version',
+  loadedAt: 'loaded',
+  dashNote: '"—": no number for this horizon, because such a forecast cannot be checked.',
   window: 'data',
   loading: 'Loading data',
   loadError: 'Could not load data. Check your internet connection.',
@@ -293,7 +293,7 @@ const en: Dict = {
   groupViews: 'Overall assessments',
   viewTravel: 'For travellers',
   viewBusiness: 'For business',
-  viewTravelNote: 'Official U.S. State Department level; where none exists, a GeoIntel assessment from conflicts, crises and hazard seasons.',
+  viewTravelNote: 'Advice of the US, UK, Canadian and German foreign ministries (the middle of their ratings), never below the level of fighting in the country itself. Where there is no advice, a GeoIntel assessment.',
   viewBusinessNote: 'GeoIntel assessment: conflicts, humanitarian and economic crises, hazards that disrupt logistics.',
   rankTravel: 'Where not to travel (levels 3–4)',
   rankBusiness: 'Where business risk is high or critical',
@@ -304,7 +304,7 @@ const en: Dict = {
   forOthers: 'Impact on other countries and markets',
   implicationsTitle: 'What this means',
   implicationsLead: 'Practical conclusions from the numbers above: for travel, for business and for neighbours.',
-  officialSource: 'Official U.S. Department of State assessment',
+  officialSource: 'Source: foreign-ministry advice (all ratings are in the block below)',
   modelSource: 'GeoIntel assessment (no official advisory)',
   officialText: 'State Department advisory text',
   groupConflict: 'Conflict',
@@ -315,7 +315,7 @@ const en: Dict = {
   hazardsNone: 'No serious natural hazards are recorded by GDACS, NOAA or USGS.',
   hazardsLoading: 'Loading natural hazard data',
   hazardCount: (n: number, red: number, from: number, to: number) =>
-    `${n} event${n === 1 ? '' : 's'} in ${from}–${to}` + (red ? `, ${red} with severe impact` : ''),
+    `${n} event${n === 1 ? '' : 's'} in ${from === to ? from : `${from}–${to}`}` + (red ? `, ${red} with severe impact` : ''),
   hazardSeason: 'When it happens most',
   hazardImpactTitle: 'How it affects daily life',
   hazardEvents: 'Largest events',
@@ -333,9 +333,6 @@ const en: Dict = {
   },
   tornadoNote: 'Tornadoes are not included yet: open global data exists only for the United States.',
   langSwitch: 'Русский',
-  zoomIn: 'Zoom in',
-  zoomOut: 'Zoom out',
-  zoomReset: 'Show the whole world',
 };
 
 export const dictionaries: Record<Lang, Dict> = { ru, en };
