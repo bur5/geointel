@@ -40,6 +40,9 @@ def build(tif: str, regions_geojson: bytes) -> dict:
             keys.append((iso3, names[2]))
             geometry = {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
             shapes.append((bbox, geometry, len(keys) - 1))
+    # The last shape wins a pixel: large ones first, so that a city inside a province keeps its
+    # people (Brussels used to get none).
+    shapes.sort(key=lambda s: (s[0][0] - s[0][2]) * (s[0][3] - s[0][1]))
 
     region_pop = np.zeros(len(keys), dtype=np.float64)
     cells: dict[int, float] = {}

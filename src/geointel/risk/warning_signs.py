@@ -1818,14 +1818,18 @@ def automated_signs(
             )
     history = (advisory_history or {}).get(iso3) or []
     if history:
-
-        def level(h: list) -> int:
-            return max(h[1] or 0, h[2] or 0)
-
         age = [(today - date.fromisoformat(h[0])).days for h in history]
         recent = [h for h, a in zip(history, age, strict=True) if a <= 30]
         older = [h for h, a in zip(history, age, strict=True) if 30 < a <= 120]
-        raised = bool(recent and older) and max(map(level, recent)) > max(map(level, older))
+        # Only ministries with a known level in both periods are compared: a ministry that
+        # did not answer (or whose page we could not read) is unknown, not level 0, so its
+        # first level is no "raise" (24 December 2026: Bahamas, Monaco, San Marino).
+        known = [i for i in (1, 2) if any(h[i] for h in recent) and any(h[i] for h in older)]
+
+        def level(rows: list) -> int:
+            return max(h[i] for h in rows for i in known if h[i])
+
+        raised = bool(known) and level(recent) > level(older)
         # Only a new departure order counts: some embassies have been on reduced staff for
         # years (e.g. Minsk), which says nothing about a coming change.
         departure = bool(older) and any(h[3] for h in recent) and not any(h[3] for h in older)

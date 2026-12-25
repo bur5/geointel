@@ -17,6 +17,7 @@ import type { Ongoing } from './insights';
 import { alertCard } from './alerts';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
 import { mountAssistant, openAssistant, refreshAssistant } from './assistant';
+import { changeCause, gapNotice, levelCause, markBySource } from './sourceGaps';
 import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer, themeFade, toggleMotion } from './motion';
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
@@ -660,12 +661,12 @@ function changesAside() {
   if (!dangerPrev) return `<aside class="changes-aside" aria-labelledby="changes-h">${head()}<p class="muted-text">${h.firstVisit}</p>${all}</aside>`;
   const prev = dangerPrev;
   const moved = dangerEntries().filter(([iso3]) => levelChanged(iso3))
-    .map(([iso3, d]) => ({ iso3, from: prevMapLevel(iso3)!, to: d.map_level ?? d.level, by: changedBy(iso3, d) }))
+    .map(([iso3, d]) => ({ iso3, from: prevMapLevel(iso3)!, to: d.map_level ?? d.level, by: changedBy(iso3, d), why: levelCause(d.change, prevMapLevel(iso3)!, snapshot?.source_gaps, lang) }))
     .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from) || b.to - a.to || nameOf(a.iso3).localeCompare(nameOf(b.iso3), lang));
   const shown = moved.slice(0, 8);
   const rows = shown.map((m) => `<li><span class="chg-dot" aria-hidden="true"></span>${openLink(m.iso3)}
     ${dangerTile(m.from, lang)}<svg class="arrow" viewBox="0 0 18 12" aria-label="${h.became}" role="img"><path d="M1 6h15M11 1l5 5-5 5"/></svg>${dangerTile(m.to, lang)}
-    <span class="chg-word">${m.to > m.from ? h.higher : h.lower}<small>${m.by === 'ministries' ? h.byMinistries : h.byModel}</small></span></li>`).join('');
+    <span class="chg-word">${m.to > m.from ? h.higher : h.lower}<small>${m.why ? escape(m.why) : m.by === 'ministries' ? h.byMinistries : h.byModel}</small></span></li>`).join('');
   const newUp = dangerEntries().filter(([iso3, d]) => d.trend.direction === 'up' && !prev.up.includes(iso3)).map(([iso3]) => iso3);
   const version = modelVersion();
   return `<aside class="changes-aside" aria-labelledby="changes-h">${head(h.since(formatDate(prev.at)))}
@@ -1135,7 +1136,7 @@ function hazardCard(type: string, h: HazardSummary) {
   const events = h.events.slice(0, 6).map((e) => `<li><span class="dot ${e.alert === 'Red' ? 'red' : 'orange'}"></span>
     <span class="ev-name">${escape(hazardName(e.name, lang) || typeLabel(entry))}</span>
     <span class="ev-meta">${e.month ? t().months[e.month - 1] + ' ' : ''}${e.year}${(lang === 'ru' ? e.region_ru : e.region_en) ? ' · ' + escape((lang === 'ru' ? e.region_ru : e.region_en)!) : ''}${severityText(e.severity, lang) ? ' · ' + escape(severityText(e.severity, lang)) : ''}</span></li>`).join('');
-  const regions = (type === 'tropical_cyclone' ? [] : h.regions ?? []).slice(0, 6).map((r) => `${escape(lang === 'ru' ? r.ru : r.en)} (${r.n})`).join(', ');
+  const regions = (type === 'tropical_cyclone' && !h.paths ? [] : h.regions ?? []).slice(0, 6).map((r) => `${escape(lang === 'ru' ? r.ru : r.en)} (${r.n})`).join(', ');
   return `<article class="hazard-card"><div class="hazard-head"><h3>${escape(typeLabel(entry))}</h3>
       <p>${escape(t().hazardCount(h.count, h.red, h.first_year, h.last_year))}</p>
       ${regions ? `<p class="where"><strong>${t().hazardWhere}:</strong> ${regions}</p>` : ''}</div>
@@ -1176,7 +1177,8 @@ function changeList(changes: Change[]) {
   return `<ul class="changes">${changes.slice(0, 200).map((change) => {
     const name = countryName(countries.get(change.iso3), change.iso3);
     const type = typeLabel(typeEntry(change.event_type));
-    const head = `<button type="button" class="link" data-select="${change.iso3}">${escape(name)}</button><span class="change-type">${escape(type)}</span>`;
+    const why = changeCause(change, snapshot?.source_gaps, lang);
+    const head = `<button type="button" class="link" data-select="${change.iso3}">${escape(name)}</button><span class="change-type">${escape(type)}${why ? ` · ${escape(why)}` : ''}</span>`;
     if (change.kind === 'state_change') {
       return `<li>${head}<strong class="${change.to === 'active_at_end' ? 'up' : 'down'}">${change.to === 'active_at_end' ? t().stateStarted : t().stateEnded}</strong></li>`;
     }
@@ -1190,12 +1192,12 @@ function changeList(changes: Change[]) {
 function changesPage() {
   if (!snapshot) return '';
   const visit = previousVisit
-    ? `<p class="period">${formatDate(previousVisit.generated_at)} — ${formatDate(snapshot.generated_at)}</p>${changeList(changesSince(previousVisit, snapshot))}`
+    ? `<p class="period">${formatDate(previousVisit.generated_at)} — ${formatDate(snapshot.generated_at)}</p>${changeList(markBySource(changesSince(previousVisit, snapshot), snapshot.source_gaps))}`
     : notice(t().firstVisitNote);
   const data = snapshot.previous_generated_at
     ? `<p class="period">${formatDate(snapshot.previous_generated_at)} — ${formatDate(snapshot.generated_at)}</p>${changeList(snapshot.changes)}`
     : notice(t().firstSnapshot);
-  return `<section class="page-head"><h1>${t().changesTitle}</h1><p>${t().changesLead}</p></section>
+  return `<section class="page-head"><h1>${t().changesTitle}</h1><p>${t().changesLead}</p></section>${gapNotice(snapshot.source_gaps, lang, escape)}
     <div class="columns"><section class="section"><div class="section-head"><h2>${t().changesVisit}</h2></div>${visit}</section>
     <section class="section"><div class="section-head"><h2>${t().changesData}</h2></div>${data}</section></div>`;
 }
@@ -1236,7 +1238,7 @@ function assistantContext() {
   return {
     country: countryName(country), data_date: snapshot.generated_at.slice(0, 10), model_version: (snapshot as unknown as { model_version?: string }).model_version,
     danger_level: d ? { level: d.level, level_is: 'country threat level from the GeoIntel model (conflict, crises, regional alarms)', scale: '1 normal, 2 elevated, 3 high, 4 very high, 5 extreme (fighting in the region)',
-      drivers: d.drivers.slice(0, 5), ministries: d.ministries, ministry_median: d.ministry_median,
+      drivers: d.drivers.slice(0, 5), ministries: d.ministries, ministries_without_data: d.ministries_missing, ministry_median: d.ministry_median,
       regional: d.regional, foreigners: d.foreigners.map((f) => f.en), trend: d.trend,
       for_visitors_ministries_median: d.travel ? (d.travel.status === 'ok' ? { level: d.travel.level, of: 4, ministries: d.travel.ministries, updated: d.travel.updated,
         whose: 'advice of the US, UK, Canadian and German foreign ministries for their own citizens; for citizens of other countries (e.g. Russia, Belarus) the risks may differ, e.g. detention risk' } : 'no data') : undefined,

@@ -202,6 +202,18 @@ def severity_level(severity: Mapping | None) -> int:
     return 3 if score >= 6 else 2
 
 
+# Countries a ministry has no page for: its own, and Palestine at Global Affairs Canada (one
+# page with Israel). For every other country a missing level is a gap in our data.
+NO_PAGE = {"us": {"USA"}, "uk": {"GBR"}, "ca": {"CAN", "PSE"}, "de": {"DEU"}}
+
+
+def ministries_missing(country: Mapping, ministries: Iterable[Mapping]) -> list[str]:
+    """Ministries that have a page about the country whose level we do not have today. The page
+    says so: a missing level is not "normal" and does not enter the median."""
+    have = {m["key"] for m in ministries}
+    return [k for k, own in NO_PAGE.items() if k not in have and country.get("iso3") not in own]
+
+
 def ministry_levels(country: Mapping) -> list[dict]:
     result = []
     us = country.get("advisory") or {}
@@ -406,6 +418,7 @@ def country_danger(
         "model_level": model,
         "drivers": drivers[:6],
         "ministries": ministries,
+        "ministries_missing": ministries_missing(country, ministries),
         "ministry_median": median,
         "raised_by_ministries": raised,
         "divergence": gap if gap is not None and abs(gap) >= 2 else None,
