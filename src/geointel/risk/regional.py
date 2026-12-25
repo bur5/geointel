@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from geointel.risk.model import Counts, fit_prior, posterior
 from geointel.risk.popgrid import PopGrid
 from geointel.risk.regions import RegionIndex, region_list
+from geointel.risk.sources import gdacs_tracks
 
 HAZARD_KEYS = {
     "EQ": "major_earthquake",
@@ -98,6 +99,8 @@ def build_regional(
     events_by = defaultdict(lambda: defaultdict(lambda: defaultdict(set)))  # iso3/haz/code→years
     country_years = defaultdict(lambda: defaultdict(set))
     tsunami_max = defaultdict(dict)
+    hazard_events = list(hazard_events)
+    storms = [e for e in hazard_events if e.get("hazard") == "TC"]
     usable = [e for e in hazard_events if HAZARD_KEYS.get(e.get("hazard", "")) and e.get("year")]
     # One source per hazard, with the window from that source's own start (1.12.0): mixing
     # USGS (from 1900) with GDACS (from about 2000) under the earliest world-wide year
@@ -121,6 +124,13 @@ def build_regional(
         # Events that hit several countries (cyclones, floods, tsunamis) are placed in the
         # nearest region of each country they hit (1.12.0); before, they were skipped.
         located: dict[str, str] = {}
+        if e["hazard"] == "TC":
+            # A storm counts in every region its wind reached (gdacs_tracks), never in the one
+            # nearest to the last point of its path (24 December 2026).
+            for iso3, hit in (e.get("hits") or {}).items():
+                for region in hit["regions"]:
+                    events_by[iso3][hazard][region[2]].add(e["year"])
+            continue
         if e.get("region_code") and len(codes) == 1:
             located[codes[0]] = e["region_code"]
         elif len(codes) > 1 and e.get("lat") is not None and e.get("lon") is not None:
@@ -150,6 +160,14 @@ def build_regional(
     alert_by = defaultdict(lambda: defaultdict(list))
     for iso3, items in (alerts or {}).items():
         for a in items:
+            if a.get("hazard") == "TC" and a.get("hits") is not None:
+                hit = (a.get("hits") or {}).get(iso3)
+                for region in hit["regions"] if hit else ():
+                    alert_by[iso3][region[2]].append(
+                        {**a, "edge": region[2] not in hit["strongest"]}
+                    )
+                continue
+            # Other hazards, and a storm whose path is not loaded: where it is now.
             if a.get("lat") is None or a.get("lon") is None:
                 continue
             found = index.locate(iso3, a["lat"], a["lon"])
@@ -171,6 +189,17 @@ def build_regional(
                 r["code"]: Counts(float(len(by_region.get(r["code"], ()))), float(n))
                 for r in regions
             }
+            paths = None
+            if hazard == "tropical_cyclone":
+                paths = gdacs_tracks.coverage(storms, iso3)
+                if paths["total"] and not gdacs_tracks.enough(paths):
+                    hazards_out[hazard] = {
+                        "window": [start, end_year],
+                        "country_years": len(country_years[iso3][hazard]),
+                        "paths": paths,
+                        "regions": [],
+                    }
+                    continue
             if not any(c.successes for c in counts.values()):
                 continue
             prior = fit_prior(counts.values())
@@ -191,6 +220,7 @@ def build_regional(
             hazards_out[hazard] = {
                 "window": [start, end_year],
                 "country_years": len(country_years[iso3][hazard]),
+                **({"paths": paths} if paths else {}),
                 "regions": rows[:12],
             }
         region_rows = []
@@ -203,6 +233,10 @@ def build_regional(
                     # A slow drought alert is not "high danger" for people in the region:
                     # at most level 2, so it cannot lift a country through the median (audit L2).
                     lvl = min(lvl, 2)
+                if a.get("edge"):
+                    # The storm's alert is for its strongest zone; regions with weaker wind are
+                    # one step lower.
+                    lvl = max(lvl - 1, 1)
                 if lvl > level:
                     level = lvl
                 reasons.append(

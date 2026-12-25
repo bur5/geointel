@@ -26,6 +26,7 @@ def load_histories(
         fcdo,
         fts,
         gdacs,
+        gdacs_tracks,
         gdelt,
         metaculus,
         migration,
@@ -85,6 +86,9 @@ def load_histories(
         histories.update(gdacs.histories(events, reference_year, payload.get("fallback")))
         hazard_events.extend(events)
 
+    def storm_tracks(path: Path) -> None:
+        extras["storm_tracks"] = json.loads(path.read_text()).get("storms", {})
+
     def tsunamis(path: Path) -> None:
         events = ncei_tsunami.normalize_all(json.loads(path.read_text()))
         histories[EventType.TSUNAMI] = ncei_tsunami.history(events, reference_year)
@@ -125,7 +129,12 @@ def load_histories(
     def ministries(path: Path) -> None:
         from geointel.risk.sources import advisories_extra as ax
 
-        payloads = json.loads(path.read_text()).get("payloads", {})
+        answer = json.loads(path.read_text())
+        payloads = answer.get("payloads", {})
+        # Two ministries in one file: which of them did not answer today (source_gaps).
+        extras["ministry_parts"] = {
+            key: "copy" if payloads.get(key) else "failed" for key in answer.get("errors") or {}
+        }
         parsed = {
             "ca": ax.parse_canada(payloads.get("ca") or {}),
             "de": ax.parse_germany(payloads.get("de") or {}),
@@ -148,9 +157,14 @@ def load_histories(
 
     def uk_travel(path: Path) -> None:
         parsed = {}
-        for page in json.loads(path.read_text()):
+        pages = json.loads(path.read_text())
+        newest = max((str(p.get(fcdo.READ_AT) or "")[:10] for p in pages), default="")
+        for page in pages:
             code, entry = fcdo.parse_country(page)
             if code and entry:
+                read = str(page.get(fcdo.READ_AT) or "")[:10]
+                if read and read < newest:
+                    entry["as_of"] = read  # this page did not open today: an earlier copy
                 parsed[code] = entry
         extras["fcdo"] = parsed
 
@@ -273,12 +287,18 @@ def load_histories(
         index = RegionIndex.from_bytes(path.read_bytes())
         extras["region_index"] = index
         annotate(hazard_events, index)
+        counts = gdacs_tracks.place(hazard_events, extras.get("storm_tracks") or {}, index)
+        print(f"[regional] storms by their whole path: {counts}")
+        # One alert is listed under every country it affects: place each once.
+        alerts = {a["id"]: a for x in (extras.get("hazard_alerts") or {}).values() for a in x}
+        gdacs_tracks.place(alerts.values(), extras.get("storm_tracks") or {}, index)
 
     loaders: list[tuple[str, str, Callable[[Path], None]]] = [
         ("ucdp_acd", ucdp_acd.SOURCE, ucdp),
         ("coups", coups.CLINE_SOURCE + " / Powell & Thyne", coup),
         ("usgs", usgs.SOURCE, quakes),
         ("gdacs", gdacs.SOURCE, gdacs_alerts),
+        ("gdacs_tracks", gdacs_tracks.SOURCE, storm_tracks),
         ("tsunami", ncei_tsunami.SOURCE, tsunamis),
         ("worldbank", worldbank.SOURCE, economy),
         ("fts", fts.SOURCE, humanitarian),
@@ -342,6 +362,11 @@ def load_histories(
                 "status": "failed" if error else "ok",
                 "error": error,
                 **({"fallback": info["fallback"]} if info.get("fallback") and not error else {}),
+                **(
+                    {"parts": extras["ministry_parts"]}
+                    if key == "advisories_extra" and extras.get("ministry_parts")
+                    else {}
+                ),
             }
         )
     return histories, sources, hazard_events
@@ -428,8 +453,13 @@ def political_crisis_now(news: list[dict], today, days: int = 60) -> dict[str, d
     }
 
 
-def build_signal_layer(snapshot: dict, extras: dict, sources: list[dict], now) -> tuple[dict, dict]:
-    """Merge daily caches, compute warning signs per country and inputs for scenarios."""
+def build_signal_layer(
+    snapshot: dict, extras: dict, sources: list[dict], now, silent: list[dict] | None = None
+) -> tuple[dict, dict]:
+    """Merge daily caches, compute warning signs per country and inputs for scenarios.
+
+    ``silent``: sources without today's data (``source_gaps.gaps``)."""
+    from geointel.risk import source_gaps
     from geointel.risk.scenarios import CATALOGUE
     from geointel.risk.sources import gdelt, gpsjam, newswire, sentinel
     from geointel.risk.warning_signs import build_signals
@@ -523,7 +553,7 @@ def build_signal_layer(snapshot: dict, extras: dict, sources: list[dict], now) -
             )
 
     from geointel.risk import early_signals
-    from geointel.risk.warning_signs import apply_persistence
+    from geointel.risk.warning_signs import apply_persistence, make_sign
 
     conflict = {
         c["iso3"]
@@ -561,6 +591,7 @@ def build_signal_layer(snapshot: dict, extras: dict, sources: list[dict], now) -
         cache_out / "signals_history.json",
         signals["countries"],
         today,
+        source_gaps.unobserved_signs(silent or []),
     )
     by_iso = {c["iso3"]: c for c in snapshot["countries"]}
     for code, entry in list(signals["countries"].items()):
@@ -569,6 +600,15 @@ def build_signal_layer(snapshot: dict, extras: dict, sources: list[dict], now) -
             by_iso[code], entry, set(trend.get("persistent", [])), trend.get("recent5", {})
         )
         signals["countries"][code]["trend"] = trends.get(code, {})
+    named = source_gaps.explain_signs(
+        signals["countries"],
+        silent or [],
+        _load(cache_in / "signals_history.json").get("countries", {}),
+        today,
+        make_sign,
+    )
+    print(f"[signals] shown as 'the source did not answer': {named}")
+    signals["source_gaps"] = silent or []
     signals["dyads"] = dyad_trend
     signals["freshness"] = freshness
     top = sorted(signals["countries"].items(), key=lambda kv: -kv[1]["max_factor"])[:15]
@@ -887,18 +927,33 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"[views] blended for {blended} countries (blend on: {views.BLEND_ENABLED})")
     snapshot["model_version"] = MODEL_VERSION
+    from geointel.risk import source_gaps
     from geointel.risk.snapshot import refresh_changes
 
     # The tsunami month split, trained models and ViEWS run after build_snapshot: compare the
     # final numbers, or every day shows the same 18% -> 14% tsunami "change" (site audit 10 Dec).
     refresh_changes(snapshot, previous)
+    # Which of today's differences come from a source that did not answer, not from an event.
+    freshness = source_freshness(_load(_cache_dirs()[0] / "freshness.json"), sources, now)
+    silent = source_gaps.gaps(sources, (previous or {}).get("sources"), freshness)
+    snapshot["source_gaps"] = silent
+    source_gaps.mark_changes(
+        snapshot["changes"], silent, ((previous or {}).get("model_version"), MODEL_VERSION)
+    )
+    print(f"[sources] no data of today: {[(r['key'], r['state']) for r in silent] or 'none'}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
+    if extras.get("storm_tracks"):
+        out_dir = _cache_dirs()[1]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "gdacs_tracks.json").write_text(
+            json.dumps({"storms": extras["storm_tracks"]}, separators=(",", ":"))
+        )
     details = build_hazard_details(hazard_events, now)
     (args.out.parent / "hazards.json").write_text(
         json.dumps(details, ensure_ascii=False, separators=(",", ":"))
     )
-    signals, scenario_inputs = build_signal_layer(snapshot, extras, sources, now)
+    signals, scenario_inputs = build_signal_layer(snapshot, extras, sources, now, silent)
     signals["model_version"] = MODEL_VERSION
     regional = {}
     home_deaths = None
@@ -1056,6 +1111,13 @@ def main(argv: list[str] | None = None) -> int:
         other_deaths,
         fresh or None,
     )
+    prev_signals_path = args.raw_dir.parent / "previous-signals.json"
+    previous_signals = _load(prev_signals_path)
+    previous_signals = previous_signals if isinstance(previous_signals, dict) else {}
+    causes = source_gaps.mark_levels(
+        signals, previous_signals, silent, previous_signals.get("model_version") == MODEL_VERSION
+    )
+    print(f"[danger] map colours that changed, with the cause: {causes or 'none'}")
     raised = {
         code: x["deaths"]
         for code, entry in signals["countries"].items()
@@ -1080,7 +1142,6 @@ def main(argv: list[str] | None = None) -> int:
             )
     from geointel.risk import anomalies
 
-    prev_signals_path = args.raw_dir.parent / "previous-signals.json"
     findings = anomalies.check(
         snapshot,
         signals,

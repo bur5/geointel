@@ -5,7 +5,9 @@ Three times a source broke silently: WFP changed its format, OWID added a column
 
 * volume: a source that answered "ok" but delivered less than half of yesterday's bytes;
 * emptiness: an "ok" answer of a few bytes;
-* value ranges: published numbers outside the range their definition allows.
+* value ranges: published numbers outside the range their definition allows;
+* coverage: countries without a level from a ministry that has a page about them (Mexico and
+  Kyrgyzstan had no US level for weeks, eight countries no UK one; 24 December 2026).
 
 Problems go into ``signals["source_checks"]``, the oddity list and the weekly Telegram section.
 """
@@ -95,9 +97,40 @@ def values(snapshot: Mapping) -> dict[str, list[str]]:
     return out
 
 
+# Countries a ministry is known to have no page for: its own, and Palestine at Global Affairs
+# Canada (one page with Israel).
+NO_PAGE = {
+    "advisories": {"USA"},
+    "fcdo": {"GBR"},
+    "advisories_extra:ca": {"CAN", "PSE"},
+    "advisories_extra:de": {"DEU"},
+}
+
+
+def coverage(snapshot: Mapping) -> dict[str, list[str]]:
+    """Countries that should have a ministry's level and have none. A ministry without any
+    levels at all has not answered; that is reported by the source status, not here."""
+    levels: dict[str, dict[str, bool]] = {key: {} for key in NO_PAGE}
+    for c in snapshot.get("countries", []):
+        iso3, extra = c.get("iso3", ""), c.get("advisories") or {}
+        levels["advisories"][iso3] = bool((c.get("advisory") or {}).get("level"))
+        levels["fcdo"][iso3] = bool((c.get("advisory_uk") or {}).get("level"))
+        for part in ("ca", "de"):
+            found = (extra.get(part) or {}).get("level")
+            levels[f"advisories_extra:{part}"][iso3] = bool(found)
+    out: dict[str, list[str]] = {}
+    for key, known in levels.items():
+        absent = sorted(c for c, ok in known.items() if not ok and c not in NO_PAGE[key])
+        if absent and any(known.values()):
+            source, _, part = key.partition(":")
+            who = f"{part}: " if part else ""
+            out.setdefault(source, []).append(f"{who}нет уровня для {', '.join(absent[:12])}")
+    return out
+
+
 def check(snapshot: Mapping, manifest: Mapping, previous_manifest: Mapping | None) -> dict:
     merged: dict[str, list[str]] = {}
-    for part in (volume(manifest, previous_manifest), values(snapshot)):
+    for part in (volume(manifest, previous_manifest), values(snapshot), coverage(snapshot)):
         for key, problems in part.items():
             merged.setdefault(key, []).extend(problems)
     return {key: {"problems": problems} for key, problems in merged.items()}

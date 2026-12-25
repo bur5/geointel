@@ -49,13 +49,17 @@ def check(
     }
     for iso3, d in danger.items():
         old, new = before.get(iso3), d.get("level")
+        cause = d.get("change") or {}
+        why = ", ".join(cause.get("sources") or [])
         if old and new and abs(new - old) >= 2:
             found.append(
                 {
                     "kind": "level_jump",
                     "iso3": iso3,
-                    "ru": f"уровень опасности изменился с {old} на {new} за день",
-                    "en": f"danger level changed from {old} to {new} in a day",
+                    "ru": f"уровень опасности изменился с {old} на {new} за день"
+                    + (f" (источник: {why})" if why else ""),
+                    "en": f"danger level changed from {old} to {new} in a day"
+                    + (f" (source: {why})" if why else ""),
                 }
             )
 

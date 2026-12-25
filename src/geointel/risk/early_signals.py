@@ -353,20 +353,51 @@ def build(
     return signs, notes
 
 
+CONFIRM_WINDOW = 5  # days in which a sign must be confirmed
+LOOK_BACK = 10  # …and how far back to look when some of them had no observation
+
+
+def _seen(row: list, key: str) -> bool:
+    """Somebody looked at this sign on that day (its source answered)."""
+    return key not in (row[3] if len(row) > 3 else ())
+
+
+def last_known_active(rows: list[list]) -> set[str]:
+    """Signs active in the latest record, or, for a sign whose source failed on that day, in the
+    latest record with an answer: its return is not a new event."""
+    if not rows:
+        return set()
+    rows = sorted(rows, key=lambda r: r[0])
+    active = set(rows[-1][2])
+    for key in rows[-1][3] if len(rows[-1]) > 3 else ():
+        known = next((r for r in reversed(rows[:-1]) if _seen(r, key)), None)
+        if known and key in known[2]:
+            active.add(key)
+    return active
+
+
 def persistence(
-    history_path_in: Path, history_path_out: Path, countries: Mapping[str, dict], today: date
+    history_path_in: Path,
+    history_path_out: Path,
+    countries: Mapping[str, dict],
+    today: date,
+    unobserved: set[str] | None = None,
 ) -> dict[str, dict]:
     """Daily record of each country's factor and active signs; returns trends.
 
     A sign active on most of the last two weeks is a stronger signal than a one-day spike, so
     persistent automated signs get strength × 1.25 (applied by the caller).
+
+    ``unobserved``: signs whose source failed today. Such a day is recorded as "not looked at"
+    and does not count as a day without the sign (missing is not zero).
     """
     history = _load(history_path_in).get("countries", {})
     stamp = today.isoformat()
     for code, item in countries.items():
         rows = [r for r in history.get(code, []) if r[0] != stamp]
         active = sorted(s["key"] for s in item["signs"] if s["status"] == "active")
-        rows.append([stamp, item["max_factor"], active])
+        blind = sorted((unobserved or set()) - set(active))
+        rows.append([stamp, item["max_factor"], active, *([blind] if blind else [])])
         history[code] = [r for r in rows if (today - date.fromisoformat(r[0])).days <= 180]
     _save(history_path_out, {"countries": history})
     trends: dict[str, dict] = {}
@@ -383,10 +414,17 @@ def persistence(
             for key in r[2]:
                 counts[key] = counts.get(key, 0) + 1
         recent5: dict[str, int] = {}
-        for r in rows:
-            if 0 <= (today - date.fromisoformat(r[0])).days <= 4:
-                for key in r[2]:
-                    recent5[key] = recent5.get(key, 0) + 1
+        ages = [((today - date.fromisoformat(r[0])).days, r) for r in rows]
+        window = [r for age, r in sorted(ages, key=lambda x: x[0]) if 0 <= age < LOOK_BACK]
+        blind_days = {k for r in window[:CONFIRM_WINDOW] for k in (r[3] if len(r) > 3 else ())}
+        for key in {k for r in window for k in r[2]}:
+            if key in blind_days:
+                # The last five days on which the source answered, up to ten days back.
+                days = [r for r in window if _seen(r, key)][:CONFIRM_WINDOW]
+            else:
+                days = [r for age, r in ages if 0 <= age < CONFIRM_WINDOW]
+            if n := sum(1 for r in days if key in r[2]):
+                recent5[key] = n
         trends[code] = {
             "recent5": recent5,
             "factor_7d": factor_at(7),

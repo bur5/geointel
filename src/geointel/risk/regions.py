@@ -3,6 +3,7 @@
 import json
 import math
 from collections import defaultdict
+from collections.abc import Iterable
 from math import hypot
 
 from geointel.risk.countries import universe
@@ -41,6 +42,15 @@ def _segment_distance(x: float, y: float, a: list[float], b: list[float]) -> flo
     length = dx * dx + dy * dy
     t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / length))
     return hypot(x - (a[0] + t * dx), y - (a[1] + t * dy))
+
+
+def _overlap(rings: list[list[list[float]]], zone: tuple) -> bool:
+    zx0, zy0, zx1, zy1, outline = zone
+    for ring in rings:
+        for x, y, *_ in ring:
+            if zx0 <= x <= zx1 and zy0 <= y <= zy1 and _inside(x, y, outline):
+                return True
+    return any(_inside(x, y, ring) for x, y in outline for ring in rings)
 
 
 class RegionIndex:
@@ -110,6 +120,40 @@ class RegionIndex:
                     if d < best_d:
                         best, best_d = names, d
         return best
+
+    def contains(self, iso3: str, lat: float, lon: float) -> bool:
+        """The point lies on the country's territory (no "nearest region")."""
+        return any(
+            x0 <= lon <= x1 and y0 <= lat <= y1 and any(_inside(lon, lat, r) for r in rings)
+            for (x0, y0, x1, y1), rings, _names in self.by_country.get(iso3) or []
+        )
+
+    def boxes(self, iso3: str) -> list[tuple[str, float, float]]:
+        """(region code, centre longitude, centre latitude) of the country's regions."""
+        return [
+            (names[2], (x0 + x1) / 2, (y0 + y1) / 2)
+            for (x0, y0, x1, y1), _rings, names in self.by_country.get(iso3) or []
+        ]
+
+    def touched(self, iso3: str, zones: Iterable[list]) -> list[tuple[str, str, str]]:
+        """Names of the country's regions that a zone (a ring of [lon, lat] points) touches.
+
+        Two shapes overlap when a corner of one lies inside the other: enough here, because
+        both outlines have a point every few kilometres. Zones drawn across the 180th meridian
+        are compared on both sides of it."""
+        shifted = []
+        for ring in zones:
+            for shift in (0, -360, 360):
+                moved = [[x + shift, y] for x, y in ring]
+                xs, ys = [p[0] for p in moved], [p[1] for p in moved]
+                if max(xs) >= -180 and min(xs) <= 180:
+                    shifted.append((min(xs), min(ys), max(xs), max(ys), moved))
+        found = []
+        for (x0, y0, x1, y1), rings, names in self.by_country.get(iso3) or []:
+            near = [z for z in shifted if z[0] <= x1 and z[2] >= x0 and z[1] <= y1 and z[3] >= y0]
+            if any(_overlap(rings, zone) for zone in near):
+                found.append(names)
+        return found
 
     def at_sea(self, iso3: str, lat: float, lon: float) -> bool:
         """More than 12 nautical miles from any land of any country (disputed land counts as

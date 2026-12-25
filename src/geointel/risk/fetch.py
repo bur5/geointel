@@ -22,6 +22,7 @@ from geointel.risk.sources import (
     fcdo,
     fts,
     gdacs,
+    gdacs_tracks,
     gdelt,
     gpsjam,
     metaculus,
@@ -189,6 +190,42 @@ def _gdacs(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
     )
 
 
+GDACS_TRACKS_SECONDS = 330  # below the 420 s job limit, so partial results survive
+
+
+def _gdacs_tracks(client: httpx.Client, events_file: Path) -> tuple[bytes, str, str]:
+    """Wind zones of every cyclone in today's GDACS list. Cached storms are not fetched again
+    unless GDACS added an episode; the first full download takes two or three daily runs, and
+    until then countries with unknown storms have no regional list (gdacs_tracks.enough)."""
+    features = json.loads(events_file.read_text()).get("features") or []
+    ids = {k[0] for f in features if (k := gdacs_tracks.key(f))}
+    cached = _read_cache("gdacs_tracks.json").get("storms") or {}
+    storms = {k: v for k, v in cached.items() if k in ids}
+    todo = gdacs_tracks.wanted(features, storms)
+    deadline = time.monotonic() + GDACS_TRACKS_SECONDS
+    new = failed = in_row = 0
+    for event, episode in todo:
+        if time.monotonic() > deadline or in_row >= GDACS_MAX_FAILURES_IN_ROW:
+            break
+        url = gdacs_tracks.geometry_url(event, episode)
+        try:
+            answer = _get(client, url, retries=1, timeout=GDACS_TIMEOUT).json()
+            storms[event] = gdacs_tracks.compact(answer, episode)
+            new, in_row = new + 1, 0
+        except Exception as exc:  # noqa: BLE001 - an earlier episode, if any, stays in use
+            failed, in_row = failed + 1, in_row + 1
+            print(f"[gdacs] track {event}/{episode}: {type(exc).__name__}: {str(exc)[:120]}")
+    if not storms:
+        raise RuntimeError(f"no storm geometry ({failed} failed requests)")
+    left = len(ids - set(storms))
+    payload = {"storms": storms, "total": len(ids), "failed": failed}
+    return (
+        json.dumps(payload, separators=(",", ":")).encode(),
+        gdacs_tracks.API,
+        f"{len(storms)} of {len(ids)} storms ({new} new, {failed} failed, {left} still to load)",
+    )
+
+
 def _last_good_dir(raw_dir: Path | None = None) -> Path:
     """Where the last good downloads are kept (the workflow cache; see last_good.py)."""
     default = (raw_dir.parent if raw_dir else Path("data")) / "last-good"
@@ -284,7 +321,21 @@ def _fts(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
 
 def _advisories(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     data = _get(client, advisories.URL).json()
-    return json.dumps(data).encode(), advisories.URL, f"{len(data)} advisories"
+    version = f"{len(data)} advisories"
+    absent = advisories.missing(advisories.parse(data)[0])
+    if absent:
+        # Countries the API does not give a level for (Mexico, 24 December 2026) are read from
+        # the public summary table; what is still absent stays "no data" and is reported.
+        try:
+            rows = advisories.table_items(_get(client, advisories.TABLE_URL).text, absent)
+        except Exception as exc:  # noqa: BLE001 - the API alone is still useful
+            rows = []
+            print(f"[advisories] summary table failed: {type(exc).__name__}: {str(exc)[:160]}")
+        data = [*data, *rows]
+        absent = advisories.missing(advisories.parse(data)[0])
+        version += f" + {len(rows)} from the summary table"
+        print(f"[advisories] {len(rows)} from the summary table; still absent: {absent or 'none'}")
+    return json.dumps(data).encode(), advisories.URL, version
 
 
 def _exposure(client: httpx.Client, reference_year: int) -> tuple[bytes, str, str]:
@@ -575,15 +626,27 @@ def _elections(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
 
 
 def _fcdo(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
-    pages = []
+    now = datetime.now(UTC)
+    pages, failed = [], []
     for url in fcdo.child_urls(_get(client, fcdo.INDEX_URL).json()):
         try:
-            pages.append(_get(client, url, retries=1).json())
+            pages.append({**_get(client, url, retries=1).json(), fcdo.READ_AT: now.isoformat()})
         except Exception:  # noqa: BLE001 - a missing country page is not fatal
-            continue
+            failed.append(url)
     if not pages:
         raise RuntimeError("no FCDO country pages")
-    return json.dumps(pages).encode(), fcdo.INDEX_URL, f"{len(pages)} countries"
+    version = f"{len(pages)} countries"
+    if failed:
+        # One page that did not open must not change a country's colour through the median of
+        # the other ministries: its last text is kept, with its own date, for a few days.
+        copy = last_good.load(_last_good_dir(), "fcdo", "some pages missing", now)
+        limit = timedelta(days=last_good.MAX_AGE_DAYS["fcdo"])
+        kept = fcdo.earlier_pages(json.loads(copy[0]), failed, now - limit) if copy else []
+        pages += kept
+        lost = len(failed) - len(kept)
+        version += f" + {len(kept)} earlier copies" + (f", {lost} pages missing" if lost else "")
+        print(f"[fcdo] {len(failed)} pages failed, {len(kept)} taken from the earlier copy")
+    return json.dumps(pages).encode(), fcdo.INDEX_URL, version
 
 
 def _regions(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
@@ -1270,7 +1333,14 @@ def _trade_keyed(client: httpx.Client, reference_year: int, key: str) -> tuple[b
 DEFAULT_JOB_LIMIT = 300
 # gdacs: 720 -> 480 s (2026-12-10); with short request timeouts a healthy run takes 1–3 min,
 # and a failure falls back to the last good snapshot instead of waiting.
-JOB_LIMIT_SECONDS = {"newswire": 900, "elections": 420, "gdacs": 480, "media": 360, "trade": 600}
+JOB_LIMIT_SECONDS = {
+    "newswire": 900,
+    "elections": 420,
+    "gdacs": 480,
+    "gdacs_tracks": 420,
+    "media": 360,
+    "trade": 600,
+}
 # Sources with a last-good-snapshot fallback: key -> function(error) -> (payload, fields).
 FALLBACKS: dict[str, Callable[[str], tuple[bytes, dict]]] = {"gdacs": gdacs_fallback}
 TOTAL_BUDGET_SECONDS = 50 * 60
@@ -1310,6 +1380,10 @@ def fetch_all(raw_dir: Path, reference_year: int | None = None) -> dict:
         "ucdp_term": ("ucdp_term.csv", _ucdp_term),
         "usgs": ("usgs.csv", lambda c: _download_first(c, [(usgs.query_url(), "live")])),
         "gdacs": ("gdacs.json", lambda c: _gdacs(c, year)),
+        "gdacs_tracks": (
+            "gdacs_tracks.json",
+            lambda c: _gdacs_tracks(c, raw_dir / "gdacs.json"),
+        ),
         "tsunami": ("tsunami.json", lambda c: _ncei(c, year)),
         "worldbank": ("worldbank.json", lambda c: _worldbank(c, year)),
         "fts": ("fts.json", lambda c: _fts(c, year)),

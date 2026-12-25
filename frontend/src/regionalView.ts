@@ -15,7 +15,7 @@ export interface RegionRow {
 export interface RegionalCountry {
   level_median: number; level_max: number; max_regions: { code: string; en: string; ru: string }[];
   max_population_share: number | null; population_known: boolean; regions: RegionRow[];
-  hazards: Record<string, { window: [number, number]; country_years: number; regions: { code: string; years: number; p_year: number; band: number; own_estimate: boolean }[] }>;
+  hazards: Record<string, { window: [number, number]; country_years: number; paths?: { known: number; total: number }; regions: { code: string; years: number; p_year: number; band: number; own_estimate: boolean }[] }>;
 }
 export interface RegionalFile { generated_at: string; countries: Record<string, RegionalCountry> }
 
@@ -50,6 +50,8 @@ const T = {
     noPop: 'Данных о населении регионов нет: регионы считаются равными.',
     often: 'Где чаще всего',
     perYear: (p: string) => `${p} в год`,
+    stormPaths: (k: number, n: number) => `По регионам пока не показываем: пути известны у ${k} из ${n} штормов, источник (GDACS) ещё догружается.`,
+    stormNone: 'Ни в один регион не приходил ветер от 60 км/ч: штормы затронули страну дождями или прошли рядом.',
     stormTrack: 'По регионам не показываем: источник (GDACS) отмечает у каждого шторма только последнюю точку пути, а не места, где он ударил.',
     countryEst: 'оценка по стране — в самом регионе мало событий',
     volcanoes: 'Вулканы, извергавшиеся с 1900 года',
@@ -76,6 +78,8 @@ const T = {
     noPop: 'No regional population data: regions are weighted equally.',
     often: 'Where most often',
     perYear: (p: string) => `${p} a year`,
+    stormPaths: (k: number, n: number) => `Not shown by region yet: paths are known for ${k} of ${n} storms, the source (GDACS) is still loading.`,
+    stormNone: 'No region had winds of 60 km/h or more: the storms brought rain or passed nearby.',
     stormTrack: 'Not shown by region: the source (GDACS) marks only the last point of each storm\'s track, not the places it hit.',
     countryEst: 'country estimate — few events in the region itself',
     volcanoes: 'Volcanoes that erupted since 1900',
@@ -129,9 +133,9 @@ export async function fillRegional(
       const reg = byCode.get(r.code);
       return `<li>${esc(reg ? name(reg) : r.code)} — ${t.perYear(pct(r.p_year))}${r.own_estimate ? '' : ` <span class="muted-text small">(${t.countryEst})</span>`}</li>`;
     }).join('');
-    // Ian (2022) and Irma (2017) hit Florida but sit in Virginia and Georgia, so Florida had no storms
-    // and Maine led the list (site audit 24 Dec).
-    if (rows && key === 'tropical_cyclone') return `<div><h4>${esc(t.hazard[key])}</h4><p class="muted-text small">${esc(t.stormTrack)}</p></div>`;
+    // Storms are placed by their whole path. Older data had only its last point (Ian in Virginia, not
+    // Florida); while paths are still loading the list would name too few storms (site audit 24 Dec).
+    if (key === 'tropical_cyclone' && (!h.paths || !rows)) return h.country_years ? `<div><h4>${esc(t.hazard[key])}</h4><p class="muted-text small">${esc(h.paths && h.paths.known < h.paths.total ? t.stormPaths(h.paths.known, h.paths.total) : h.paths ? t.stormNone : t.stormTrack)}</p></div>` : '';
     return rows ? `<div><h4>${esc(t.hazard[key] ?? key)}</h4><p class="muted-text small">${t.window(h.window[0], h.window[1])}</p><ul>${rows}</ul></div>` : '';
   }).join('');
   const volcanoes = data.regions.flatMap((r) => r.volcanoes.map((v) => ({ ...v, region: name(r) })))

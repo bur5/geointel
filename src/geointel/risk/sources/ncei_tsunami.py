@@ -30,13 +30,22 @@ def normalize(item: Mapping) -> dict | None:
     if validity is None or validity < 3 or year is None:
         return None
     country = resolve_country_name(str(row.get("country") or "").title())
-    deaths = _number(row.get("deathstotal") or row.get("deaths"))
+    # ``deaths`` are the deaths from the wave; ``deathsTotal`` adds those from its source, usually
+    # an earthquake. Until 24 December 2026 the total was read as the wave's own toll: Kobe
+    # (a 0.34 m wave, 6,434 deaths in the earthquake) was a "red" tsunami.
+    deaths = _number(row.get("deaths"))
+    total = _number(row.get("deathstotal"))
     height = _number(row.get("maxwaterheight"))
     parts = []
     if height is not None:
         parts.append(f"{height:g} m")
     if deaths:
-        parts.append(f"{int(deaths)} deaths")
+        parts.append(f"{int(deaths)} tsunami deaths")
+    if total and total > (deaths or 0):
+        # The wave's own toll missing from the record is unknown, not zero: said in words.
+        if deaths is None:
+            parts.append("tsunami deaths unknown")
+        parts.append(f"{int(total)} deaths in total")
     month = _number(row.get("month"))
     return {
         "hazard": "TS",
@@ -50,7 +59,8 @@ def normalize(item: Mapping) -> dict | None:
         "severity": ", ".join(parts),
         "lat": _number(row.get("latitude")),
         "lon": _number(row.get("longitude")),
-        "deaths": deaths or 0,
+        "deaths": deaths,
+        "deaths_total": total,
     }
 
 

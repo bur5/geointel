@@ -31,9 +31,9 @@ def test_weighted_median():
 
 
 def test_florida_hurricane_does_not_paint_minnesota():
+    hit = {"USA": {"regions": [("Florida", "Florida", "FL")], "strongest": ["FL"], "zone": 90}}
     events = [
-        {"hazard": "TC", "year": y, "countries": ["USA"], "region_code": "FL"}
-        for y in range(2001, 2025, 2)
+        {"hazard": "TC", "year": y, "countries": ["USA"], "hits": hit} for y in range(2001, 2025, 2)
     ]
     alerts = {"USA": [{"hazard": "TC", "name": "X", "alert": "Red", "lat": 27.0, "lon": -82.0}]}
     cities = {
@@ -178,7 +178,7 @@ def test_ged_cells_dedupe_events_across_files():
 def test_multi_country_event_is_placed_in_each_country():
     events = [
         {
-            "hazard": "TC",
+            "hazard": "FL",
             "source": "gdacs",
             "year": y,
             "countries": ["USA", "MEX"],
@@ -188,8 +188,8 @@ def test_multi_country_event_is_placed_in_each_country():
         for y in range(2001, 2025, 2)
     ]
     regional = build_regional(INDEX, events, {}, {}, [], 2025)["USA"]
-    tc = regional["hazards"]["tropical_cyclone"]["regions"]
-    assert tc[0]["code"] == "FL" and tc[0]["years"] == 12
+    floods = regional["hazards"]["flood"]["regions"]
+    assert floods[0]["code"] == "FL" and floods[0]["years"] == 12
 
 
 def test_window_starts_at_the_source_used():

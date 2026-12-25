@@ -3,6 +3,30 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.25.0 (2026-12-24): data errors found by the audit of 24 December
+Before/after with the list of countries: `docs/data-fixes-2026-12-24.md`.
+- **Ministries' levels that were lost** (moves "for visitors" and the map colour). Country names
+  are matched in more spellings, only for travel advice; the US list is completed from the
+  public summary table. Back: the US level of 7 countries (Mexico, Kyrgyzstan, Bahamas, Monaco,
+  Nauru, San Marino, Sao Tome and Principe) and the UK level of 7 (North Korea, Bahamas, Nauru,
+  St Kitts and Nevis, St Lucia, St Vincent and the Grenadines, Sao Tome and Principe). **One map
+  colour changes: North Korea 4 → 3** (the UK level is 3, the lower median of 4, 3, 4, 1 is 3).
+- **A ministry that becomes known is not a raised warning.** The sign "travel advice raised in 30
+  days" (`advisory_raised`) read a missing level as 0; from 26 December it would have lit for the
+  Bahamas, Monaco, San Marino, Nauru and Sao Tome. Only ministries known in both periods count.
+- **Cyclones by region use the whole path** (moves regional frequencies and regional levels):
+  a region is hit when the 90 km/h wind zone of GDACS touches it (60 km/h where the storm had no
+  stronger wind in the country), instead of the region nearest to the storm's last point. Ian
+  2022: Virginia → Florida, South and North Carolina, Georgia. An active alert covers the regions
+  of the storm's strongest wind zone; regions with weaker wind get one level less. Until 95% of a
+  country's storms have a path, its list is withheld. No country probability changes.
+- **A day without the source is not a day without the sign** (moves the strength of automated
+  signs after a failure): the rule "active on 3 of the last 5 days" skips days on which the
+  source did not answer and looks up to ten days back.
+- **Tsunami deaths** are the deaths from the wave; the toll with the earthquake is shown apart.
+  15 of 37 "red" tsunamis stay red. No probability changes: every event still counts.
+- No change of numbers: changes caused by a silent source are marked (`source_gaps.py`).
+
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.

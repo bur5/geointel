@@ -2,12 +2,14 @@
 
 import html
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from datetime import datetime
 
-from geointel.risk.countries import resolve_country_name
+from geointel.risk.countries import resolve_ministry_label
 
 SOURCE = "UK FCDO foreign travel advice"
 INDEX_URL = "https://www.gov.uk/api/content/foreign-travel-advice"
+READ_AT = "geointel_read_at"  # when we read the page; an earlier copy keeps its own time
 _TAGS = re.compile(r"<[^>]+>")
 LEVELS = {
     "avoid_all_travel_to_whole_country": 4,
@@ -21,6 +23,19 @@ _ALIASES = {"the occupied palestinian territories": "Palestine", "usa": "United 
 def child_urls(index: Mapping) -> list[str]:
     children = (index.get("links") or {}).get("children") or []
     return [c["api_url"] for c in children if c.get("api_url")]
+
+
+def earlier_pages(pages: Iterable[Mapping], urls: Iterable[str], since: datetime) -> list[dict]:
+    """Pages of an earlier download for ``urls`` that did not open today, read no earlier than
+    ``since``. A copy of a copy keeps its first date, so an old page expires."""
+    wanted = {url.rstrip("/").rsplit("/", 1)[-1] for url in urls}
+    result = []
+    for page in pages:
+        slug = str(page.get("base_path") or "").rstrip("/").rsplit("/", 1)[-1]
+        stamp = page.get(READ_AT)
+        if slug in wanted and stamp and datetime.fromisoformat(stamp) >= since:
+            result.append(dict(page))
+    return result
 
 
 def _lines(body: str) -> list[str]:
@@ -38,7 +53,7 @@ def _page_url(page: Mapping) -> str | None:
 def parse_country(page: Mapping) -> tuple[str | None, dict | None]:
     title = str(page.get("title") or "").replace(" travel advice", "").strip()
     name = _ALIASES.get(title.lower(), title)
-    code = resolve_country_name(name)
+    code = resolve_ministry_label(name)
     if not code:
         return None, None
     details = page.get("details") or {}
