@@ -209,7 +209,7 @@ export function signalsPage(ctx: ViewContext, data: SignalsFile | undefined) {
   const sources = Object.keys(d.sourceNames).filter((k) => k in data.status).map((k) =>
     `<li><span class="status ${data.status[k] === 'ok' ? 'ok' : 'failed'}">${data.status[k] === 'ok' ? d.ok : d.failed}</span> ${ctx.esc(d.sourceNames[k])}${freshnessNote(data.freshness?.[k], ctx.lang)}</li>`).join('');
   return head + `<div class="explorer"><section class="map-card">
-      <div class="map-stage" id="signals-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${ctx.esc(d.pageTitle)}"><g></g></svg>
+      <div class="map-stage" id="signals-map"><svg role="img" tabindex="0" aria-label="${ctx.esc(d.pageTitle)}"></svg>
         <div class="tooltip" hidden></div>
         ${mapControls(ctx.lang)}</div>
       <div class="legend"><div class="legend-scale"><span class="legend-title">${d.mapLegend}</span>

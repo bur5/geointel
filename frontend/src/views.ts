@@ -259,10 +259,12 @@ const isoNames = (ctx: ViewContext, text: string, source: string) => (/^(GDELT|U
 const arrow = (d: number) => (d > 0 ? '▲' : d < 0 ? '▼' : '•');
 
 export function scenarioTabs(ctx: ViewContext, file: ScenarioFile, current: string) {
-  return `<div class="scenario-tabs" role="tablist">${shownScenarios(file).map((s) => {
+  return `<div class="scenario-tabs" role="tablist" aria-label="${vt(ctx.lang).scenariosTitle}">${shownScenarios(file).map((s) => {
     const x = scenarioText(s, '1y', ctx.lang);
+    const { low, high } = s.display?.horizons['1y'] ?? s.horizons['1y'];
     return `<button type="button" role="tab" data-scenario="${s.key}" aria-selected="${s.key === current}">
-      <span>${ctx.esc(title(s, ctx.lang))}</span><b class="${shownClass(s, '1y')}-text${x.exact ? '' : ' is-word'}">${ctx.esc(x.exact ?? x.word)}<small> ${vt(ctx.lang).perYear}${x.word ? ` · ${x.range}` : ''}</small></b></button>`;
+      <span>${ctx.esc(title(s, ctx.lang))}</span><b class="${x.exact ? '' : 'is-word'}">${ctx.esc(x.exact ?? x.word)}<small> ${vt(ctx.lang).perYear}${x.word ? `, ${x.range}` : ''}</small></b>
+      <span class="bar" aria-hidden="true"><span class="bar-range ${shownClass(s, '1y')}" style="left:${low * 100}%;width:${Math.max((high - low) * 100, 0.6)}%"></span></span></button>`;
   }).join('')}</div>`;
 }
 
@@ -303,6 +305,11 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
       <p class="muted-text">${d.confidenceLabel}: ${d.confidence[s.confidence]}.${s.polarity < 0 ? ' ' + d.deescalation : ''}</p>${s.display ? `<p class="expert-note">${scenarioNote(ctx, s)}</p>` : ''}
       <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${esc(horizonLabels[h as HorizonKey] ?? h)} — ${lang === 'ru' ? 'до' : 'until'} ${esc(dayText(w.to, lang))}`).join(' · ')}</p>` : ''}</details></div>
     <div class="horizon-grid">${horizons}</div>
+    <section class="sub-section affected"><div class="section-head"><h3>${d.affectedTitle}</h3><p>${d.affectedLead}</p></div>
+      <div class="affected-layout"><div class="map-stage scenario-map" id="scenario-map"><svg role="img" tabindex="0" aria-label="${esc(d.affectedTitle)}"></svg>
+        <div class="tooltip" hidden></div>
+        ${mapControls(ctx.lang)}</div>
+      <div class="roles">${affected}</div></div></section>
     ${alert}
     <div class="scenario-cols">
       <section class="sub-section"><h3>${d.componentsTitle}</h3><p class="muted-text">${d.componentsLead}</p>
@@ -313,12 +320,6 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
         ${warnings ? `<h3>${d.warningsTitle}</h3><ul class="warnings">${warnings}</ul>` : ''}</section>
     </div>
     ${tree}${extra}
-    <section class="sub-section"><h3>${d.affectedTitle}</h3><p class="muted-text">${d.affectedLead}</p>
-      <div class="affected-layout"><div class="map-stage scenario-map" id="scenario-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${esc(d.affectedTitle)}"><g></g></svg>
-        <div class="tooltip" hidden></div>
-        ${mapControls(ctx.lang)}</div>
-      <div class="legend">${ROLE_ORDER.map((r) => `<span class="legend-key"><i class="${roleClass(r)}"></i>${esc(d.role[r])}</span>`).join('')}</div>
-      <div class="roles">${affected}</div></div></section>
     <p class="caveat">${d.uncalibrated}</p>
   </article>`;
 }
@@ -611,7 +612,7 @@ export function migrationPage(ctx: ViewContext, data: LinksFile | undefined, mod
   return head + `<div class="explorer"><section class="map-card">
       <div class="toolbar"><div class="segmented wrap" role="group" aria-label="${esc(d.migPageTitle)}">${(['hosted', 'abroad'] as const).map((k) =>
         `<button type="button" data-migmode="${k}" aria-pressed="${k === mode}">${k === 'hosted' ? d.migMapHosted : d.migMapAbroad}</button>`).join('')}</div></div>
-      <div class="map-stage" id="migration-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${esc(d.migPageTitle)}"><g></g></svg>
+      <div class="map-stage" id="migration-map"><svg role="img" tabindex="0" aria-label="${esc(d.migPageTitle)}"></svg>
         <div class="tooltip" hidden></div>
         ${mapControls(ctx.lang)}</div>
       <div class="legend"><div class="legend-scale"><span class="legend-title">${d.migLegend}</span>

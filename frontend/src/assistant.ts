@@ -60,7 +60,7 @@ let wrap: HTMLElement | undefined;
 let opener: HTMLElement | null = null;
 const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const q = <E extends Element = HTMLElement>(sel: string) => wrap!.querySelector<E>(sel)!;
-const fullScreen = () => window.matchMedia?.('(max-width: 480px)').matches ?? false;
+const fullScreen = () => window.matchMedia?.('(max-width: 900px)').matches ?? false;
 
 const ICON_CHAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"/><path class="spark" d="M12 6.4l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z"/></svg>';
 const ICON_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
