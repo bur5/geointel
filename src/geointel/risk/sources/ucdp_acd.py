@@ -130,3 +130,34 @@ def latest_intensity(text: str) -> dict[str, dict[str, int]]:
             if code:
                 result[code][key] = max(result[code].get(key, 0), level)
     return dict(result)
+
+
+def intensity_by_year(text: str, start_year: int = 1989) -> dict[str, dict[int, dict[str, int]]]:
+    """ISO3 -> year -> {"internal" | "interstate": highest UCDP intensity (1 minor, 2 war)}, with
+    the same reading of locations and sides as ``parse`` (what the live model calls active)."""
+    result: dict[str, dict[int, dict[str, int]]] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        year = int(row["year"])
+        kind = str(row.get("type_of_conflict", "")).strip()
+        if year < start_year:
+            continue
+        if kind in INTERNAL_TYPES:
+            labels, key = _split(row.get("location", "")), "internal"
+        elif kind == INTERSTATE_TYPE:
+            labels = _split(row.get("side_a", "")) + _split(row.get("side_b", ""))
+            key = "interstate"
+        else:
+            continue
+        try:
+            level = int(row.get("intensity_level") or 1)
+        except ValueError:
+            level = 1
+        for label in labels:
+            code = resolve_country_name(label)
+            if not code or (
+                key == "internal" and code in TRANSNATIONAL_GOVERNMENTS and kind != "3"
+            ):
+                continue
+            cell = result.setdefault(code, {}).setdefault(year, {})
+            cell[key] = max(cell.get(key, 0), level)
+    return result
