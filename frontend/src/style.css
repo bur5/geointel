@@ -95,7 +95,7 @@
   --d4: #fe6c61; --d4-ink: #101317;
   --d5: #fbe1dc; --d5-ink: #101317;
   --d5-stripe: #e65a4b;
-  --r-minimal: #34485c; --r-low: #6a560a; --r-elevated: #c06a13; --r-high: #fe6c61; --r-critical: #fbe1dc; --r-active: #fe6c61;
+  --r-minimal: #34485c; --r-low: #6a560a; --r-elevated: #c06a13; --r-high: #fe6c61; --r-critical: #ffb8a6; --r-active: #fe6c61;
   --up: #ff8a78; --down: #7fcb9f; --good: #6fc394; --bad: #ff7566; --unclear: #6d7885;
   --fail-ink: #ffb1a4; --fail-bg: #35201e;
   --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .5);
