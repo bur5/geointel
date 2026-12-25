@@ -7,7 +7,7 @@ interface Packed { grid: number; arcs: string; geo: string[]; coast: string; bor
 type Box = [x0: number, y0: number, x1: number, y1: number];
 /** One level of detail. Both levels use the same units, 1/GRID of the world frame, so a single country
  * can switch between them while the others stay as they are. */
-export interface Layer { shapes: string[]; boxes: Box[]; coast: string; border: string; disputed: string; arcs: Int32Array[]; rings: number[][][][] }
+export interface Layer { shapes: string[]; boxes: Box[]; coast: string[]; border: string[]; disputed: string; arcs: Int32Array[]; rings: number[][][][] }
 export const GRID = 40;
 export interface Place { key: string; name: string; x: number; y: number; /** room for a name */ width: number; /** side of a square of the same area */ size: number }
 
@@ -51,14 +51,21 @@ function open(file: Packed): Layer {
     if (text.endsWith('l')) return close ? `${text.slice(0, -1)}h${unit}v${unit}h${-unit}z` : '';
     return close ? text + 'z' : text;
   };
-  const mesh = (packed: string) => { let i = 0; return unpack(packed).map((d) => line([(i += d)], false)).join(''); };
+  const list = (packed: string) => { let i = 0; return unpack(packed).map((d) => (i += d)); };
+  // Lines in blocks by place: when the map is zoomed in, the browser skips the blocks out of sight.
+  const BLOCK = 90 * GRID;
+  const mesh = (packed: string) => {
+    const blocks = new Map<string, string>();
+    for (const a of list(packed)) { const v = arcs[a], half = (v.length >> 2) * 2, at = `${Math.floor(v[half] / BLOCK)},${Math.floor(v[half + 1] / BLOCK)}`; blocks.set(at, (blocks.get(at) ?? '') + line([a], false)); }
+    return [...blocks.values()].filter(Boolean);
+  };
   const boxOf = (g: number[][][]): Box => {
     const b: Box = [Infinity, Infinity, -Infinity, -Infinity];
     for (const p of g) for (const a of p[0]) { const v = arcs[a < 0 ? ~a : a]; for (let i = 0; i < v.length; i += 2) { b[0] = Math.min(b[0], v[i]); b[1] = Math.min(b[1], v[i + 1]); b[2] = Math.max(b[2], v[i]); b[3] = Math.max(b[3], v[i + 1]); } }
     return b.map((n) => n / GRID) as Box;
   };
   return { arcs, rings, boxes: rings.map(boxOf), shapes: rings.map((g) => g.map((p) => p.map((r) => line(r, true)).join('')).join('')),
-    coast: mesh(file.coast), border: mesh(file.border), disputed: mesh(file.disputed) };
+    coast: mesh(file.coast), border: mesh(file.border), disputed: list(file.disputed).map((a) => line([a], false)).join('') };
 }
 
 export const places: Place[] = (data.places as [string, string, number, number, number, number][])
