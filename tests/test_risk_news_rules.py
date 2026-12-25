@@ -81,7 +81,9 @@ def test_talks_and_ceasefire_are_not_escalation():
         "Kim Jong Un makes rare show of nuclear warheads after snubbing Trump talks",
         "Peace in Ukraine won't end Russian sabotage in Europe, Poland warns",
     ):
-        assert news_rules.context_reject("posture", headline) is None, headline
+        assert news_rules.context_reject("rhetoric", headline) is None, headline
+        # Since 1.26.0 they are not "troops near the border": no troops move in them.
+        assert news_rules.context_reject("posture", headline) == "no_sign_words", headline
     # De-escalation and political signs are not affected.
     assert news_rules.context_reject("deescalation", ENVOY_EN) is None
     assert news_rules.context_reject("unrest", "Protesters reject peace deal") is None

@@ -1967,7 +1967,9 @@ def journal_signs(entries: Iterable[Entry | dict], iso3: str, today: date) -> li
         ):
             continue
         # Cached entries classified before the rule checks (1.23.0) are checked again here.
-        if news_rules.context_reject(e["sign"], str(e.get("headline") or "")):
+        if news_rules.context_reject(
+            e["sign"], str(e.get("headline") or ""), str(e.get("summary_en") or "")
+        ):
             continue
         by_sign[e["sign"]].append(e)
     for key, items in by_sign.items():
