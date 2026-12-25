@@ -122,7 +122,8 @@ let mapPromise: Promise<MapLib | undefined> | undefined;
 function loadMap(): Promise<MapLib | undefined> {
   mapPromise ??= import('./map').then((lib) => {
     mapLib = lib;
-    if (MAP_PAGES.includes(currentPage())) render();
+    // The page is already there: only add its map. A country page also lists land neighbours from it.
+    if (currentPage() === 'country') render(); else if (MAP_PAGES.includes(currentPage())) drawMaps();
     return lib;
   }).catch(() => { mapPromise = undefined; return undefined; });
   return mapPromise;
@@ -1559,6 +1560,11 @@ function render() {
   introHeading(root);
   reveal(root, page === 'country' ? `country/${selected}` : page);
   refreshAssistant();
+  drawMaps();
+}
+
+/** The maps of the page: with it, or later, when their code has arrived. */
+function drawMaps() {
   drawExtraMaps();
   const map = root.querySelector<HTMLElement>('#map');
   const lib = mapLib;
