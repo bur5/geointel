@@ -93,12 +93,8 @@ details > ul { margin-top: 4px; }
 .value .range { color: var(--muted); font-size: 15px; }
 .value-group, .value-status { display: block; } .value-group .num-text { font-weight: 500; } .value-group .small { display: block; }
 .value-word { grid-template-columns: auto minmax(60px, 1fr) auto; }
-.bar { position: relative; display: block; height: 12px; background: linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 25%) 0 100% / calc(100% - 1px) 5px no-repeat, linear-gradient(var(--line-strong), var(--line-strong)) 100% 100% / 1px 5px no-repeat; }
-.bar-range { position: absolute; bottom: 1px; height: 6px; min-width: 3px; background: var(--ink-2); }
-.bar-range.minimal { background: var(--muted); } .bar-range.low { background: var(--r-low); } .bar-range.elevated { background: var(--r-elevated); } .bar-range.high, .bar-range.active { background: var(--r-high); } .bar-range.critical { background: var(--r-critical); } .bar-range.good { background: var(--good); }
-.bar-dot { position: absolute; bottom: -2px; width: 3px; height: 13px; margin-left: -1.5px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--bg, var(--paper)); }
 .value-lg { grid-template-columns: 1fr; row-gap: 7px; }
-.value-lg .num { font-size: 30px; line-height: 1; } .value-lg .bar { grid-row: 2; }
+.value-lg .num { font-size: 30px; line-height: 1; } .value-lg .gi-scale { grid-row: 2; }
 .tree-bar { display: inline-block; height: 8px; margin-right: 8px; background: var(--ink-2); }
 
 /* Tables */
@@ -120,7 +116,7 @@ details > ul { margin-top: 4px; }
 .spark { display: block; width: 100%; max-width: 240px; height: 42px; } .spark polyline, .spark path { fill: none; stroke: var(--ink-2); stroke-width: 1.6; vector-effect: non-scaling-stroke; } .spark.small { width: 120px; height: 28px; }
 
 /* Map shapes, shared by every map */
-.country { fill: var(--land); stroke: var(--border); stroke-width: .7; vector-effect: non-scaling-stroke; transition: fill .2s; }
+.country { fill: var(--land); stroke: var(--map-border); stroke-width: .7; vector-effect: non-scaling-stroke; transition: fill .2s; }
 .country[data-country]:not(.off) { cursor: pointer; }
 .country.minimal { fill: var(--r-minimal); } .country.low { fill: var(--r-low); } .country.elevated { fill: var(--r-elevated); } .country.high { fill: var(--r-high); } .country.critical { fill: var(--r-critical); }
 .country.d-1, .country.v-low { fill: var(--d1); } .country.d-2, .country.v-elevated { fill: var(--d2); } .country.d-3, .country.v-high { fill: var(--d3); } .country.d-4, .country.v-critical { fill: var(--d4); }
@@ -129,9 +125,12 @@ details > ul { margin-top: 4px; }
 .country.role-party { fill: var(--role-party); } .country.role-frontline { fill: var(--role-frontline); } .country.role-ally { fill: var(--role-ally); } .country.role-economic { fill: var(--role-economic); }
 .country.dimmed, .country.off { fill: var(--land); }
 .country.changed { stroke: var(--new); stroke-width: 1.5; }
-.is-filtered .country:not(.off) { stroke: var(--ink); stroke-width: 1.1; } .is-filtered .country.off { stroke: var(--border); stroke-width: .7; } .is-filtered .country-dot:not(.off) .mark { stroke: var(--ink); } .is-filtered .country-dot.off .mark { stroke: var(--line); stroke-width: 1; }
+.is-filtered .country:not(.off) { stroke: var(--ink); stroke-width: 1.1; } .is-filtered .country.off { stroke: var(--map-border); stroke-width: .7; } .is-filtered .country-dot:not(.off) .mark { stroke: var(--ink); } .is-filtered .country-dot.off .mark { stroke: var(--line); stroke-width: 1; }
 .country:hover, .country.hover { stroke: var(--ink); stroke-width: 1.5; }
 .country.selected { stroke: var(--ink); stroke-width: 2.4; }
+/* Disputed borders are dashed, a disputed territory carries the colours of both sides. */
+.disputes { pointer-events: none; } .disputes path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; } .disputed-case { stroke: var(--map-case); stroke-width: 2.8; } .disputed { stroke: var(--map-pick); stroke-width: 1.2; stroke-dasharray: 3.4 2.8; }
+pattern .country, pattern .country:is(.changed, .selected) { stroke: none; } .shared-line { fill: none; stroke: var(--map-border); stroke-width: .9; }
 .country-dot { cursor: pointer; } .country-dot .hit { fill: transparent; } .country-dot .mark { fill: var(--d1); stroke: var(--line-strong); stroke-width: 1; }
 .country-dot:is(.d-2, .v-elevated, .low) .mark { fill: var(--d2); } .country-dot:is(.d-3, .v-high, .elevated) .mark { fill: var(--d3); } .country-dot:is(.d-4, .v-critical, .high, .active) .mark { fill: var(--d4); } .country-dot.critical .mark { fill: var(--r-critical); }
 .country-dot.nodata .mark { fill: var(--sea); } .country-dot.changed .mark { stroke: var(--new); stroke-width: 1.8; } .country-dot:is(.off, .dimmed) .mark { fill: var(--land); stroke: var(--line); }

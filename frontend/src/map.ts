@@ -1,29 +1,27 @@
 // The world map: an equal-area projection drawn to the size of its box, with names, zoom by wheel,
-// pinch and keys, and a dot for every small state the 1:110m atlas leaves out.
-import { geoCentroid, geoEqualEarth, geoMercator, geoPath } from 'd3-geo';
-import { feature, neighbors } from 'topojson-client';
-import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
-import type { GeometryCollection, Topology } from 'topojson-specification';
-import atlas from 'world-atlas/countries-110m.json';
+// pinch and keys, and a dot for every small state. The outlines (Natural Earth 1:50m, prepared once by
+// scripts/build-map.mjs) come from map/geo.ts; the detailed ones are downloaded when someone zooms in.
+import { coarseLayer, detailLayer, GRID, places, territoryName, type Layer } from './map/geo';
+import { project, unproject } from './map/project';
 import { SMALL_STATES } from './places';
 
-interface Place { name: string }
-type Shape = Feature<Geometry, Place>;
+export { drawCountryMap } from './map/country';
+export { neighboursOf } from './map/geo';
+export { mapTable } from './map/table';
 
 const NS = 'http://www.w3.org/2000/svg';
-const topology = atlas as unknown as Topology<{ countries: GeometryCollection<Place> }>;
-const geography: FeatureCollection<Geometry, Place> = feature(topology, topology.objects.countries);
-const land = geography.features.filter((country) => country.properties.name !== 'Antarctica');
+/** Pixels per unit of the world frame from which the detailed borders are worth their weight. */
+const FINE = 2.1;
+/** A territory whose colour the map must not take from one side only: stripes of both. */
+const SHARED: Record<string, [string, string]> = { 'name:Crimea': ['804', '643'] };
 // The outline the world is fitted to: Alaska, Samoa, the Arctic islands of Russia, Cape Horn. Hawaii may
 // fall outside: that makes the whole map larger.
-const EDGES = { type: 'MultiPoint', coordinates: [[-168.1, 65.6], [-164.5, 54.6], [-171, -14], [96, 81.2], [-68, -55.6], [178, -38]] } as const;
-// Map shape key: ISO numeric id, or the shape name when the atlas has no id (e.g. Kosovo).
-const shapeKey = (country: { id?: string | number; properties: Place }) =>
-  country.id != null ? String(country.id) : 'name:' + country.properties.name;
+const EDGES = [[-168.1, 65.6], [-164.5, 54.6], [-171, -14], [96, 81.2], [-68, -55.6], [178, -38]];
 
 export interface Insets { top: number; right: number; bottom: number; left: number }
 export interface MapOptions {
   selected?: string;
+  lang: string;
   classOf: (key: string) => string;
   /** Tooltip content, already escaped HTML. */
   tipOf: (key: string, name: string) => string;
@@ -34,7 +32,8 @@ export interface MapOptions {
   sparse?: boolean;
   /** Small figure after the name, e.g. the danger level: colour is never the only sign. */
   figureOf?: (key: string) => string;
-  select: (key: string) => void;
+  /** Opens a country; false when there is nothing to open (a territory without its own estimate). */
+  select: (key: string) => boolean | void;
   /** Starting view: longitude, latitude, zoom; zoom 0 fills the height of the box. */
   focus?: [number, number, number];
   /** Parts of the box covered by panels: the map keeps clear of them. */
@@ -66,7 +65,7 @@ export interface WorldMap {
 }
 interface View { k: number; x: number; y: number }
 interface Item {
-  key: string; name: string; node: SVGElement; dot: boolean; area: number;
+  key: string; index: number; name: string; node: SVGElement; dot: boolean; area: number;
   /** Middle and size of the main part, for flights. */
   cx: number; cy: number; w: number; h: number; left: number; top: number;
   /** Where the name goes and how long the line inside the borders is there. */
@@ -109,13 +108,12 @@ function flight(a: [number, number, number], b: [number, number, number]) {
   };
 }
 
-// Every map shows the same shapes: they are projected once, for a box of 1000 px; panels, windows and zoom
-// only scale and move them. The seam runs through the Bering Strait, so Chukotka stays with the rest of Russia.
-const projection = geoEqualEarth().rotate([-11, 0]);
+// Every map shows the same shapes in one frame of 1000 units; panels, windows and zoom only scale and move
+// them. The seam runs through the Bering Strait, so Chukotka stays with the rest of Russia.
 type Ring = [number, number][];
 interface Measure { cx: number; cy: number; left: number; top: number; w: number; h: number; area: number; ax: number; ay: number; span: number }
-interface Drawn { key: string; name: string; d: string; at: Measure; /** outline of the main part */ ring?: Ring }
-let world1000: { edges: [number, number, number, number]; shapes: Drawn[]; dots: Drawn[] } | undefined;
+interface Drawn { key: string; /** place in the shared list */ index: number; d: string; at: Measure; /** outline of the main part */ ring?: Ring }
+let world1000: { edges: [number, number, number, number]; layer: Layer; shapes: Drawn[]; dots: Drawn[] } | undefined;
 
 /** Twice the area of a ring and its centre. */
 function centre(ring: Ring) {
@@ -153,13 +151,16 @@ function strips(ring: Ring, from: number, to: number, half: number, enough: numb
   return found.sort((a, b) => b.score - a.score);
 }
 /** Middle, size and place for the name, by the main island or mainland: far-off territories are ignored. */
-function measure(shape: Shape): { at: Measure; ring: Ring } {
-  const parts = (shape.geometry.type === 'MultiPolygon' ? shape.geometry.coordinates : [(shape.geometry as { coordinates: Position[][] }).coordinates]) as Position[][][];
+function measure(layer: Layer, index: number): { at: Measure; ring: Ring } {
   let ring: Ring = [], main = { area: -1, x: 0, y: 0 };
-  for (const part of parts) {
-    const projected = part[0].map((c) => projection([c[0], c[1]]) as [number, number]);
-    const c = centre(projected);
-    if (c.area > main.area) { main = c; ring = projected; }
+  for (const polygon of layer.rings[index]) {
+    const points: Ring = [];
+    for (const a of polygon[0]) {
+      const v = layer.arcs[a < 0 ? ~a : a], n = v.length / 2;
+      for (let i = points.length ? 1 : 0; i < n; i += 1) { const k = a < 0 ? n - 1 - i : i; points.push([v[2 * k] / GRID, v[2 * k + 1] / GRID]); }
+    }
+    const c = centre(points);
+    if (c.area > main.area) { main = c; ring = points; }
   }
   const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
   const left = Math.min(...xs), top = Math.min(...ys), h = Math.max(...ys) - top;
@@ -168,16 +169,16 @@ function measure(shape: Shape): { at: Measure; ring: Ring } {
 }
 function theWorld() {
   if (world1000) return world1000;
-  projection.fitExtent([[0, 0], [1000, 1000]], EDGES as never);
-  const path = geoPath(projection);
-  const [[x0, y0], [x1, y1]] = path.bounds(EDGES as never);
-  const shapes = land.map((country): Drawn => ({ key: shapeKey(country), name: country.properties.name, d: path(country) ?? '', ...measure(country) }));
-  const known = new Set(shapes.map((x) => x.key));
-  const dots = SMALL_STATES.filter(([key]) => !known.has(key)).map(([key, name, lon, lat]): Drawn => {
-    const [x, y] = projection([lon, lat])!;
-    return { key, name, d: '', at: { cx: x, cy: y, left: x, top: y, w: 0, h: 0, area: 0, ax: x, ay: y, span: 0 } };
+  const layer = coarseLayer();
+  const ends = EDGES.map(([lon, lat]) => project(lon, lat));
+  const edges = [Math.min(...ends.map((e) => e[0])), Math.min(...ends.map((e) => e[1])), Math.max(...ends.map((e) => e[0])), Math.max(...ends.map((e) => e[1]))] as [number, number, number, number];
+  const small = new Set(SMALL_STATES.map(([key]) => key));
+  const shapes = places.flatMap((place, index): Drawn[] => (small.has(place.key) || !layer.shapes[index] ? [] : [{ key: place.key, index, d: layer.shapes[index], ...measure(layer, index) }]));
+  const dots = SMALL_STATES.map(([key, , lon, lat]): Drawn => {
+    const [x, y] = project(lon, lat);
+    return { key, index: places.findIndex((place) => place.key === key), d: '', at: { cx: x, cy: y, left: x, top: y, w: 0, h: 0, area: 0, ax: x, ay: y, span: 0 } };
   });
-  return (world1000 = { edges: [x0, y0, x1, y1], shapes, dots });
+  return (world1000 = { edges, layer, shapes, dots });
 }
 
 export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
@@ -193,7 +194,14 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   svg.removeAttribute('viewBox');
   svg.querySelector('g.map-layer')?.remove();
   const root = make('g', 'map-layer', svg);
+  const defs = svg.querySelector('defs') ?? make('defs', '', svg);
+  // Hatching keeps its size at any zoom: paint() undoes the scale of the map.
+  const line = (name: string, width: number) => `<pattern id="${name}" patternUnits="userSpaceOnUse" width="6" height="6"><rect class="${name}-bg" width="6" height="6"/><line class="${name}-line" x1="0" y1="0" x2="0" y2="6" stroke-width="${width}"/></pattern>`;
+  defs.innerHTML = line('hatch', 4.4) + line('nodata', 2.4) + Object.keys(SHARED).map((key) => `<pattern id="shared-${key.slice(5)}" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="4" height="8"/><rect x="4" width="4" height="8"/><path class="shared-line" d="M0 0V8M4 0V8M8 0V8"/></pattern>`).join('');
+  const patterns = [...defs.children];
   const lands = make('g', 'lands', root);
+  const disputes = make('g', 'disputes', root);
+  disputes.setAttribute('aria-hidden', 'true');
   const dots = make('g', 'dots', root);
   const labels = make('g', 'labels', root);
   labels.setAttribute('aria-hidden', 'true');
@@ -210,18 +218,44 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   let labelNodes: { node: SVGTextElement; item: Item; dx: number; dy: number }[] = [];
 
   const items = new Map<string, Item>();
-  const add = ({ key, name, at, ring }: Drawn, node: SVGElement, dot: boolean) => { node.dataset.country = key; items.set(key, { key, name, node, dot, ring, ...at }); };
+  const add = ({ key, index, at, ring }: Drawn, node: SVGElement, dot: boolean) => { node.dataset.country = key; items.set(key, { key, index, name: places[index] ? territoryName(places[index], options.lang) : '', node, dot, ring, ...at }); };
   for (const shape of all.shapes) {
     const node = make('path', 'country', lands);
     node.setAttribute('d', shape.d);
+    if (SHARED[shape.key]) node.style.fill = `url(#shared-${shape.key.slice(5)})`;
     add(shape, node, false);
   }
+  const [casing, dashes] = ['disputed-case', 'disputed'].map((cls) => make('path', cls, disputes));
+  const setDisputes = (layer: Layer) => { casing.setAttribute('d', layer.disputed); dashes.setAttribute('d', layer.disputed); };
+  setDisputes(all.layer);
   for (const state of all.dots) {
     const node = make('g', 'country-dot', dots);
     make('circle', 'hit', node).setAttribute('r', '9');
     make('circle', 'mark', node).setAttribute('r', '3.4');
     add(state, node, true);
   }
+
+  // ---------------------------------------------------------------- detailed borders, for the countries in sight
+  let fine: Layer | undefined;
+  const sharp = new Set<string>();
+  function detail() {
+    const scale = view.k * base.s;
+    if (scale < FINE) {
+      if (sharp.size) { for (const key of sharp) { const item = items.get(key)!; item.node.setAttribute('d', all.layer.shapes[item.index]); } sharp.clear(); setDisputes(all.layer); }
+      return;
+    }
+    if (!fine) { void detailLayer().then((layer) => { if (layer && svg.isConnected && !fine) { fine = layer; detail(); } }); return; }
+    if (!sharp.size) setDisputes(fine);
+    for (const item of items.values()) {
+      if (item.dot || sharp.has(item.key) || !fine.shapes[item.index]) continue;
+      const [x0, y0, x1, y1] = all.layer.boxes[item.index].map((v, i) => v * scale + (i % 2 ? base.y * view.k + view.y : base.x * view.k + view.x));
+      // A little beyond the window, so that neighbours at its edge still share one border.
+      if (x1 < -width * 0.3 || x0 > width * 1.3 || y1 < -height * 0.3 || y0 > height * 1.3) continue;
+      item.node.setAttribute('d', fine.shapes[item.index]);
+      sharp.add(item.key);
+    }
+  }
+
   const free = () => ({ x0: inset.left, y0: inset.top, x1: Math.max(inset.left + 60, width - inset.right), y1: Math.max(inset.top + 60, height - inset.bottom) });
   /** Where the running flight ends: panels and data that arrive on the way must not send the map back. */
   let goal: View | undefined;
@@ -251,7 +285,9 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     return { k, x: axis(v.x, box[0], box[2], f.x0, f.x1), y: axis(v.y, box[1], box[3], f.y0, f.y1) };
   }
   function paint() {
-    lands.setAttribute('transform', `translate(${(view.x + base.x * view.k).toFixed(2)} ${(view.y + base.y * view.k).toFixed(2)}) scale(${(view.k * base.s).toFixed(5)})`);
+    const scale = (view.k * base.s) / GRID;
+    for (const g of [lands, disputes]) g.setAttribute('transform', `translate(${(view.x + base.x * view.k).toFixed(2)} ${(view.y + base.y * view.k).toFixed(2)}) scale(${scale.toFixed(6)})`);
+    for (const pattern of patterns) pattern.setAttribute('patternTransform', `rotate(45) scale(${(1 / scale).toFixed(3)})`);
     // Dots grow with the map, so they do not crowd Europe on a phone.
     const size = Math.min(1.15, Math.max(0.52, (view.k * width) / 1500));
     for (const item of items.values()) if (item.dot) item.node.setAttribute('transform', `translate(${(item.cx * view.k + view.x).toFixed(1)} ${(item.cy * view.k + view.y).toFixed(1)}) scale(${size.toFixed(2)})`);
@@ -260,8 +296,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   /** Middle of the free part of the box in degrees: a view that survives new panels and window sizes. */
   function where(v: View) {
     const f = free();
-    const at = projection.invert?.([(((f.x0 + f.x1) / 2 - v.x) / v.k - base.x) / base.s, (((f.y0 + f.y1) / 2 - v.y) / v.k - base.y) / base.s]);
-    return at ? { k: v.k, lon: at[0], lat: at[1] } : undefined;
+    const at = unproject((((f.x0 + f.x1) / 2 - v.x) / v.k - base.x) / base.s, (((f.y0 + f.y1) / 2 - v.y) / v.k - base.y) / base.s);
+    return Number.isFinite(at[0] + at[1]) ? { k: v.k, lon: at[0], lat: at[1] } : undefined;
   }
   function remember() { const at = where(view); if (at && options.memory) views.set(options.memory, at); }
   const centred = (k: number, px: number, py: number): View => {
@@ -269,11 +305,11 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     return limit({ k, x: (f.x0 + f.x1) / 2 - px * k, y: (f.y0 + f.y1) / 2 - py * k });
   };
   function place(lon: number, lat: number, k: number): View {
-    const p = projection([lon, lat]);
+    const p = project(lon, lat);
     if (!k) { const f = free(); k = Math.max(1, Math.min(2.4, (1.13 * (f.y1 - f.y0)) / (box[3] - box[1]))); }
-    return p ? centred(k, p[0] * base.s + base.x, p[1] * base.s + base.y) : limit({ k: 1, x: 0, y: 0 });
+    return centred(k, p[0] * base.s + base.x, p[1] * base.s + base.y);
   }
-  function settle() { remember(); nameCountries(); }
+  function settle() { remember(); nameCountries(); detail(); }
 
   function stop() { cancelAnimationFrame(frame); goal = undefined; }
   function move(to: View, animate = true) {
@@ -385,6 +421,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       item.node.setAttribute('class', `${base} ${cls}${item.key === selected ? ' selected' : ''}${shown && !shown.has(item.key) ? ' off' : ''}`);
       if (item.dot) (item.node as SVGGElement).style.display = cls ? '' : 'none';
     }
+    // Both sides of a shared territory in the colours they have right now.
+    for (const [key, sides] of Object.entries(SHARED)) defs.querySelectorAll(`#shared-${key.slice(5)} rect`).forEach((rect, n) => rect.setAttribute('class', `country ${options.classOf(sides[n])}${shown && !shown.has(sides[n]) ? ' off' : ''}`));
     const top = items.get(selected);
     if (top) top.node.parentNode?.append(top.node); // its outline is drawn above the neighbours
     root.classList.toggle('is-filtered', !!shown);
@@ -420,6 +458,15 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   const nameSoon = () => { window.clearTimeout(nameTimer); nameTimer = window.setTimeout(settle, 120); };
   const keyAt = (target: EventTarget | null) => (target as Element | null)?.closest?.<SVGElement>('[data-country]')?.dataset.country;
   const hideTip = () => { if (tooltip) tooltip.hidden = true; };
+  function showTip(key: string, x: number, y: number) {
+    const item = items.get(key);
+    if (!tooltip || !item) { hideTip(); return; }
+    const html = options.tipOf(item.key, item.name);
+    if (tooltip.dataset.html !== html) { tooltip.innerHTML = html; tooltip.dataset.html = html; }
+    tooltip.hidden = false;
+    const left = x + 16 + tooltip.offsetWidth > width - inset.right ? x - tooltip.offsetWidth - 12 : x + 16;
+    tooltip.style.transform = `translate(${Math.max(4, left)}px, ${Math.max(4, Math.min(height - tooltip.offsetHeight - 4, y + 14))}px)`;
+  }
 
   const abort = new AbortController();
   const on = <K extends keyof SVGElementEventMap>(type: K, fn: (e: SVGElementEventMap[K]) => void, extra: AddEventListenerOptions = {}) =>
@@ -427,7 +474,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   on('click', (event) => {
     if (swallow) { swallow = false; return; }
     const key = keyAt(event.target);
-    if (key) { hideTip(); options.select(key); }
+    if (key && options.select(key) === false) { const [x, y] = local(event); showTip(key, x, y); } // no page to open: say why
+    else if (key) hideTip();
   });
   on('dblclick', (event) => { const [x, y] = local(event); zoomAt(x, y, 1.8, true); });
   on('pointerdown', (event) => {
@@ -442,14 +490,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     if (!last) {
       if (event.pointerType === 'touch' || !tooltip) return;
       const key = keyAt(event.target);
-      const item = key ? items.get(key) : undefined;
-      if (!item) { hideTip(); return; }
-      const html = options.tipOf(item.key, item.name);
-      if (tooltip.dataset.html !== html) { tooltip.innerHTML = html; tooltip.dataset.html = html; }
-      tooltip.hidden = false;
       const [x, y] = local(event);
-      const left = x + 16 + tooltip.offsetWidth > width - inset.right ? x - tooltip.offsetWidth - 12 : x + 16;
-      tooltip.style.transform = `translate(${Math.max(4, left)}px, ${Math.max(4, Math.min(height - tooltip.offsetHeight - 4, y + 14))}px)`;
+      if (key) showTip(key, x, y); else hideTip();
       return;
     }
     const dx = event.clientX - last.x, dy = event.clientY - last.y;
@@ -547,56 +589,4 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     home() { if (options.focus) move(place(...options.focus)); else world(); },
     destroy() { stop(); window.clearTimeout(nameTimer); observer.disconnect(); abort.abort(); },
   };
-}
-
-export interface MapPoint { lat: number; lon: number; cls: string; title: string }
-
-/** Zoomed map of one country with event locations; returns false if the shape is unknown. */
-export function drawCountryMap(svg: SVGSVGElement, key: string, points: MapPoint[]): boolean {
-  const target = geography.features.find((country) => shapeKey(country) === key);
-  if (!target) return false;
-  const extent = {
-    type: 'FeatureCollection',
-    features: [target, ...(points.length ? [{
-      type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: points.map((p) => [p.lon, p.lat]) },
-    }] : [])],
-  };
-  type Extent = Parameters<ReturnType<typeof geoMercator>['fitExtent']>[1];
-  // Turned to the country's own meridian: the Aleutians and Chukotka lie across the 180th one, and the
-  // map of the USA was a map of the world.
-  const projection = geoMercator().rotate([-geoCentroid(target)[0], 0]).fitExtent([[16, 16], [584, 324]], extent as unknown as Extent);
-  const draw = geoPath(projection);
-  svg.replaceChildren();
-  for (const country of geography.features) {
-    const shape = document.createElementNS(NS, 'path');
-    shape.setAttribute('d', draw(country) ?? '');
-    shape.setAttribute('class', shapeKey(country) === key ? 'cm-target' : 'cm-land');
-    svg.append(shape);
-  }
-  for (const point of points) {
-    const xy = projection([point.lon, point.lat]);
-    if (!xy) continue;
-    const dot = document.createElementNS(NS, 'circle');
-    dot.setAttribute('cx', String(xy[0]));
-    dot.setAttribute('cy', String(xy[1]));
-    dot.setAttribute('r', point.cls.includes('red') ? '6' : '4.5');
-    dot.setAttribute('class', 'cm-point ' + point.cls);
-    const title = document.createElementNS(NS, 'title');
-    title.textContent = point.title;
-    dot.append(title);
-    svg.append(dot);
-  }
-  return true;
-}
-
-let neighborIndex: Map<string, string[]> | undefined;
-/** Land neighbours of a map shape (shared borders in the 1:110m atlas). */
-export function neighboursOf(key: string): string[] {
-  if (!neighborIndex) {
-    const geometries = topology.objects.countries.geometries;
-    const keys = geography.features.map((country) => shapeKey(country));
-    const lists = neighbors(geometries as never) as number[][];
-    neighborIndex = new Map(keys.map((k, i) => [k, (lists[i] ?? []).map((j) => keys[j])]));
-  }
-  return neighborIndex.get(key) ?? [];
 }

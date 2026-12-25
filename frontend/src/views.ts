@@ -6,6 +6,9 @@ import { CHAIN_EVENTS, effect, formatPeople, linksOf } from './chains';
 import type { ChainEvent, CountryLink, LinkKind } from './chains';
 import { dayText, signValue, sourceText } from './plain';
 import { mapControls } from './ui';
+import { branchTree, stageSteps } from './charts/paths';
+import { compareTable } from './charts/compare';
+import { probabilityScale } from './charts/probability';
 
 export interface ViewContext {
   lang: Lang;
@@ -207,12 +210,9 @@ const signed = (v: number, lang: Lang) => (v > 0 ? '+' : v < 0 ? '−' : '') + n
 const title = (s: Scenario, lang: Lang) => (lang === 'ru' ? s.title_ru : s.title_en);
 const probClass = (s: Scenario, p: number) => (s.polarity < 0 ? 'good' : band(p));
 
-function bar(v: Probability, cls: string) {
-  const left = v.low * 100, width = Math.max((v.high - v.low) * 100, 0.6), dot = v.p * 100;
-  return `<span class="bar" aria-hidden="true"><span class="bar-range ${cls}" style="left:${left}%;width:${width}%"></span><span class="bar-dot" style="left:${dot}%"></span></span>`;
-}
+const bar = (v: { p?: number; low: number; high: number }, cls: string, ticks = false) => probabilityScale(v, { tone: cls, ticks });
 const probability = (ctx: ViewContext, s: Scenario, v: Probability, size: 'lg' | 'sm' = 'sm') =>
-  `<div class="value value-${size}"><span class="num">${ctx.pct(v.p)}</span>${bar(v, probClass(s, v.p))}<span class="range">${ctx.pct(v.low)} – ${ctx.pct(v.high)}</span></div>`;
+  `<div class="value value-${size}"><span class="num">${ctx.pct(v.p)}</span>${bar(v, probClass(s, v.p), size === 'lg')}<span class="range">${ctx.pct(v.low)} – ${ctx.pct(v.high)}</span></div>`;
 
 // Scenario numbers follow the display rule (1.20.0): a word and a range; the exact
 // probability only where an outside forecast is matched. Older data keeps the number.
@@ -235,7 +235,7 @@ function scenarioValue(ctx: ViewContext, s: Scenario, h: HorizonKey, size: 'lg' 
   const x = scenarioText(s, h, ctx.lang);
   const d = s.display.horizons[h]!;
   const band = { p: x.exact ? v.p : (d.low + d.high) / 2, low: d.low, high: d.high };
-  return `<div class="value value-${size} value-word"><span class="num">${ctx.esc(x.exact ?? x.word)}</span>${x.exact ? bar(band, probClass(s, v.p)) : `<span class="bar" aria-hidden="true"><span class="bar-range ${shownClass(s, h)}" style="left:${d.low * 100}%;width:${Math.max((d.high - d.low) * 100, 0.6)}%"></span></span>`}<span class="range">${x.exact ? ctx.esc(x.word) + ', ' : ''}${x.range}</span></div>`;
+  return `<div class="value value-${size} value-word"><span class="num">${ctx.esc(x.exact ?? x.word)}</span>${bar(x.exact ? band : { low: d.low, high: d.high }, x.exact ? probClass(s, v.p) : shownClass(s, h), size === 'lg')}<span class="range">${x.exact ? ctx.esc(x.word) + ', ' : ''}${x.range}</span></div>`;
 }
 
 // Any scenario-derived number in the detail tables: a word (and a rounded range) unless the
@@ -264,7 +264,7 @@ export function scenarioTabs(ctx: ViewContext, file: ScenarioFile, current: stri
     const { low, high } = s.display?.horizons['1y'] ?? s.horizons['1y'];
     return `<button type="button" role="tab" data-scenario="${s.key}" aria-selected="${s.key === current}">
       <span>${ctx.esc(title(s, ctx.lang))}</span><b class="${x.exact ? '' : 'is-word'}">${ctx.esc(x.exact ?? x.word)}<small> ${vt(ctx.lang).perYear}${x.word ? `, ${x.range}` : ''}</small></b>
-      <span class="bar" aria-hidden="true"><span class="bar-range ${shownClass(s, '1y')}" style="left:${low * 100}%;width:${Math.max((high - low) * 100, 0.6)}%"></span></span></button>`;
+      ${bar({ low, high }, shownClass(s, '1y'))}</button>`;
   }).join('')}</div>`;
 }
 
@@ -342,7 +342,7 @@ function ladderSection(ctx: ViewContext, s: Scenario) {
   if (s.stage === undefined || s.polarity < 0) return '';
   const d = LADDER[ctx.lang];
   return `<section class="sub-section"><h3>${d.title}</h3><p class="muted-text">${d.lead}</p>
-    <ol class="ladder">${d.stages.map((label, i) => `<li class="${i === s.stage ? 'current' : i < (s.stage ?? 0) ? 'passed' : ''}">${ctx.esc(label)}</li>`).join('')}</ol></section>`;
+    ${stageSteps(d.stages, s.stage, { now: ctx.lang === 'ru' ? 'сейчас' : 'now' })}</section>`;
 }
 
 function profileSection(ctx: ViewContext, s: Scenario) {
@@ -385,11 +385,32 @@ function treeSection(ctx: ViewContext, s: Scenario) {
   return `<section class="sub-section tree" id="scenario-tree"><h3>${d.treeTitle}</h3>
     <p class="muted-text">${ctx.esc(ctx.lang === 'ru' ? t.basis_ru : t.basis_en)}</p>
     <p class="muted-text">${ctx.esc(d.treeInputs(sv(ctx, s, t.inputs.annual_now), sv(ctx, s, t.inputs.annual_base ?? t.inputs.annual_now), sv(ctx, s, t.inputs.ceasefire_annual), sv(ctx, s, t.inputs.us_weak_annual)))}</p>
+    ${branchTree(t.branches.map((b) => ({ path: [d.ukraine[b.ukraine], d.us[b.us]], weight: b.weight, ends: [sv(ctx, s, b.p5y), sv(ctx, s, b.p10y)] })), { root: title(s, ctx.lang), label: d.treeBranches, ends: [d.treeP5, d.treeP10], weight: (w) => sv(ctx, s, w) })}
     <div class="scenario-cols"><div class="table-wrap"><table class="table"><thead><tr><th>${d.treeYear}</th><th>${d.treeAnnual}</th><th>${d.treeCum}</th></tr></thead><tbody>${years}</tbody></table></div>
     <div class="table-wrap"><table class="table stack"><caption>${d.treeBranches}</caption><thead><tr><th>${d.treeBranch}</th><th>${d.treeWeight}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${branches}</tbody></table></div></div>
     ${t.sensitivity?.length ? `<div class="table-wrap"><table class="table"><caption>${ctx.lang === 'ru' ? 'Насколько результат зависит от допущений (каждое меняется отдельно, от низкого к высокому значению)' : 'How much the result depends on assumptions (each varied alone, low to high)'}</caption>
       <thead><tr><th>${ctx.lang === 'ru' ? 'Допущение' : 'Assumption'}</th><th>${d.treeP5}</th><th>${d.treeP10}</th></tr></thead><tbody>${t.sensitivity.map((r) => `<tr><th scope="row">${ctx.esc(ctx.lang === 'ru' ? r.label_ru : r.label_en)}</th><td class="numcell">${sr(ctx, s, r.p5y[0], r.p5y[1])}</td><td class="numcell">${sr(ctx, s, r.p10y[0], r.p10y[1])}</td></tr>`).join('')}</tbody></table>
       <p class="muted-text small">${ctx.lang === 'ru' ? 'Диапазоны на 5 и 10 лет на этой странице включают эти разбросы. Горизонты 5 и 10 лет — сценарная оценка: проверить её в обозримый срок нельзя.' : 'The 5- and 10-year ranges on this page include these spreads. The 5- and 10-year horizons are a scenario estimate that cannot be checked any time soon.'}</p></div>` : ''}</section>`;
+}
+
+/** All scenarios on one scale. An exact mark only where the site may show the number. */
+function compareSection(ctx: ViewContext, list: Scenario[], current: string) {
+  if (list.length < 2) return '';
+  const ru = ctx.lang === 'ru', d = vt(ctx.lang);
+  const horizons = ['1y', '5y'] as const;
+  const cell = (s: Scenario, h: HorizonKey) => {
+    const x = scenarioText(s, h, ctx.lang), v = s.display?.horizons[h] ?? s.horizons[h];
+    // Colour by the word in every row, or the same word would come in two colours.
+    const tone = s.polarity < 0 ? 'good' : !x.word ? probClass(s, s.horizons[h].p) : { unlikely: 'low', possible: 'elevated' }[s.display!.horizons[h]!.word_en] ?? 'high';
+    return { low: v.low, high: v.high, p: x.exact ? s.horizons[h].p : undefined, tone, text: x.word ? x.text : `${x.exact} (${x.range})` };
+  };
+  // Order by the middle of the range the reader sees, never by a number that is not shown.
+  const middle = (s: Scenario) => { const c = cell(s, '1y'); return c.p ?? (c.low + c.high) / 2; };
+  const rows = [...list].sort((a, b) => middle(b) - middle(a)).map((s) => ({ title: title(s, ctx.lang), href: `#scenarios/${s.key}`, current: s.key === current,
+    note: s.polarity < 0 ? (ru ? 'хорошая новость, если сбудется' : 'good news if it happens') : undefined, cells: horizons.map((h) => cell(s, h)) }));
+  return `<section class="section" id="scenario-compare"><div class="section-head"><h2>${ru ? 'Все сценарии на одной шкале' : 'All scenarios on one scale'}</h2>
+    <p>${ru ? 'Полоса — диапазон оценки. Точка стоит только там, где число можно показать; в остальных случаях есть слово и диапазон.' : 'The bar is the range of the estimate. A mark appears only where the number may be shown; elsewhere there is a word and a range.'}</p></div>
+    ${compareTable(rows, { first: ru ? 'Сценарий' : 'Scenario', columns: [d.perYear, d.in5y].map((x) => x.charAt(0).toUpperCase() + x.slice(1)), label: ru ? 'Все сценарии на одной шкале' : 'All scenarios on one scale' })}</section>`;
 }
 
 export function scenariosPage(ctx: ViewContext, file: ScenarioFile | undefined, current: string, horizonLabels: Record<HorizonKey, string>) {
@@ -399,7 +420,7 @@ export function scenariosPage(ctx: ViewContext, file: ScenarioFile | undefined, 
   const list = shownScenarios(file);
   const s = list.find((x) => x.key === current) ?? list[0];
   if (!s) return head + `<div class="notice" role="status"><strong>${d.unavailable}</strong></div>`;
-  return head + scenarioTabs(ctx, file, s.key) + `<section class="section">${scenarioDetail(ctx, s, horizonLabels)}</section>`;
+  return head + scenarioTabs(ctx, file, s.key) + `<section class="section">${scenarioDetail(ctx, s, horizonLabels)}</section>` + compareSection(ctx, list, s.key);
 }
 
 export function countryScenarios(ctx: ViewContext, file: ScenarioFile | undefined, iso3: string) {

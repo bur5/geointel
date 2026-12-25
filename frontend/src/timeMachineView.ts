@@ -2,7 +2,7 @@
 import type { Lang } from './data';
 
 export type Skill = [number, number, number] | null;
-export interface Summary { n: number; events: number; brier: number; bss_vs_base?: Skill; bss_vs_world: Skill; bss_vs_last_year: Skill }
+export interface Summary { n: number; events: number; brier: number; bss_vs_base?: Skill; bss_vs_world: Skill; bss_vs_last_year: Skill; calibration?: { forecast: number; observed: number; n: number }[] }
 interface DangerCheck { levels: Record<string, { n: number; rate: number; low?: number; high?: number }>; order_ok: boolean; bands?: Record<string, { promised: [number, number]; inside: boolean }>; band_level3: { n: number; rate: number; low: number; high: number; promised: [number, number]; inside: boolean } | null }
 export interface TimeMachineFile {
   generated_at: string; model_version: string; holdout_opened: boolean;

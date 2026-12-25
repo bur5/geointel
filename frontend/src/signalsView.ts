@@ -4,6 +4,7 @@ import type { BacktestFile, CountryEntry, Lang, RealBacktestFile, RealCase, Sign
 import type { ViewContext } from './views';
 import { dayText, plural, signValue, sourceText } from './plain';
 import { mapControls } from './ui';
+import { factorHistory } from './charts/levels';
 
 const ru = {
   title: 'Признаки и сигналы',
@@ -137,12 +138,6 @@ export const st = (lang: Lang) => dicts[lang];
 const SHOWN_SIGNS = 6;
 type CountrySignalsEx = SignalsFile['countries'][string] & { trend?: { series?: [string, number][] } };
 
-function trendLine(values: number[]) {
-  const max = Math.max(...values, 1.5), min = Math.min(...values, 1);
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 240).toFixed(1)},${(38 - ((v - min) / (max - min || 1)) * 34).toFixed(1)}`).join(' ');
-  return `<svg class="spark" viewBox="0 0 240 40" aria-hidden="true"><polyline points="${pts}"/></svg>`;
-}
-
 const num = (v: number, lang: Lang, d = 1) => v.toFixed(d).replace('.', lang === 'ru' ? ',' : '.');
 const fx = (v: number, lang: Lang) => (v >= 10 ? v.toFixed(0) : num(v, lang, v >= 2 ? 1 : 2));
 export const factorClass = (f: number | undefined) =>
@@ -187,7 +182,7 @@ export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, 
   const signRows = active.sort((a, b) => Math.abs(Math.log(b.lr)) - Math.abs(Math.log(a.lr))).map((s) => signRow(ctx, s, specs.get(s.key), data.groups));
   const combo = Object.values(entry.adjusted).some((a) => a.combo);
   const series = (entry as CountrySignalsEx).trend?.series ?? [];
-  const trend = series.length >= 3 ? `<h3 class="sub">${d.trendTitle}</h3>${trendLine(series.map((p) => p[1]))}` : '';
+  const trend = series.length >= 3 ? `<h3 class="sub">${d.trendTitle}</h3>${factorHistory(series, { label: d.trendTitle, usual: ctx.lang === 'ru' ? 'обычно' : 'usual', day: (iso) => dayText(iso, ctx.lang).replace(/ \d{4}.*$/, ''), value: (v) => `×${fx(v, ctx.lang)}` })}` : '';
   return head + `<div class="signals-layout">
     <div>${risks ? `<ul class="adjusted">${risks}</ul>` : `<p class="muted-text">${d.none}</p>`}${combo ? `<p class="muted-text small">${d.combo}</p>` : ''}${trend}</div>
     <div>${signRows.length ? `<ul class="sig-list">${signRows.slice(0, SHOWN_SIGNS).join('')}</ul>` : ''}

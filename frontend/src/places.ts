@@ -1,6 +1,6 @@
-// Names and places the map needs on top of the 1:110m atlas (borders themselves are untouched).
+// Names and places the map needs on top of the shared outlines (borders themselves are untouched).
 
-/** States too small for the atlas (28 of the 196 countries): ISO numeric id, name, longitude,
+/** States too small to be seen at world scale (28 of the 196 countries): ISO numeric id, name, longitude,
  * latitude of the main island or the capital. They are drawn as dots, so every country is on the map. */
 export const SMALL_STATES: [string, string, number, number][] = [
   ['020', 'Andorra', 1.6, 42.55], ['028', 'Antigua and Barbuda', -61.8, 17.07], ['048', 'Bahrain', 50.55, 26.05],
@@ -21,9 +21,5 @@ export const MAP_NAMES: Record<'ru' | 'en', Record<string, string>> = {
   en: { CAF: 'CAR', COD: 'DR Congo', COG: 'Congo', ARE: 'UAE', BIH: 'Bosnia', DOM: 'Dominican Rep.', GNQ: 'Eq. Guinea', GBR: 'UK', USA: 'USA', MMR: 'Myanmar', PSE: 'Palestine', MKD: 'N. Macedonia', CZE: 'Czechia' },
 };
 
-/** Territories in the atlas without a country entry on the site: Russian names for the tooltip. */
-export const TERRITORY_RU: Record<string, string> = {
-  'W. Sahara': 'Западная Сахара', 'Falkland Is.': 'Фолклендские (Мальвинские) острова', Greenland: 'Гренландия',
-  'Fr. S. Antarctic Lands': 'Французские Южные территории', 'Puerto Rico': 'Пуэрто-Рико', 'New Caledonia': 'Новая Каледония',
-  'N. Cyprus': 'Северный Кипр', Somaliland: 'Сомалиленд', Kosovo: 'Косово',
-};
+/** Territories whose status is disputed and which have no estimate of their own (keys of the map's shapes). */
+export const DISPUTED = new Set(['name:Crimea', '732', 'name:Somaliland', 'name:N. Cyprus', 'name:Siachen Glacier']);
