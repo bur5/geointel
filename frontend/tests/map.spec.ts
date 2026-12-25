@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { flatShapes } from '../src/map/flat';
 
 const read = (name: string) => readFileSync(new URL(`./fixture-${name}.json`, import.meta.url), 'utf8');
 // More countries than the shared fixture has: neighbours for the keyboard and three very small states.
@@ -37,6 +38,20 @@ const over = async (page: Page, key: string) => {
   return box;
 };
 const settled = (page: Page) => page.waitForTimeout(700);
+
+test('regions of a country across the date line stay in one piece', () => {
+  const box = (west: number, east: number, low = 60, high = 70) => [[[[west, low], [west, high], [east, high], [east, low], [west, low]]]];
+  const spread = (d: string) => { const x = d.match(/[-\d.]+(?=,)/g)!.map(Number); return [Math.min(...x), Math.max(...x)]; };
+  // Like Russia: a wide region, and one that the line cuts in two.
+  const [wide, both] = flatShapes([box(30, 170), [...box(170, 180), ...box(-180, -170)]], 600, 380, 8);
+  expect(spread(wide.d)[0]).toBeCloseTo(8, 0);
+  expect(spread(both.d)[1]).toBeCloseTo(592, 0); // the far east is on the right, not on the left edge
+  expect(spread(both.d)[0]).toBeGreaterThan(450);
+  expect(wide.edge).toBeUndefined();
+  expect(both.edge!.match(/M/g)!.length).toBeGreaterThan(2); // the border is not drawn along the cut
+  // Like Ukraine: nothing to shift.
+  expect(spread(flatShapes([box(22, 44, 46, 52)], 600, 380, 8)[0].d)).toEqual([8, 592]);
+});
 
 test('small countries are dots that can be pressed; territories without data are hatched', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });

@@ -85,6 +85,8 @@
 /* Regions of one country: the same thin borders, a gap in the data hatched */
 .regional-map .region { stroke: var(--map-border); stroke-width: .7; stroke-linejoin: round; }
 .regional-map .region:hover { stroke: var(--map-pick); stroke-width: 1.8; }
+.regional-map .region.is-cut { stroke: none; }
+.region-edge { fill: none; stroke: var(--map-border); stroke-width: .7; stroke-linejoin: round; pointer-events: none; }
 .region.nodata { fill: url(#rnodata); opacity: 1; }
 .country-map, .country-map svg, .regional-map svg { background: var(--map-water); }
 .cm-land { stroke: var(--map-coast); } .cm-target { stroke-width: 1; }
