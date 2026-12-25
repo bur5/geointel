@@ -184,7 +184,7 @@ const H = {
     title: 'Уровень опасности',
     residents: 'Жителям', travel: 'Путешественникам', business: 'Бизнесу', relocation: 'Переезжающим',
     drivers: 'Что определяет уровень',
-    trend: { up: '↑ хуже обычного', flat: '→ как обычно', down: '↓ спокойнее обычного' },
+    trend: { up: 'хуже обычного', flat: 'как обычно', down: 'спокойнее обычного' },
     trendNote: 'Стрелка сравнивает текущий риск с обычным уровнем этой страны; на уровень опасности она не влияет.',
     war: (i?: number | null) => (i == null ? 'идёт вооружённый конфликт (сила по последним данным неизвестна)' : i >= 2 ? 'идёт война (больше 1000 погибших в боях за год)' : 'идёт вооружённый конфликт (25–999 погибших в год)'),
     abroad: 'страна воюет за рубежом',
@@ -209,7 +209,7 @@ const H = {
     title: 'Danger level',
     residents: 'Residents', travel: 'Travellers', business: 'Business', relocation: 'Relocating',
     drivers: 'What sets the level',
-    trend: { up: '↑ worse than usual', flat: '→ as usual', down: '↓ calmer than usual' },
+    trend: { up: 'worse than usual', flat: 'as usual', down: 'calmer than usual' },
     trendNote: "The arrow compares current risk with this country's usual level; it does not change the danger level.",
     war: (i?: number | null) => (i == null ? 'an armed conflict is under way (intensity not yet known)' : i >= 2 ? 'a war is under way (1,000+ battle deaths a year)' : 'an armed conflict is under way (25–999 deaths a year)'),
     abroad: 'the country fights abroad',
@@ -251,8 +251,9 @@ export function dangerScale(level: number, lang: Lang) {
 }
 
 
+const ARROW = '<svg class="trend-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2.5M3 7.5l5-5 5 5"/></svg>';
 export function trendChip(info: DangerInfo, lang: Lang) {
-  return `<span class="trend-chip trend-${info.trend.direction}" title="${H[lang].trendNote}">${H[lang].trend[info.trend.direction]}</span>`;
+  return `<span class="trend-chip trend-${info.trend.direction}" title="${H[lang].trendNote}">${ARROW}${H[lang].trend[info.trend.direction]}</span>`;
 }
 
 // ------------------------------------------------------------------ country page pieces
@@ -275,6 +276,7 @@ const W = {
     of4: (n: number) => `${n} из 4`,
     noMinistries: 'Рекомендаций министерств для этой страны нет.',
     regionChip: (names: string, l: number, share: string) => `В отдельных регионах до ${l}: ${names}${share ? ` (там живёт ${share} населения)` : ''}`,
+    ratings: 'Оценки страны', usual: 'По сравнению с обычным', inside: 'Внутри страны', noteTitle: 'Почему оценки расходятся', colourTitle: 'Цвет на карте',
   },
   en: {
     model: 'Threats in the country (GeoIntel model)', visitors: 'For visitors (foreign-ministry advice)', noData: 'no data',
@@ -294,45 +296,52 @@ const W = {
     of4: (n: number) => `${n} of 4`,
     noMinistries: 'No foreign-ministry advice for this country.',
     regionChip: (names: string, l: number, share: string) => `In some regions up to ${l}: ${names}${share ? ` (home to ${share} of the population)` : ''}`,
+    ratings: 'Country ratings', usual: 'Compared with usual', inside: 'Within the country', noteTitle: 'Why the ratings differ', colourTitle: 'Map colour',
   },
 };
 
 const PIN = '<svg viewBox="0 0 14 16" aria-hidden="true"><path d="M7 15s5-4.6 5-8.5A5 5 0 0 0 2 6.5C2 10.4 7 15 7 15z"/><circle cx="7" cy="6.5" r="1.6"/></svg>';
 
-/** Big level block at the top of a country page: the answer first, numbers further down. */
-export function levelHero(info: DangerInfo, lang: Lang, pct: (p: number) => string, esc: (s: string) => string) {
+/** The coloured plate of the report cover: the level as one big figure, its name and its place on
+ * the 1–5 scale. The colour never stands alone: the figure, the word and the boxed step say the same. */
+export function levelPlate(info: DangerInfo, lang: Lang) {
+  const w = W[lang];
+  const label = info.travel ? w.model : H[lang].title;
+  return `<div class="cover-plate"><p class="plate-label">${label}</p>
+      <div class="plate-level"><span class="plate-figure" data-reveal="figure" aria-hidden="true"><span>${info.level}</span></span>
+        <p class="plate-name"><span class="sr-only">${label}: ${info.level}, </span>${dangerName(info.level, lang)}</p></div>
+      ${dangerScale(info.level, lang)}</div>`;
+}
+
+export const levelMeaning = (info: DangerInfo, lang: Lang) => dangerTexts(info.level, lang).meaning;
+
+/** The rating strip under the cover: the other assessments next to the GeoIntel level, in words. */
+export function levelRatings(info: DangerInfo, lang: Lang, pct: (p: number) => string, esc: (s: string) => string) {
   const h = H[lang];
   const w = W[lang];
   const r = info.regional;
   const regionName = (x: { en: string; ru: string }) => (lang === 'ru' ? x.ru || x.en : x.en);
-  const region = r && r.max > info.level && r.max_regions.length
-    ? `<span class="chip-pill"><i class="${r.max === 5 ? 'sw-d5' : `sw-d${r.max}`}" aria-hidden="true"></i>${esc(w.regionChip(r.max_regions.map(regionName).join(', '), r.max, r.max_population_share != null ? pct(r.max_population_share) : ''))}</span>` : '';
+  const cell = (cls: string, title: string, body: string) => `<div class="rating ${cls}"><h2>${title}</h2>${body}</div>`;
   // Since 1.19.0 the ministries never raise the GeoIntel level, so there is no "raised" note.
-  const notes = [
-    info.divergence !== null && info.ministry_median !== null
-      ? (info.divergence > 0 ? h.divergenceUp(info.ministry_median, info.model_level) : h.divergenceDown(info.ministry_median, info.model_level)) : '',
-  ].filter(Boolean).map((n) => `<p class="note-line">${esc(n)}</p>`).join('');
+  const note = info.divergence !== null && info.ministry_median !== null
+    ? (info.divergence > 0 ? h.divergenceUp(info.ministry_median, info.model_level) : h.divergenceDown(info.ministry_median, info.model_level)) : '';
   const tr = info.travel;
   // A wide spread of ministry opinions is shown as a range next to the median (Fable round 7, #7).
   const levels = info.ministries.map((m) => m.level);
   const spread = levels.length >= 2 && Math.max(...levels) - Math.min(...levels) >= 2 ? w.spread(Math.min(...levels), Math.max(...levels)) : '';
   const day = (d: string) => { const x = new Date(d + 'T00:00:00Z'); return isNaN(x.getTime()) ? d : new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(x); };
-  const travel = tr ? `<div class="lh-travel"><span class="muted-text">${w.visitors}</span>
-      ${tr.status === 'ok' && tr.level ? `<div class="lh-travel-value">${dangerTile(tr.level, lang, 'md')}<strong>${w.of4(tr.level)}</strong></div><span class="muted-text small">${esc(w.ministriesInfo(tr.ministries, tr.updated ? day(tr.updated) : ''))}${spread ? ` · ${esc(spread)}` : ''}</span>
-        ${info.foreigners.length ? `<span class="muted-text small">${w.reasons}: ${esc(info.foreigners.map((f) => (lang === 'ru' ? f.ru : f.en)).join(', '))}</span>` : ''}
-        <span class="muted-text small lh-whose">${w.whose}</span>`
-        : `<strong class="lh-nodata">${w.noData}</strong><span class="muted-text small">${esc(w.ministriesFew(tr.ministries))}</span>`}
-    </div>` : '';
-  return `<section class="level-hero danger-l${info.level}" id="alert-card" aria-labelledby="level-h">
-    <div class="lh-assess">
-    <div class="lh-level">
-      <span class="lh-tile danger-tile danger-${info.level}" aria-hidden="true">${info.level}</span>
-      <div class="lh-name"><span class="muted-text">${tr ? w.model : h.title}</span><strong id="level-h"><span class="sr-only">${tr ? w.model : h.title}: ${info.level}, </span>${dangerName(info.level, lang)}</strong>${dangerScale(info.level, lang)}</div>
-    </div>${travel}</div>
-    <div class="lh-text"><p class="lh-meaning">${esc(dangerTexts(info.level, lang).meaning)}</p>
-      <div class="chip-row"><span class="trend-chip trend-${info.trend.direction}" title="${esc(h.trendNote)}">${h.trend[info.trend.direction]}</span>${region}</div>
-      ${info.map_by === 'ministries' ? `<p class="note-line">${w.byMinistries}</p>` : ''}${notes}</div>
-  </section>`;
+  const travel = tr ? cell('lh-travel', w.visitors, tr.status === 'ok' && tr.level
+    ? `<p class="rating-value">${dangerTile(tr.level, lang, 'md')}<strong>${w.of4(tr.level)}</strong></p>
+        <p class="rating-note">${esc(w.ministriesInfo(tr.ministries, tr.updated ? day(tr.updated) : ''))}${spread ? `; ${esc(spread)}` : ''}</p>${info.foreigners.length ? `<p class="rating-note">${w.reasons}: ${esc(info.foreigners.map((f) => (lang === 'ru' ? f.ru : f.en)).join(', '))}</p>` : ''}
+        <p class="rating-note lh-whose">${w.whose}</p>`
+    : `<p class="rating-value"><strong class="lh-nodata">${w.noData}</strong></p><p class="rating-note">${esc(w.ministriesFew(tr.ministries))}</p>`) : '';
+  const trend = cell('lh-trend', w.usual, `<p class="rating-value">${trendChip(info, lang)}</p><p class="rating-note">${h.trendNote}</p>`);
+  const region = r && r.max > info.level && r.max_regions.length
+    ? cell('lh-regions', w.inside, `<p class="rating-value">${dangerTile(Math.min(r.max, 5), lang, 'md')}<strong>${lang === 'ru' ? `до ${r.max}` : `up to ${r.max}`}</strong></p>
+        <p class="rating-note">${esc(w.regionChip(r.max_regions.map(regionName).join(', '), r.max, r.max_population_share != null ? pct(r.max_population_share) : ''))}</p>`) : '';
+  const colour = info.map_by === 'ministries' ? `<p class="rating-note">${w.byMinistries}</p>` : '';
+  const differ = note || colour ? cell('lh-note', note ? w.noteTitle : w.colourTitle, `${colour}${note ? `<p class="rating-note">${esc(note)}</p>` : ''}`) : '';
+  return `<div class="cover-ratings" role="group" aria-label="${w.ratings}">${travel}${trend}${region}${differ}</div>`;
 }
 
 /** Labels for the two assessments, for the map tooltip and the side panel. */
@@ -364,7 +373,7 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
   const top = Math.max(1, ...info.drivers.filter((d) => !d.regional).map((d) => d.level));
   if (info.level > top && (info.regional?.median ?? 0) >= info.level) main.unshift(`<li>${dangerTile(info.level, lang)}<span>${esc(w.byRegions)}</span></li>`);
   const regional = info.drivers.filter((d) => d.regional).map((d) => esc(lowerFirst(label(d.risk))));
-  return `<section class="card why-card" id="why" aria-labelledby="why-h"><h2 id="why-h">${w.why(info.level)}</h2><p class="muted-text">${w.whyLead}</p>
+  return `<section class="why-card" id="why" aria-labelledby="why-h"><h2 id="why-h">${w.why(info.level)}</h2><p class="muted-text">${w.whyLead}</p>
     <ul class="why-list">${main.join('') || `<li>${dangerTile(info.level, lang)}<span>${w.calm}</span></li>`}
     ${regional.length ? `<li><span class="danger-tile tile-pin" aria-hidden="true">${PIN}</span><span><b>${w.regionalOnly}:</b> ${regional.join(', ')} — ${w.regionalTail}</span></li>` : ''}</ul>
     <p class="muted-text small">${h.scale}</p></section>`;
@@ -380,7 +389,7 @@ export function ministriesCard(info: DangerInfo, lang: Lang, esc: (s: string) =>
   }).join('');
   const foreigners = info.foreigners.length
     ? `<p><b>${h.foreigners}:</b> ${info.foreigners.map((f) => esc(lang === 'ru' ? f.ru : f.en)).join(', ')}.</p>` : '';
-  return `<section class="card mfa-card" aria-labelledby="mfa-h"><h2 id="mfa-h">${w.ministriesTitle}</h2>
+  return `<section class="mfa-card" id="ministries" aria-labelledby="mfa-h"><h2 id="mfa-h">${w.ministriesTitle}</h2>
     ${tiles ? `<div class="mfa-grid">${tiles}</div><p class="muted-text">${esc(h.ministries(String(info.ministry_median ?? '—'), info.ministries.length))}</p>` : `<p class="muted-text">${w.noMinistries}</p>`}
     ${foreigners}</section>`;
 }

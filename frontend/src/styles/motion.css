@@ -1,0 +1,55 @@
+/* Motion is spare: a conclusion rises into place on the first load, big figures and bars and the
+   colours of the map appear once when they are first seen (reveal.ts), the rest answers a click.
+   Only with data-anim="on" (the switch in the header) and without "reduce motion". */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-anim="on"] .intro { animation: rise .7s var(--ease) both; }
+  :root[data-anim="on"] .live-dot::after { animation: live 3s ease-out infinite; }
+  :root[data-anim="on"] [data-reveal="figure"] > span { transition: transform .9s var(--ease); transition-delay: inherit; }
+  :root[data-anim="on"] [data-reveal="figure"]:not(.is-in) > span { transform: translateY(104%); }
+  :root[data-anim="on"] [data-reveal="bar"] { transform-origin: 0 50%; transition: transform .8s var(--ease); }
+  :root[data-anim="on"] [data-reveal="bar"]:not(.is-in) { transform: scaleX(0); }
+  :root[data-anim="on"] .map-stage.is-veiled .country { fill: var(--land); stroke-dasharray: none; stroke-width: .7; stroke: var(--land-line); }
+  :root[data-anim="on"] .map-stage.is-revealing .country { transition: fill .7s ease; }
+  :root[data-anim="on"] .map-stage.is-revealing .country.d-2 { transition-delay: .14s; }
+  :root[data-anim="on"] .map-stage.is-revealing .country.d-3 { transition-delay: .3s; }
+  :root[data-anim="on"] .map-stage.is-revealing .country.d-4 { transition-delay: .48s; }
+  :root[data-anim="on"] .ai-panel:not([hidden]) { animation: rise .24s var(--ease); }
+  :root[data-anim="on"].menu-open .site-menu { animation: fade .16s ease-out; }
+  :root[data-anim="on"].theme-fade, :root[data-anim="on"].theme-fade body, :root[data-anim="on"].theme-fade *:not(svg *) { transition: background-color .35s ease, color .35s ease, border-color .35s ease !important; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes live { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
+
+/* New Year ------------------------------------------------------------------------------------
+   Header band only: snow, a sleigh, a garland under the line and a hat on the logo. */
+:root[data-theme="newyear"] .topbar { border-bottom-color: transparent; }
+:root[data-theme="newyear"] .brand > svg:not(.brand-hat) { stroke: var(--accent); }
+.topbar > .sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky > div { position: absolute; inset: 0; }
+.flakes i { display: none; position: absolute; top: 0; height: 100%; width: 5px; }
+.flakes i::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 4px; border-radius: 50%; background: #fff; opacity: .75; }
+.flakes i:nth-child(3n)::before { width: 3px; height: 3px; opacity: .55; }
+.sleigh-path { display: none; position: absolute; left: 0; top: 2px; width: 106px; height: 24px; transform: translateX(-160px); }
+.sleigh { display: block; width: 106px; height: 24px; overflow: visible; }
+.sleigh .deer path { fill: #cfb089; } .sleigh .deer :is(.leg, .antler) { fill: none; stroke: #cfb089; stroke-width: 1.3; stroke-linecap: round; } .sleigh .deer .antler { stroke: #eadbc0; }
+.sleigh .rein { fill: none; stroke: #f2c94c; stroke-width: .8; } .sleigh .santa circle { fill: #f3d7c2; } .sleigh .santa .coat { fill: #d8423a; } .sleigh .santa .pom { fill: #fff; }
+.sleigh .sled { fill: #c2342c; } .sleigh .runner { fill: none; stroke: #f2c94c; stroke-width: 1.6; stroke-linecap: round; }
+.garland { position: absolute; left: 0; right: 0; bottom: -10px; height: 11px; pointer-events: none; }
+.garland::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: #2f6b47; }
+.garland i { position: absolute; inset: 0; background: radial-gradient(3px 3.8px at 9px 6px, var(--c) 88%, transparent 100%) var(--o) 0 / 72px 11px repeat-x, radial-gradient(7px 6px at 9px 6px, var(--g) 0%, transparent 100%) var(--o) 0 / 72px 11px repeat-x; }
+.garland i:nth-child(1) { --c: #ff5a4e; --g: rgba(255, 90, 78, .45); --o: 0px; } .garland i:nth-child(2) { --c: #f7d04f; --g: rgba(247, 208, 79, .45); --o: 18px; }
+.garland i:nth-child(3) { --c: #4fd17f; --g: rgba(79, 209, 127, .45); --o: 36px; } .garland i:nth-child(4) { --c: #64a6ff; --g: rgba(100, 166, 255, .45); --o: 54px; }
+:root[data-theme="newyear"] .brand-hat { display: block; position: absolute; left: -7px; top: 3px; width: 22px; height: 16px; transform: rotate(-12deg); pointer-events: none; }
+.brand-hat .hat { fill: #d8423a; } .brand-hat :is(.brim, .pom) { fill: #f4f1e6; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-anim="on"] .flakes i { display: block; animation: snow 8s linear infinite; }
+  :root[data-anim="on"] .sleigh-path { display: block; animation: sleigh 45s linear infinite; animation-delay: calc(var(--phase) + 6s); will-change: transform; }
+  :root[data-anim="on"] .garland i { animation: bulb 2.8s ease-in-out infinite; }
+  :root[data-anim="on"] .garland i:nth-child(2) { animation-delay: -.7s; } :root[data-anim="on"] .garland i:nth-child(3) { animation-delay: -1.4s; } :root[data-anim="on"] .garland i:nth-child(4) { animation-delay: -2.1s; }
+  :root[data-paused] :is(.sky *, .garland i, .live-dot), :root[data-paused] .live-dot::after { animation-play-state: paused !important; }
+}
+@keyframes snow { from { transform: translate(0, -6px); } 50% { transform: translate(6px, 50%); } to { transform: translate(-2px, calc(100% + 2px)); } }
+@keyframes sleigh { 0% { transform: translate(-160px, 10px); } 7% { transform: translate(calc(50vw - 53px), 0); } 14%, 100% { transform: translate(calc(100vw + 20px), 6px); } }
+@keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }

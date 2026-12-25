@@ -1,7 +1,7 @@
 // Humanitarian crisis: category and severity (INFORM Severity Index) and what it means
 // for residents, travellers, business and people relocating.
 import type { Lang } from './data';
-import { crisisName } from './plain';
+import { crisisName, lowerFirst } from './plain';
 
 export interface Severity { score: number; category: string; crisis: string; impact: number | null; conditions: number | null; complexity: number | null }
 
@@ -68,11 +68,11 @@ export function humanitarianCard(s: Severity | null | undefined, lang: Lang, esc
   const num = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', lang === 'ru' ? ',' : '.');
   const dims = ([['impact', s.impact], ['conditions', s.conditions], ['complexity', s.complexity]] as const)
     .filter(([, v]) => v !== null && v !== undefined)
-    .map(([k, v]) => `<li>${t[k]}: <b>${num(v as number)}</b> / 10</li>`).join('');
-  const col = (k: keyof typeof t.who) => `<div><h4>${t.who[k]}</h4><p>${esc(t.advice[k][b])}</p></div>`;
-  return `<section class="hum-card hum-${b}" id="humanitarian"><h3>${t.title}: ${t.bands[b]}</h3>
+    .map(([k, v]) => `<li><b>${num(v as number)}</b> / 10 <span>${t[k]}</span></li>`).join('');
+  const col = (k: keyof typeof t.who) => `<div><h3>${t.who[k]}</h3><p>${esc(t.advice[k][b])}</p></div>`;
+  return `<section class="hum-card hum-${b}" id="humanitarian"><h2>${t.title}: ${lowerFirst(t.bands[b])}</h2>
     <p>${esc(t.lead(crisisName(s.crisis, lang) || '—', num(s.score), s.category || t.bands[b]))}</p><p>${esc(t.meaning[b])}</p>
-    ${dims ? `<h4 class="sub">${t.dims}</h4><ul>${dims}</ul>` : ''}
+    ${dims ? `<h3 class="sub">${t.dims}</h3><ul class="hum-dims">${dims}</ul>` : ''}
     <div class="alert-grid">${col('residents')}${col('travel')}${col('business')}${col('relocation')}</div>
     <p class="muted-text small">${t.source}</p></section>`;
 }
