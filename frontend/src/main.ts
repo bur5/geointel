@@ -248,7 +248,7 @@ function mapTip(c: CountryEntry): MapTip | undefined {
       ...(d.travel ? [{ label: a.visitors, text: visitors }] : []),
       ...(d.regional && d.regional.max > d.level ? [{ text: regionsText(d) }] : []),
       levelChanged(c.iso3) ? { label: hl().changesTitle, text: `${before} → ${now}`, mark: now > before! ? 'up' as const : 'down' as const }
-        : { label: lang === 'ru' ? 'Что изменилось' : 'What changed', text: brief.trend.replace(/^\S+ /, ''), mark: d.trend.direction === 'flat' ? undefined : d.trend.direction },
+        : { label: lang === 'ru' ? 'Что изменилось' : 'What changed', text: brief.trend.replace(/^[^\p{L}]+/u, ''), mark: d.trend.direction === 'flat' ? undefined : d.trend.direction },
       ...(update ? [{ text: `${typeLabel(typeEntry(update.event_type))}, ${horizonLabel(update.horizon ?? '').toLowerCase()}: ${pct(Number(update.from))} → ${pct(Number(update.to))}` }] : []),
     ] };
   }
