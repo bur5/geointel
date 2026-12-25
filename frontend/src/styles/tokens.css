@@ -41,7 +41,10 @@
   --brand-soft: #c9dcdc;
   --land: #dce3e2;
   --land-line: #ffffff;
-  --graticule: #e3e9e8;
+  /* map/map.css and charts/charts.css: no frames here, changed countries are outlined in ink */
+  --map-pad: 0px;
+  --gi-new: var(--ink);
+  --gi-radius: 0px;
   --up: #a8231c;
   --down: #1d6b48;
   --unclear: #7f8e94;
@@ -108,7 +111,7 @@
   --ink: #eaf0f1; --ink-2: #bccacd; --muted: #93a4a9;
   --line: #26363e; --line-strong: #64797f;
   --accent: #86cfd6; --brand: #0a343b; --brand-soft: #b6cfd1;
-  --land: #26353c; --land-line: #0c151a; --graticule: #1d2c34;
+  --land: #26353c; --land-line: #0c151a;
   --up: #ff8f7d; --down: #86cfa6; --unclear: #7d8f95; --good: #86cfa6;
 }
 :root[data-theme="newyear"] {
@@ -116,6 +119,6 @@
   --ink: #f4f1e6; --ink-2: #c9d2e3; --muted: #a3b1cb;
   --line: #24375a; --line-strong: #64799f;
   --accent: #f2c94c; --brand: #12305a; --brand-soft: #c9d2e3;
-  --land: #22355a; --land-line: #0b1730; --graticule: #1a2c4e;
+  --land: #22355a; --land-line: #0b1730;
   --up: #ff8f7d; --down: #8fd3a8; --unclear: #7f8fb0; --good: #8fd3a8;
 }

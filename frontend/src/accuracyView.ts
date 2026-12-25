@@ -4,6 +4,7 @@ import { scenarioHidesNumber, scenarioWord } from './data';
 import type { ViewContext } from './views';
 import { backtestSection, realBacktestSection } from './signalsView';
 import { NAMES, STATES, type Skill, type TimeMachineFile } from './timeMachineView';
+import { reliabilityPanel } from './charts/reliability';
 
 const ru = {
   title: 'Насколько нам можно верить',
@@ -182,7 +183,7 @@ export function accuracyPage(ctx: ViewContext, acc: AccuracyFile | undefined, bt
   const answer = rows.length ? `<p class="page-answer">${d.answer(rows.filter((r) => r.v === 'better').length, rows.filter((r) => r.v === 'worse').length, rows.length)}</p>` : '';
   return `<section class="page-head"><h1>${d.title}</h1>${answer}<p>${d.lead}</p></section>
     <div class="report"><nav class="section-nav" aria-label="${ctx.lang === 'ru' ? 'На этой странице' : 'On this page'}"></nav><div class="report-body">
-    ${shortSection(ctx, tm, real, acc)}${skillChart(ctx, tm)}
+    ${shortSection(ctx, tm, real, acc)}${skillChart(ctx, tm)}${reliabilitySection(ctx, tm)}
     ${promiseCard(ctx, tm)}${signsCard(ctx, real)}
     <section class="section" id="acc-status"><div class="section-head"><h2>${d.statusTitle}</h2></div><ul class="plain">${d.status.map((s) => `<li>${ctx.esc(s)}</li>`).join('')}</ul></section>
     ${trainedHtml}${casesTable(ctx, real)}${realBacktestSection(ctx, real, btCase)}${liveSection(ctx, acc, scen)}${backtestSection(ctx, bt)}</div></div>`;
@@ -247,6 +248,28 @@ function skillChart(ctx: ViewContext, tm: TimeMachineFile | undefined) {
       <div class="sk-keys"><span><i class="sk-dot v-better"></i>${d.kBetter}</span><span><i class="sk-dot v-unclear"></i>${d.kUnclear}</span><span><i class="sk-dot v-worse"></i>${d.kWorse}</span></div></div>
     <div class="sk-row sk-axis" aria-hidden="true"><span>${d.colEvent}</span><span class="sk-axis-labels"><span>${d.worseRule}</span><span>0</span><span>${d.betterRule}</span></span><span class="sk-val">${d.gain}</span></div>
     ${rows}<p class="muted-text small">${d.skillNote}</p></section>`;
+}
+
+/** "10%" should come true one time in ten: forecasts of past years against what happened. */
+function reliabilitySection(ctx: ViewContext, tm: TimeMachineFile | undefined) {
+  const ru = ctx.lang === 'ru', [lo, hi] = tm?.periods.validation ?? [0, 0];
+  const panels = Object.entries(tm?.types ?? {}).flatMap(([key, t]) => Object.entries(t.periods.validation ?? {}).map(([state, s]) => {
+    const name = (NAMES[key] ?? [key, key])[ru ? 0 : 1], st = (STATES[state] ?? ['', ''])[ru ? 0 : 1];
+    return { title: st ? `${name}: ${st}` : name, groups: s.calibration ?? [], n: s.n };
+  })).filter((p) => p.groups.length > 2 && p.n >= 100);
+  if (!panels.length) return '';
+  const pct = (p: number) => pc(p, ctx.lang, p > 0 && p < 0.095 ? 1 : 0);
+  const words = {
+    across: ru ? 'что обещал прогноз' : 'what was forecast', up: ru ? 'как часто случалось' : 'how often it happened',
+    more: ru ? 'случалось чаще' : 'happened more often', less: ru ? 'случалось реже' : 'happened less often', perfect: '',
+    point: (g: { forecast: number; observed: number; n: number }, low: string, high: string) => (ru ? `Обещано в среднем ${pct(g.forecast)}|Случилось ${pct(g.observed)}|Случайный разброс ${low} – ${high}, прогнозов: ${g.n}` : `Forecast on average ${pct(g.forecast)}|Happened ${pct(g.observed)}|Range by chance ${low} – ${high}, forecasts: ${g.n}`),
+    mean: (f: string, o: string, n: number) => (ru ? `в среднем обещано ${f}, случилось ${o}; прогнозов: ${n}` : `on average ${f} forecast, ${o} happened; ${n} forecasts`),
+    table: ru ? 'Числа таблицей' : 'Figures as a table', columns: (ru ? ['Обещано', 'Случилось', 'Разброс 95%', 'Прогнозов'] : ['Forecast', 'Happened', '95% range', 'Forecasts']) as [string, string, string, string], pct,
+  };
+  return `<section class="card acc-reliability" aria-labelledby="rel-h"><h2 id="rel-h">${ru ? 'Сбывается ли «10%» в одном случае из десяти' : 'Does "10%" come true one time in ten'}</h2>
+    <p class="muted-text">${ru ? `Прогнозы на ${lo}–${hi} годы собраны в группы от самых низких к самым высоким. Точка на пунктире — прогноз сдержал слово; выше — событие случалось чаще, чем обещано, ниже — реже. Черта у точки — разброс, который даёт случай (95%), стрелка — он уходит за край шкалы. Шкалы у графиков разные: они подогнаны под частоту события.` : `Forecasts for ${lo}–${hi} are sorted into groups from the lowest to the highest. A point on the dashed line kept its word; above it the event happened more often than forecast, below it less often. The bar shows the spread that chance alone gives (95%), an arrow that it goes on beyond the scale. The scales differ: each fits how common the event is.`}</p>
+    <div class="gi-panels">${panels.map((p) => reliabilityPanel(p, words)).join('')}</div>
+    <p class="muted-text small">${ru ? 'Это проверка на прошлом. Живые прогнозы сайта накопят столько случаев только через годы.' : 'This is a check on the past. The live forecasts of the site will take years to collect as many cases.'}</p></section>`;
 }
 
 function promiseCard(ctx: ViewContext, tm: TimeMachineFile | undefined) {

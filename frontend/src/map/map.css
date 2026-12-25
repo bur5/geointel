@@ -1,0 +1,143 @@
+/* World map. Colours come from the theme's own variables (--d1…--d5, --r-…, --land, --ink…), so the
+   map looks at home in any design. The few --map-… variables below are defaults: whatever a design
+   sets in its own :root wins (:where() weighs nothing). */
+:where(:root) {
+  --map-water: var(--water, var(--well, var(--sea, var(--tint, #eaf0f2))));
+  --map-border: rgb(16 24 32 / .62);
+  --map-coast: rgb(16 24 32 / .42);
+  --map-line: .55;                       /* width of a border, px */
+  --map-off: color-mix(in srgb, var(--land) 62%, var(--map-water));
+  --map-pick: var(--ink);
+  --map-case: var(--gi-card);
+  --map-card: var(--gi-card);
+  --map-pad: 18px;                       /* room at the sides of the lines under the map; 0 where the map is not in a card */
+}
+:where(:root[data-theme="dark"], :root[data-theme="newyear"]) {
+  --map-border: rgb(4 8 14 / .9);
+  --map-coast: rgb(255 255 255 / .16);
+  --map-line: .7;
+}
+@media (max-resolution: 1.4dppx) { :where(:root) { --map-line: .75; } }
+@media (max-width: 760px) { :where(:root) { --map-pad: 14px; } }
+
+.map-stage { background: var(--map-water); overflow: hidden; }
+.map-stage > .gi-map { cursor: default; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; overflow: hidden; }
+.map-stage > .gi-map.is-zoomed { cursor: grab; }
+.map-stage > .gi-map.is-over { cursor: pointer; }
+.map-stage > .gi-map.is-dragging { cursor: grabbing; }
+.map-stage > .gi-map:focus { outline: none; }
+.map-stage > .gi-map:focus-visible { outline: 2px solid var(--gi-accent); outline-offset: -3px; }
+
+/* Countries: fill only; every border is drawn once, as a line of its own on top. */
+.gi-map path.country, .gi-map path.country:hover, .gi-map path.country.selected, .gi-map path.country.changed { stroke: none; }
+.gi-map .country { transition: fill .18s ease; }
+.gi-map .country.is-off { fill: var(--map-off); }
+.gi-shared, .gi-map pattern .country { stroke: none; }
+.gi-top, .gi-names { pointer-events: none; }
+.gi-coast, .gi-border, .gi-disputed, .gi-disputed-case, .gi-case, .gi-hover, .gi-picked, .gi-changed path { fill: none; stroke-linejoin: round; }
+.gi-coast { stroke: var(--map-coast); stroke-width: calc(var(--map-line) * 1em); }
+.gi-border { stroke: var(--map-border); stroke-width: calc(var(--map-line) * 1em); }
+.gi-disputed-case { stroke: var(--map-case); stroke-width: 1.5em; stroke-opacity: .85; }
+.gi-disputed { stroke: var(--map-pick); stroke-width: .9em; stroke-dasharray: 2.6em 2em; }
+.gi-changed path { stroke: var(--gi-new); stroke-width: 1.7em; }
+.gi-case { stroke: var(--map-case); stroke-width: 3em; stroke-opacity: .9; }
+.gi-hover { stroke: var(--map-pick); stroke-width: 1.3em; }
+.gi-picked { stroke: var(--map-pick); stroke-width: 1.5em; }
+.gi-map .gi-dot, .gi-map .gi-dot:hover { stroke: var(--map-pick); stroke-width: .9em; stroke-opacity: .72; vector-effect: none; }
+.hatch-line, .nodata-line { fill: none; }
+
+/* Names: ink chosen for the colour underneath, halo in that same colour. */
+.gi-name { font-weight: 500; text-anchor: middle; paint-order: stroke; stroke: var(--map-water); stroke-width: 2.6px; stroke-linejoin: round; fill: var(--ink); opacity: 0; transition: opacity .16s ease; letter-spacing: .005em; }
+.gi-name.is-shown { opacity: 1; }
+.gi-name.is-shown.is-off { opacity: .28; }
+.gi-caption { font-style: italic; font-weight: 400; stroke: var(--map-case); stroke-width: 3px; fill: var(--ink-2, var(--ink)); }
+
+/* Card beside the pointer, or at the bottom of the map after a tap */
+.tooltip.gi-tip {
+  left: 0; top: 0; z-index: 3; width: max-content; max-width: min(320px, calc(100% - 8px)); padding: 12px 14px; display: grid; gap: 10px;
+  background: var(--map-card); color: var(--ink); border: 1px solid var(--line-strong, var(--line)); border-radius: var(--gi-radius-pop); font-size: 13px; line-height: 1.4;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 10px 28px rgb(0 0 0 / .16);
+}
+.gi-tip.is-docked { inset: auto 8px 8px 8px; width: auto; max-width: none; pointer-events: auto; padding-right: 48px; }
+.gi-tip-head { display: flex; align-items: center; gap: 10px; }
+.gi-tip-title { display: grid; }
+.gi-tip-title strong { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.gi-tip-title span { color: var(--ink-2, var(--muted)); }
+.gi-tip-chance { display: grid; gap: 6px; min-width: 220px; }
+.gi-tip-value { display: flex; align-items: baseline; gap: 8px; }
+.gi-tip-value b { font-size: 20px; font-weight: 600; line-height: 1.1; }
+.gi-tip-value span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.gi-tip-key { color: var(--muted); font-size: 12px; }
+.gi-tip-key::before { content: ""; display: inline-block; margin-right: 6px; border: 4px solid transparent; border-top: 0; border-bottom: 6px solid var(--muted); }
+.gi-tip-facts { margin: 0; display: grid; gap: 1px; }
+.gi-tip-facts dt { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.gi-tip-facts dt:first-child { margin-top: 0; }
+.gi-tip-facts dd { margin: 0; }
+.gi-tip-facts .is-up::before, .gi-tip-facts .is-down::before { content: ""; display: inline-block; width: 0; height: 0; margin-right: 6px; border: 4.5px solid transparent; }
+.gi-tip-facts .is-up::before { border-bottom: 7px solid var(--gi-worse); border-top: 0; }
+.gi-tip-facts .is-down::before { border-top: 7px solid var(--gi-better); border-bottom: 0; }
+.gi-tip-close { position: absolute; top: 4px; right: 4px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink-2, var(--ink)); }
+.gi-tip-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.gi-tip-open { justify-self: start; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--gi-radius); background: none; color: var(--ink); font-weight: 500; }
+
+.map-stage .map-controls button:disabled { color: var(--line-strong); cursor: default; background: none; }
+
+/* Regions of one country: the same thin borders, a gap in the data hatched */
+.regional-map .region { stroke: var(--map-border); stroke-width: .7; stroke-linejoin: round; }
+.regional-map .region:hover { stroke: var(--map-pick); stroke-width: 1.8; }
+.region.nodata { fill: url(#rnodata); opacity: 1; }
+.country-map, .country-map svg, .regional-map svg { background: var(--map-water); }
+.cm-land { stroke: var(--map-coast); } .cm-target { stroke-width: 1; }
+
+/* A gap in the data looks the same in every legend as on the map */
+.legend-key i.swatch-none { background: var(--hatch-none); }
+
+/* Legend steps are switches: the pressed ones stay coloured on the map */
+.gi-step { display: inherit; grid-template: inherit; align-items: inherit; align-content: start; gap: inherit; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gi-step i { transition: opacity .15s ease; }
+.gi-step:hover i, .gi-step[aria-pressed="true"] i { outline: 1.5px solid var(--ink); outline-offset: 1.5px; }
+.gi-legend.is-filtered .gi-step[aria-pressed="false"]:not(:hover) i { opacity: .35; }
+.gi-legend.is-filtered .gi-step[aria-pressed="true"] { font-weight: 600; }
+.danger-legend.gi-legend { column-gap: 3px; }
+.danger-legend.gi-legend li { padding-right: 10px; }
+.danger-legend.gi-legend i { margin-right: -10px; }
+.danger-legend .gi-step { display: grid; gap: 5px; }
+.gi-legend-all { justify-self: start; min-height: 36px; margin: 0 var(--map-pad) 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--gi-radius); background: none; color: var(--ink); font-size: 13px; }
+.gi-legend-all:hover { background: var(--gi-hover); }
+.gi-borders { margin: 0; padding: 0 var(--map-pad) 12px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+/* The map as a table */
+.gi-table { border-top: 1px solid var(--line); }
+.gi-table > summary { min-height: 44px; padding: 0 var(--map-pad); display: flex; align-items: center; font-size: 13.5px; }
+.gi-table-wrap { contain: inline-size; max-height: 420px; overflow: auto; border-top: 1px solid var(--line); } /* its width never stretches the page */
+.gi-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.gi-table th, .gi-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.gi-table th:first-child { padding-left: var(--map-pad); font-weight: 500; }
+.gi-table thead th { position: sticky; top: 0; border-top: 0; background: var(--map-card); color: var(--muted); font-weight: 400; font-size: 12.5px; }
+.gi-table .danger-tile { width: 22px; height: 20px; margin-right: 4px; font-size: 12px; }
+
+@media (max-width: 760px) {
+  /* Phones: the card opens under the map and its buttons, so the map itself stays in sight. */
+  .map-stage { display: flex; flex-direction: column; }
+  .map-stage > .gi-map { aspect-ratio: 1.7; flex: none; }
+  .gi-picked { stroke-width: 1.1em; } .gi-case { stroke-width: 2.3em; }
+  .map-stage > .map-controls { order: 1; }
+  .gi-tip.is-docked { position: relative; inset: auto; order: 2; margin: 8px; box-shadow: none; }
+  .gi-table th:first-child { min-width: 120px; }
+}
+@media (prefers-reduced-motion: reduce) { .gi-map .country, .gi-name, .gi-step i { transition: none; } }
+/* Paper: light steps far enough apart to survive a black-and-white printer */
+@media print {
+  .map-card, .map-stage, .danger-legend, .danger-tile, .danger-badge, .sw-d1, .sw-d2, .sw-d3, .sw-d4, .sw-d5 {
+    --d1: #f4f8f4; --d2: #ebc05a; --d3: #d2752a; --d4: #a32a20; --d5: #470d19; --d1-ink: #14181f; --d2-ink: #14181f; --d3-ink: #14181f; --d4-ink: #fff; --d5-ink: #fff;
+    --r-minimal: #f1f4f6; --r-low: #ebc05a; --r-elevated: #d2752a; --r-high: #a32a20; --r-critical: #470d19;
+    --map-water: #fff; --map-border: #14181f; --map-coast: #14181f; --land: #fff; --map-case: #fff; --map-pick: #14181f; --line-strong: #8a929b;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  .map-stage .map-controls, .gi-tip, .gi-legend-all, .gi-table:not([open]) { display: none; }
+  .gi-table-wrap { max-height: none; overflow: visible; }
+}
+@media (forced-colors: active) {
+  .gi-map .country { forced-color-adjust: none; }
+  .gi-border, .gi-coast { stroke: CanvasText; }
+}

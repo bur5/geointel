@@ -114,7 +114,6 @@ a.mfa:hover span { text-decoration: underline; text-underline-offset: .2em; }
 .ev-row + .ev-lower, .ev-wide > .ev-groups + p { padding-top: 14px; } .ev-lower { border-top: 1px solid var(--line); font-size: .9375rem; color: var(--ink-2); }
 .ev-title { font-size: 1.0625rem; }
 .ev-p { font-family: var(--serif); font-weight: 600; font-size: 2.125rem; line-height: 1; letter-spacing: -.01em; font-variant-numeric: lining-nums tabular-nums; }
-.ev-bar .bar { height: 10px; }
 .ev-hidden { font-size: .9375rem; color: var(--muted); } .ev-span { grid-column: 2 / -1; }
 .ev-warn { grid-column: 1 / -1; font-size: .875rem; color: var(--muted); } .ev-warn a { color: inherit; }
 .ev-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 clamp(28px, 3vw, 60px); border-bottom: 1px solid var(--line); }

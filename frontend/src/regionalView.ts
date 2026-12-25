@@ -3,7 +3,7 @@
 import { geoArea, geoMercator, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, MultiPolygon } from 'geojson';
 import type { Lang } from './data';
-import { dangerBadge, dangerTile } from './danger';
+import { dangerBadge, dangerName, dangerTile } from './danger';
 import { hazardName, ruNumbers } from './plain';
 
 export interface RegionRow {
@@ -42,6 +42,7 @@ const T = {
   ru: {
     title: 'По регионам',
     lead: 'Опасность редко одинакова по всей стране. Карта показывает текущий уровень по регионам; ниже — где чаще всего случаются стихийные бедствия.',
+    noData: 'нет данных',
     most: (lvl: string) => `Большинство населения живёт в регионах с уровнем ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Выше всего — ${names}: ${lvl}${share ? ` (${share} населения)` : ''}.`,
     even: 'Сейчас уровень по регионам одинаковый.',
@@ -68,6 +69,7 @@ const T = {
   en: {
     title: 'By region',
     lead: 'Danger is rarely the same across a country. The map shows the current level by region; below, where natural hazards strike most often.',
+    noData: 'no data',
     most: (lvl: string) => `Most of the population lives in regions at ${lvl}.`,
     worst: (lvl: string, names: string, share: string) => `Highest in ${names}: ${lvl}${share ? ` (${share} of the population)` : ''}.`,
     even: 'The level is currently the same across regions.',
@@ -152,13 +154,13 @@ export async function fillRegional(
     const collection = { type: 'FeatureCollection', features } as FeatureCollection<MultiPolygon>;
     const projection = geoMercator().fitExtent([[8, 8], [592, 372]], collection);
     const path = geoPath(projection);
-    svg.innerHTML = `<defs><pattern id="rhatch5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="rh-bg" width="6" height="6"/><line class="rh-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern></defs>` + features.map((f) => {
+    svg.innerHTML = `<defs><pattern id="rhatch5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="rh-bg" width="6" height="6"/><line class="rh-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2"/></pattern>
+      <pattern id="rnodata" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="nodata-bg" width="6" height="6"/><line class="nodata-line" x1="0" y1="0" x2="0" y2="6" stroke-width="1.4"/></pattern></defs>` + features.map((f) => {
       const row = byCode.get(String(f.properties?.code ?? ''));
       // A region without a data row is "no data", never level 1 (audit L4).
-      if (!row) return `<path class="region nodata" d="${path(f) ?? ''}"><title>${esc(String(f.properties?.name ?? ''))}: —</title></path>`;
+      if (!row) return `<path class="region nodata" d="${path(f) ?? ''}" data-gi-tip="${esc(`${f.properties?.name ?? '—'}|${t.noData}`)}"/>`;
       const level = row.level;
-      const label = `${name(row)}: ${level}`;
-      return `<path class="region d-${level}" d="${path(f) ?? ''}"><title>${esc(label)}</title></path>`;
+      return `<path class="region d-${level}" d="${path(f) ?? ''}" data-gi-tip="${esc(`${name(row)}|${level} — ${dangerName(level, lang)}`)}"/>`;
     }).join('');
   }
 }

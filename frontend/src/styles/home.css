@@ -39,16 +39,11 @@
 .atlas-notes p { max-width: 104ch; font-size: .9375rem; color: var(--muted); }
 
 .map-stage { position: relative; }
-.map-stage > svg { display: block; width: 100%; aspect-ratio: 900 / 440; touch-action: pan-y; cursor: grab; }
-.map-stage > svg:active { cursor: grabbing; }
-.graticule { fill: none; stroke: var(--graticule); stroke-width: .8; vector-effect: non-scaling-stroke; pointer-events: none; }
-.country { fill: var(--land); stroke: var(--land-line); stroke-width: .7; vector-effect: non-scaling-stroke; cursor: pointer; }
+.map-stage > svg { display: block; width: 100%; aspect-ratio: 900 / 440; } /* the map itself: map/map.css */
+.country { fill: var(--land); }
 .country.minimal { fill: var(--r-minimal); } .country.low { fill: var(--r-low); } .country.elevated { fill: var(--r-elevated); } .country.high { fill: var(--r-high); } .country.critical { fill: var(--r-critical); }
 .country.d-1, .country.v-low { fill: var(--d1); } .country.d-2, .country.v-elevated { fill: var(--d2); } .country.d-3, .country.v-high { fill: var(--d3); } .country.d-4, .country.v-critical { fill: var(--d4); } .country.d-5 { fill: var(--d5); }
 .country.active { fill: url(#hatch); } .country.nodata { fill: url(#nodata); } .country.dimmed { fill: var(--tint-2); }
-.country.changed { stroke: var(--ink); stroke-width: 1.15; }
-.country:hover { stroke: var(--ink); stroke-width: 1.5; }
-.country.selected { stroke: var(--ink); stroke-width: 2.6; }
 .hatch-bg { fill: var(--r-active); } .hatch-line { stroke: var(--paper); stroke-opacity: .65; }
 .nodata-bg { fill: var(--paper); } .nodata-line { stroke: var(--line-strong); }
 .tooltip { position: absolute; z-index: 3; max-width: min(420px, 90%); padding: 9px 13px; pointer-events: none; background: var(--ink); color: var(--paper); font-size: .9375rem; line-height: 1.4; }
@@ -82,7 +77,9 @@
 .levels tbody, .levels tfoot { border-top: 1.5px solid var(--ink); }
 .levels th, .levels td { padding: 6px 0; border-top: 1px solid var(--line); font-weight: 400; text-align: left; vertical-align: middle; }
 .levels tr:first-child > * { border-top: 0; }
-.levels th > span { display: flex; align-items: center; gap: 9px; white-space: nowrap; } .levels th b { min-width: .65em; }
+.levels th > .gi-step { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.map-stage.is-zoomed ~ .levels table { background: var(--paper); outline: 14px solid var(--paper); } /* the map has slid under the table */
+ .levels th b { min-width: .65em; }
 .levels i { display: inline-block; flex: none; width: 16px; height: 16px; }
 .levels td { position: relative; width: 38%; font-family: var(--serif); font-weight: 600; font-size: 1.1875rem; line-height: 1.2; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 .levels tfoot th { font-weight: 600; } .levels tfoot { border-bottom: 4px double var(--ink); }
@@ -198,7 +195,6 @@
   .hero h1 { font-size: 1rem; } .hero .updated-line { order: 3; }
   .hero-line { display: contents; }
   .level-changes li { grid-template-columns: minmax(0, 1fr) auto 107px; gap: 10px; }
-  .country.changed { stroke-width: .6; } .country.selected { stroke-width: 1.4; }
   .atlas-bar { padding-top: 14px; }
   .lens-switch > span { display: none; }
   .atlas-bar .segmented { overflow: visible; }

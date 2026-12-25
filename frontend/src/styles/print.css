@@ -5,7 +5,7 @@
 @media print {
   :root, :root[data-theme] {
     color-scheme: light; --paper: #fff; --tint: #f2f5f4; --tint-2: #e0e7e5; --ink: #0f1c24; --ink-2: #33414a; --muted: #55626b; --line: #cfd7d6; --line-strong: #7f8e94; --accent: #0f1c24;
-    --land: #dce3e2; --land-line: #fff; --graticule: #e3e9e8; --up: #a8231c; --down: #1d6b48; --good: #2c7d57; --unclear: #7f8e94;
+    --land: #dce3e2; --land-line: #fff; --up: #a8231c; --down: #1d6b48; --good: #2c7d57; --unclear: #7f8e94;
     --d1: #c3d8cf; --d1-ink: #0f1c24; --d2: #efc046; --d2-ink: #0f1c24; --d3: #de7625; --d3-ink: #0f1c24; --d4: #b3231d; --d4-ink: #fff; --d5: #560f1c; --d5-ink: #fff; --d5-stripe: #a83a4a;
     --c1: #c3d8cf; --c1-ink: #0f1c24; --c2: #efc046; --c2-ink: #0f1c24; --c3: #de7625; --c3-ink: #0f1c24; --c4: #b3231d; --c4-ink: #fff;
     --r-minimal: #cfd9d8; --r-low: #ead7a4; --r-elevated: #e2a052; --r-high: #cc5530; --r-critical: #9b1c22; --r-active: #8f1d22;
@@ -41,7 +41,7 @@
   .regional-grid, .scenario-cols, .explorer { grid-template-columns: 1fr 1fr; gap: 6mm 8mm; } .signals-layout, .hazard-layout, .links-layout { display: block; } :is(.signals-layout, .hazard-layout) > * + * { margin-top: 6mm; }
   .country-map { position: static; max-width: 110mm; } .hazard-cards { grid-template-columns: 1fr 1fr; gap: 6mm 8mm; } .link-list { columns: 2; column-gap: 8mm; }
   .ev-cards, .regional-hazards, .ctx-grid, .sc-cards, .lenses, .roles { grid-template-columns: repeat(auto-fit, minmax(52mm, 1fr)); gap: 6mm; } .ctx .big { font-size: 17pt; } .sc-card h3, .hazard-head h3 { font-size: 12pt; }
-  .ev-row { grid-template-columns: 4fr 1.1fr 3.4fr 3.4fr; gap: 2mm 5mm; padding: 2.4mm 0; } .ev-p { font-size: 14pt; } .ev-bar .bar { height: 2.2mm; }
+  .ev-row { grid-template-columns: 4fr 1.1fr 3.4fr 3.4fr; gap: 2mm 5mm; padding: 2.4mm 0; } .ev-p { font-size: 14pt; }
   .hazard-cols { grid-template-columns: 1fr; } .season { height: 18mm; }
   .risk-cols, .risk-block { grid-template-columns: 56mm minmax(0, 1fr); gap: 0 4mm; } .risk-cols-h span, .horizon-grid > div, .risk-same { padding: 2.4mm; } .risk-head { padding: 2.4mm 0; } .value-lg .num { font-size: 13pt; } .group-title { font-size: 12pt; } .risk-notes details { display: block; margin: 0; }
   .source-list { columns: 3; font-size: 8pt; } .chips { gap: 0 4mm; }
