@@ -9,6 +9,7 @@
   --map-pick: var(--ink);
   --map-case: var(--gi-card);
   --map-card: var(--gi-card);
+  --map-pad: 18px;                       /* room at the sides of the lines under the map; 0 where the map is not in a card */
 }
 :root[data-theme="dark"], :root[data-theme="newyear"] {
   --map-border: rgb(4 8 14 / .9);
@@ -16,6 +17,7 @@
   --map-line: .7;
 }
 @media (max-resolution: 1.4dppx) { :root { --map-line: .75; } }
+@media (max-width: 760px) { :root { --map-pad: 14px; } }
 
 .map-stage { background: var(--map-water); overflow: hidden; }
 .map-stage > .gi-map { cursor: default; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; overflow: hidden; }
@@ -99,17 +101,17 @@
 .danger-legend.gi-legend li { padding-right: 10px; }
 .danger-legend.gi-legend i { margin-right: -10px; }
 .danger-legend .gi-step { display: grid; gap: 5px; }
-.gi-legend-all { justify-self: start; min-height: 36px; margin: 0 18px 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--ink); font-size: 13px; }
+.gi-legend-all { justify-self: start; min-height: 36px; margin: 0 var(--map-pad) 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--ink); font-size: 13px; }
 .gi-legend-all:hover { background: var(--gi-hover); }
-.gi-borders { margin: 0; padding: 0 18px 12px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.gi-borders { margin: 0; padding: 0 var(--map-pad) 12px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 
 /* The map as a table */
 .gi-table { border-top: 1px solid var(--line); }
-.gi-table > summary { min-height: 44px; padding: 0 18px; display: flex; align-items: center; font-size: 13.5px; }
+.gi-table > summary { min-height: 44px; padding: 0 var(--map-pad); display: flex; align-items: center; font-size: 13.5px; }
 .gi-table-wrap { contain: inline-size; max-height: 420px; overflow: auto; border-top: 1px solid var(--line); } /* its width never stretches the page */
 .gi-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .gi-table th, .gi-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
-.gi-table th:first-child { padding-left: 18px; font-weight: 500; }
+.gi-table th:first-child { padding-left: var(--map-pad); font-weight: 500; }
 .gi-table thead th { position: sticky; top: 0; border-top: 0; background: var(--map-card); color: var(--muted); font-weight: 400; font-size: 12.5px; }
 .gi-table .danger-tile { width: 22px; height: 20px; margin-right: 4px; font-size: 12px; border-radius: 4px; }
 
@@ -120,8 +122,7 @@
   .gi-picked { stroke-width: 1.1em; } .gi-case { stroke-width: 2.3em; }
   .map-stage > .map-controls { order: 1; }
   .gi-tip.is-docked { position: relative; inset: auto; order: 2; margin: 8px; box-shadow: none; }
-  .gi-table th:first-child { padding-left: 14px; min-width: 120px; }
-  .gi-borders { padding: 0 14px 12px; }
+  .gi-table th:first-child { min-width: 120px; }
 }
 @media (prefers-reduced-motion: reduce) { .gi-map .country, .gi-name, .gi-step i { transition: none; } }
 /* Paper: light steps far enough apart to survive a black-and-white printer */

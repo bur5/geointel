@@ -65,7 +65,7 @@
 .card.gi-history-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; }
 .gi-history-card > div { display: grid; gap: 6px; }
 .gi-history-card .gi-history { flex: 0 1 420px; min-width: 240px; }
-.ev-row.gi-ev-axis { padding: 4px 0; border-top: 0; }
+.ev-row.gi-ev-axis { min-height: 0; padding: 4px 0; border-top: 0; }
 .ev-row.gi-ev-axis + .ev-row { border-top: 1px solid var(--line); }
 .gi-chart-tip { position: fixed; left: 0; top: 0; z-index: 60; max-width: 280px; padding: 8px 10px; display: grid; gap: 1px; pointer-events: none; background: var(--gi-card); color: var(--ink-2, var(--ink)); border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
 .gi-chart-tip b { color: var(--ink); font-weight: 600; }
@@ -82,7 +82,7 @@
 .gi-compare td > span:last-child { color: var(--ink-2, var(--ink)); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Before and after */
-.gi-change { --way: var(--muted); position: relative; display: block; height: 14px; margin-top: 6px; background: linear-gradient(var(--line-strong), var(--line-strong)) 0 50% / 100% 1px no-repeat; }
+.gi-change { --way: var(--muted); position: relative; display: block; grid-column: 1 / -1; height: 14px; margin-top: 6px; background: linear-gradient(var(--line-strong), var(--line-strong)) 0 50% / 100% 1px no-repeat; }
 .gi-change.is-worse { --way: var(--gi-worse); } .gi-change.is-better { --way: var(--gi-better); }
 .gi-change i { position: absolute; top: 50%; }
 .gi-reach { height: 8px; margin-top: -4px; background: var(--line); }
