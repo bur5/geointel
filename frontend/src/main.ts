@@ -1781,6 +1781,14 @@ function drawExtraMaps() {
   const place = (key: string, fallback: string) => { const iso = isoAt(key); return `<b>${escape(iso ? nameOf(iso) : fallback)}</b>${!iso && DISPUTED.has(key) ? `<span>${noEstimate(key)}</span>` : ''}`; };
   const mapName = (iso: string) => MAP_NAMES[lang][iso] ?? nameOf(iso);
   const select = (key: string) => { const iso = isoAt(key); if (iso) location.hash = `#country/${iso}`; return !!iso; };
+  for (const map of root.querySelectorAll<HTMLElement>('#scenario-map, #signals-map, #migration-map')) {
+    const box = map.parentElement!;
+    if (box.querySelector('.borders-note')) continue;
+    const note = document.createElement('p');
+    note.className = 'muted-text small borders-note';
+    note.textContent = bordersNote();
+    (box.querySelector('.legend') ?? map).after(note);
+  }
   const scenarioMap = root.querySelector<HTMLElement>('#scenario-map');
   const scenario = shownScenarios(scenariosData).find((s) => s.key === currentScenario) ?? shownScenarios(scenariosData)[0];
   if (scenarioMap && scenario) {
@@ -1813,7 +1821,7 @@ function drawExtraMaps() {
     const per = (key: string) => linksData?.countries[isoAt(key)]?.migration?.[migMode === 'hosted' ? 'hosted_per_1000' : 'abroad_per_1000'];
     pageMaps.push(drawMap(migrationMap, {
       lang,
-      classOf: (key) => migrationClass(per(key)),
+      classOf: (key) => (per(key) === undefined && isoAt(key) ? 'nodata' : migrationClass(per(key))),
       tipOf: (key, name) => { const v = per(key); return !isoAt(key) && DISPUTED.has(key) ? place(key, name) : `${place(key, name)}<span>${escape(v === undefined ? vt(lang).migNoData : vt(lang).perThousand(v.toFixed(1).replace('.', lang === 'ru' ? ',' : '.')))}</span>`; },
       nameOf: (key) => ((per(key) ?? 0) >= 5 ? mapName(isoAt(key)) : ''),
       rankOf: (key) => { const v = per(key) ?? 0; return v >= 50 ? 4 : v >= 20 ? 3 : v >= 5 ? 2 : 0; },
@@ -2024,7 +2032,12 @@ function ensureData(page: Page) {
   for (const item of DATA) {
     if (item.started || !item.pages.includes(page)) continue;
     item.started = true;
-    void item.load().then((data) => { (item.set as (d: unknown) => void)(data); if (item.pages.includes(currentPage())) render(); });
+    void item.load().then((data) => {
+      (item.set as (d: unknown) => void)(data);
+      // The plain map shows only the danger levels: hazards and scenarios matter once a country or an advice layer is open.
+      const unused = currentPage() === 'overview' && item.load !== loadSignals && !openIso() && eventType !== 'view_travel' && eventType !== 'view_business';
+      if (item.pages.includes(currentPage()) && !unused) render();
+    });
   }
 }
 

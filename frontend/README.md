@@ -27,3 +27,12 @@ npm test   # serves the dev server with a fixture snapshot
 ```
 
 Boundaries: Natural Earth via World Atlas.
+
+## Map and charts
+
+- `src/map.ts` draws the world; the outlines come from `src/map/geo.ts`. `node scripts/build-map.mjs` rebuilds them (only
+  when `world-atlas` or the list of disputed territories changes).
+- `src/charts/` does not know the design: colours come from CSS variables, sizes from `src/styles/charts.css`.
+- `tests/colors.spec.ts` checks the risk colours the page really uses. Run it after any change of the palette.
+- `node scripts/level-history.mjs` makes the data for the level line on a country page. The publishing workflow does not
+  run it yet, so the line is hidden on the live site.

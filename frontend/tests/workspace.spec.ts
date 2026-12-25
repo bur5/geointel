@@ -123,6 +123,48 @@ test('names on the map: with the level, and still there when most of the country
   await expect(page.locator('#scenario-map .labels')).toContainText('Россия');
 });
 
+test('Crimea: its own shape in the colours of both sides, dashed borders, no estimate, and a note', async ({ page }) => {
+  await serve(page); // Ukraine 4, Russia 3
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview/UKR');
+  await expect(panel(page).locator('h2')).toHaveText('Украина');
+  const crimea = page.locator('#map [data-country="name:Crimea"]');
+  await expect(crimea).toHaveCount(1);
+  expect(await crimea.evaluate((el) => getComputedStyle(el).fill)).toContain('#shared-Crimea');
+  await expect(page.locator('#shared-Crimea rect').nth(0)).toHaveClass(/\bd-4\b/);
+  await expect(page.locator('#shared-Crimea rect').nth(1)).toHaveClass(/\bd-3\b/);
+  expect((await page.locator('#map .disputed').getAttribute('d'))!.length).toBeGreaterThan(100);
+  await expect(page.locator('.ws-dock')).toContainText('это не позиция GeoIntel');
+  // A tap explains it and does not leave the country that is open.
+  const at = (await crimea.boundingBox())!;
+  await crimea.dispatchEvent('click', { clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 });
+  await expect(page.locator('#map .tooltip')).toContainText('Крым');
+  await expect(page.locator('#map .tooltip')).toContainText('Статус оспаривается, отдельной оценки нет');
+  await expect(page).toHaveURL(/#overview\/UKR$/);
+  // The same on a scenario map, in the colours of the roles.
+  await page.goto('/#scenarios/russia_nato');
+  await expect(page.locator('#shared-Crimea rect').nth(1)).toHaveClass(/role-party/);
+  await expect(page.locator('.scenario-figure .borders-note')).toContainText('это не позиция GeoIntel');
+});
+
+test('the map as a table says the same as the tooltips, for every country', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(row(page, 'UKR')).toBeVisible();
+  const table = page.locator('#home-table');
+  await expect(table.locator('tbody tr')).toHaveCount(0); // costs nothing until it is opened
+  await table.locator('summary').click();
+  await expect(table.locator('tbody tr')).toHaveCount(8);
+  await expect(table.locator('tbody tr', { hasText: 'Судан' })).toContainText('4 — Очень высокий');
+  await expect(table.locator('tbody tr', { hasText: 'Косово' })).toContainText('Нет данных');
+  await page.locator('[data-picker-toggle]').click();
+  await page.locator('[data-pick="internal_armed_conflict"]').click();
+  await expect(table.locator('tbody tr', { hasText: 'Япония' })).toContainText(/\d+(,\d+)?% \(.+ – .+%\)/);
+  await table.getByRole('button', { name: 'Япония' }).click();
+  await expect(page).toHaveURL(/#overview\/JPN$/);
+});
+
 test('zoom buttons work after the tools have been redrawn', async ({ page }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
