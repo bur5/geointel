@@ -8,7 +8,7 @@ export interface CompareRow { title: string; href: string; current?: boolean; no
 
 /** A table whose cells are drawn: every row keeps its words and figures next to the drawing. */
 export function compareTable(rows: CompareRow[], head: { first: string; columns: string[]; label: string }): string {
-  return `<table class="gi-compare" aria-label="${esc(head.label)}"><thead><tr><th scope="col">${esc(head.first)}</th>${head.columns.map((c) => `<th scope="col">${esc(c)}${scaleTicks()}</th>`).join('')}</tr></thead><tbody>
+  return `<table class="gi-compare" aria-label="${esc(head.label)}"><thead><tr><th scope="col">${esc(head.first)}</th>${head.columns.map((c) => `<th scope="col"><span>${esc(c)}</span>${scaleTicks()}</th>`).join('')}</tr></thead><tbody>
     ${rows.map((r) => `<tr${r.current ? ' class="is-current"' : ''}><th scope="row"><a href="${esc(r.href)}"${r.current ? ' aria-current="true"' : ''}>${esc(r.title)}</a>${r.note ? `<small>${esc(r.note)}</small>` : ''}</th>
       ${r.cells.map((c, i) => `<td data-col="${esc(head.columns[i])}">${probabilityScale(c, { tone: c.tone })}<span>${esc(c.text)}</span></td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }

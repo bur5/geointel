@@ -106,7 +106,7 @@
 /* The map as a table */
 .gi-table { border-top: 1px solid var(--line); }
 .gi-table > summary { min-height: 44px; padding: 0 18px; display: flex; align-items: center; font-size: 13.5px; }
-.gi-table-wrap { max-height: 420px; overflow: auto; border-top: 1px solid var(--line); }
+.gi-table-wrap { contain: inline-size; max-height: 420px; overflow: auto; border-top: 1px solid var(--line); } /* its width never stretches the page */
 .gi-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .gi-table th, .gi-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
 .gi-table th:first-child { padding-left: 18px; font-weight: 500; }
@@ -116,7 +116,8 @@
 @media (max-width: 760px) {
   /* Phones: the card opens under the map and its buttons, so the map itself stays in sight. */
   .map-stage { display: flex; flex-direction: column; }
-  .map-stage > .gi-map { aspect-ratio: 1.55; flex: none; }
+  .map-stage > .gi-map { aspect-ratio: 1.7; flex: none; }
+  .gi-picked { stroke-width: 1.1em; } .gi-case { stroke-width: 2.3em; }
   .map-stage > .map-controls { order: 1; }
   .gi-tip.is-docked { position: relative; inset: auto; order: 2; margin: 8px; box-shadow: none; }
   .gi-table th:first-child { padding-left: 14px; min-width: 120px; }

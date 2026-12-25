@@ -29,7 +29,8 @@ const stepOf = (max: number) => STEPS[max] ?? max / 4;
 /** Figures under a scale, always whole per cents. */
 export function scaleTicks(max = 1) {
   const n = Math.round(max / stepOf(max));
-  return `<span class="gi-ticks" aria-hidden="true">${Array.from({ length: n + 1 }, (_, i) => `<i style="left:${at(i / n)}">${Math.round((i / n) * max * 100)}${i === n ? '%' : ''}</i>`).join('')}</span>`;
+  const side = (i: number) => i > 0 && i < n && i * 2 !== n; // steps aside when there is little room
+  return `<span class="gi-ticks" aria-hidden="true">${Array.from({ length: n + 1 }, (_, i) => `<i${side(i) ? ' class="gi-side"' : ''} style="left:${at(i / n)}">${Math.round((i / n) * max * 100)}${i === n ? '%' : ''}</i>`).join('')}</span>`;
 }
 
 export function probabilityScale(v: Range | undefined, o: ScaleOptions = {}): string {

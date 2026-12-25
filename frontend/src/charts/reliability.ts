@@ -32,11 +32,23 @@ export function reliabilityPanel(p: ReliabilityPanel, w: ReliabilityWords): stri
   const mean = (k: 'forecast' | 'observed') => p.groups.reduce((s, g) => s + g[k] * g.n, 0) / total;
   const points = p.groups.map((g, i) => {
     const [low, high] = wilson(g.observed, g.n);
-    return `<g class="gi-point" tabindex="${i ? -1 : 0}" role="img" aria-label="${esc(w.point(g, w.pct(low), w.pct(high)))}" data-gi-tip="${esc(w.point(g, w.pct(low), w.pct(high)))}"><path class="gi-spread" d="M${f(x(g.forecast))} ${f(y(high))}V${f(y(low))}"/><circle cx="${f(x(g.forecast))}" cy="${f(y(g.observed))}" r="4.5"/><circle class="gi-hit" cx="${f(x(g.forecast))}" cy="${f(y(g.observed))}" r="12"/></g>`;
+    return `<g class="gi-point" tabindex="${i ? -1 : 0}" role="img" aria-label="${esc(w.point(g, w.pct(low), w.pct(high)))}" data-gi-tip="${esc(w.point(g, w.pct(low), w.pct(high)))}"><path class="gi-spread" d="M${f(x(g.forecast))} ${f(y(high))}V${f(y(low))}${high > max ? `M${f(x(g.forecast) - 3)} ${T + 4}l3 -4l3 4` : ''}"/><circle cx="${f(x(g.forecast))}" cy="${f(y(g.observed))}" r="4.5"/><circle class="gi-hit" cx="${f(x(g.forecast))}" cy="${f(y(g.observed))}" r="12"/></g>`;
   }).join('');
+  // The two remarks stand where no point or spread crosses them.
+  const bars = p.groups.map((g) => { const [low, high] = wilson(g.observed, g.n); return [x(g.forecast), Math.min(y(high), y(g.observed) - 7), Math.max(y(low), y(g.observed) + 7)]; });
+  const clear = (from: number, step: number, base: number, wide: number) => {
+    for (let i = 0; i < 16; i++) {
+      const left = from + i * step;
+      if (left < L + 4 || left + wide > S - R - 2) break;
+      if (!bars.some(([bx, top, bottom]) => bx > left - 7 && bx < left + wide + 7 && top < base + 3 && bottom > base - 9)) return left;
+    }
+    return from;
+  };
+  const long = (text: string) => text.length * 5;
+  const moreAt = clear(L + 6, 8, T + 12, long(w.more)), lessAt = clear(S - R - 4 - long(w.less), -8, S - B - 7, long(w.less));
   return `<figure class="gi-reliability"><figcaption><b>${esc(p.title)}</b><span>${esc(w.mean(w.pct(mean('forecast')), w.pct(mean('observed')), total))}</span></figcaption>
     <svg viewBox="0 0 ${S} ${S}" role="group" aria-label="${esc(p.title)}">${grid}<path class="gi-perfect" d="M${x(0)} ${y(0)}L${x(max)} ${y(max)}"/>
-      <text class="gi-axis" x="2" y="10">${esc(w.up)}</text><text class="gi-zone" x="${L + 6}" y="${T + 12}">${esc(w.more)}</text><text class="gi-zone" x="${S - R - 4}" y="${S - B - 7}" text-anchor="end">${esc(w.less)}</text>
+      <text class="gi-axis" x="2" y="10">${esc(w.up)}</text><text class="gi-zone" x="${f(moreAt)}" y="${T + 12}">${esc(w.more)}</text><text class="gi-zone" x="${f(lessAt)}" y="${S - B - 7}">${esc(w.less)}</text>
       ${points}<text class="gi-axis" x="${(L + S - R) / 2}" y="${S - 4}" text-anchor="middle">${esc(w.across)}</text></svg>
     <details><summary>${esc(w.table)}</summary><table class="gi-figures"><thead><tr>${w.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${p.groups.map((g) => { const [low, high] = wilson(g.observed, g.n); return `<tr><td>${w.pct(g.forecast)}</td><td>${w.pct(g.observed)}</td><td>${w.pct(low)} – ${w.pct(high)}</td><td>${g.n}</td></tr>`; }).join('')}</tbody></table></details></figure>`;
 }

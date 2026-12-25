@@ -264,7 +264,7 @@ function mapTip(c: CountryEntry): MapTip | undefined {
   const v = risk.horizons[horizon], average = worldAverage(eventType, horizon);
   return { name, chance: { ...v, text: pct(v.p), range: `${pct(v.low)} – ${pct(v.high)}`, tone: risk.active ? 'active' : band(v.p),
     average: !risk.active && average ? { p: average, text: lang === 'ru' ? 'среднее по миру' : 'world average' } : undefined }, facts: [{ label: what, text: questionText(eventType, risk) },
-    ...(risk.active ? [{ text: t().ongoing.charAt(0).toUpperCase() + t().ongoing.slice(1) }] : []),
+    ...(risk.active && risk.question !== 'active_at_end' ? [{ text: t().ongoing.charAt(0).toUpperCase() + t().ongoing.slice(1) }] : []),
     { text: `${t().confidence}: ${confidenceText(risk.confidence)}` }] };
 }
 const relocBadge = (level: Level) =>
