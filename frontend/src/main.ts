@@ -718,8 +718,8 @@ function worldScale() {
     <ul class="danger-legend">
       ${levels.map((l) => {
         const text = signalsData ? h.count(count(l)) : '';
-        return `<li class="danger-${l}" style="--n:${signalsData ? count(l) : 1}"><button type="button" data-level-only="${l}" aria-pressed="${only === l}" aria-label="${l} ${escape(dangerName(l, lang))}: ${text || '…'}, ${h.showOnly}">
-          <span class="lg-num">${text ? `${text.split(' ')[0]} <small>${text.split(' ')[1]}</small>` : '…'}</span>${label(l)}</button></li>`;
+        return `<li class="danger-${l}" style="--n:${signalsData ? count(l) : 1}"><button type="button" data-level-only="${l}" aria-pressed="${only === l}">
+          <span class="lg-num">${text ? `${text.split(' ')[0]} <small>${text.split(' ')[1]}</small>` : '…'}</span>${label(l)}<span class="sr-only">, ${h.showOnly}</span></button></li>`;
       }).join('')}</ul>
     <ul class="legend-more"><li>${label(5)}<span class="lg-note">${signalsData ? h.onlyRegions(regions5) : ''}</span></li>
       <li><span class="lg-name"><i class="sw-none" aria-hidden="true"></i>${h.noData}</span><span class="lg-note">${h.noDataNote}</span></li></ul></section>`;
