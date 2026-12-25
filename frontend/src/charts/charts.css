@@ -11,6 +11,8 @@
   --gi-hover: var(--hover, var(--gi-soft));
   --gi-worse: var(--up, var(--bad, #b3261e));
   --gi-better: var(--down, var(--good, #1d6b48));
+  --gi-radius: var(--radius, var(--r, 6px));                  /* buttons and boxes */
+  --gi-radius-pop: var(--radius-pop, var(--gi-radius));       /* what opens on top */
 }
 .gi-scale { --tone: var(--unclear, #8794a0); position: relative; display: block; }
 .tone-minimal { --tone: var(--unclear, #8794a0); }
@@ -68,7 +70,7 @@
 .gi-history-card .gi-history { flex: 0 1 420px; min-width: 240px; }
 .ev-row.gi-ev-axis { min-height: 0; padding: 4px 0; border-top: 0; }
 .ev-row.gi-ev-axis + .ev-row { border-top: 1px solid var(--line); }
-.gi-chart-tip { position: fixed; left: 0; top: 0; z-index: 60; max-width: 280px; padding: 8px 10px; display: grid; gap: 1px; pointer-events: none; background: var(--gi-card); color: var(--ink-2, var(--ink)); border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+.gi-chart-tip { position: fixed; left: 0; top: 0; z-index: 60; max-width: 280px; padding: 8px 10px; display: grid; gap: 1px; pointer-events: none; background: var(--gi-card); color: var(--ink-2, var(--ink)); border: 1px solid var(--line-strong); border-radius: var(--gi-radius-pop); font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
 .gi-chart-tip b { color: var(--ink); font-weight: 600; }
 
 /* Scenarios on one scale */
@@ -122,14 +124,14 @@
 .gi-stages li b { justify-self: start; padding: 0 8px; border-radius: 999px; background: var(--c); color: var(--on); font-size: 12px; font-weight: 600; }
 .gi-tree { --rail: var(--muted); display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); align-items: center; gap: 0 28px; font-size: 14px; }
 .gi-tree ul { list-style: none; margin: 0; padding: 0; }
-.gi-root { padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 6px; font-weight: 600; line-height: 1.3; }
+.gi-root { padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--gi-radius); font-weight: 600; line-height: 1.3; }
 .gi-tree li { --w: 2px; position: relative; padding: 5px 0 5px 34px; }
 .gi-tree li.w-2 { --w: 5px; } .gi-tree li.w-3 { --w: 10px; }
 .gi-tree li::before { content: ""; position: absolute; left: -28px; width: 58px; top: 50%; height: var(--w); margin-top: calc(var(--w) / -2); background: var(--rail); opacity: .55; }
 .gi-tree li::after { content: ""; position: absolute; left: -29px; top: 0; bottom: 0; width: 1.5px; background: var(--rail); opacity: .55; }
 .gi-tree li:first-child::after { top: 50%; } .gi-tree li:last-child::after { bottom: 50%; } .gi-tree li:only-child::after { display: none; }
 .gi-tree > ul > li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); align-items: center; gap: 0 28px; }
-.gi-fork, .gi-leaf { position: relative; z-index: 1; display: grid; gap: 1px; padding: 7px 10px; background: var(--gi-card); border: 1px solid var(--line); border-radius: 6px; line-height: 1.35; }
+.gi-fork, .gi-leaf { position: relative; z-index: 1; display: grid; gap: 1px; padding: 7px 10px; background: var(--gi-card); border: 1px solid var(--line); border-radius: var(--gi-radius); line-height: 1.35; }
 .gi-fork b, .gi-leaf b { font-weight: 500; }
 .gi-fork span { color: var(--muted); font-size: 13px; }
 .gi-leaf { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; }
