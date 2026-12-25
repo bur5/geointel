@@ -258,7 +258,7 @@ export function trendChip(info: DangerInfo, lang: Lang) {
 // ------------------------------------------------------------------ country page pieces
 const W = {
   ru: {
-    model: 'Конфликт (модель GeoIntel)', visitors: 'Для приезжих (советы МИДов)', noData: 'нет данных',
+    model: 'Угрозы в стране (модель GeoIntel)', visitors: 'Для приезжих (советы МИДов)', noData: 'нет данных',
     whose: 'Оценка МИДов США, Великобритании, Канады и Германии для их собственных граждан. Для граждан других стран риски могут быть другими (например, риск задержания).',
     spread: (lo: number, hi: number) => `мнения МИДов: от ${lo} до ${hi}`,
     reasons: 'Причины по текстам МИДов',
@@ -277,7 +277,7 @@ const W = {
     regionChip: (names: string, l: number, share: string) => `В отдельных регионах до ${l}: ${names}${share ? ` (там живёт ${share} населения)` : ''}`,
   },
   en: {
-    model: 'Conflict (GeoIntel model)', visitors: 'For visitors (foreign-ministry advice)', noData: 'no data',
+    model: 'Threats in the country (GeoIntel model)', visitors: 'For visitors (foreign-ministry advice)', noData: 'no data',
     whose: 'The assessment of the US, UK, Canadian and German foreign ministries for their own citizens. For citizens of other countries the risks may differ (for example, the risk of detention).',
     spread: (lo: number, hi: number) => `ministries range from ${lo} to ${hi}`,
     reasons: 'Reasons in the ministry texts',
