@@ -55,7 +55,7 @@
 /* Card beside the pointer, or at the bottom of the map after a tap */
 .tooltip.gi-tip {
   left: 0; top: 0; z-index: 3; width: max-content; max-width: min(320px, calc(100% - 8px)); padding: 12px 14px; display: grid; gap: 10px;
-  background: var(--map-card); color: var(--ink); border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; font-size: 13px; line-height: 1.4;
+  background: var(--map-card); color: var(--ink); border: 1px solid var(--line-strong, var(--line)); border-radius: var(--gi-radius-pop); font-size: 13px; line-height: 1.4;
   box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 10px 28px rgb(0 0 0 / .16);
 }
 .gi-tip.is-docked { inset: auto 8px 8px 8px; width: auto; max-width: none; pointer-events: auto; padding-right: 48px; }
@@ -78,7 +78,7 @@
 .gi-tip-facts .is-down::before { border-top: 7px solid var(--gi-better); border-bottom: 0; }
 .gi-tip-close { position: absolute; top: 4px; right: 4px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink-2, var(--ink)); }
 .gi-tip-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.gi-tip-open { justify-self: start; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--ink); font-weight: 500; }
+.gi-tip-open { justify-self: start; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--gi-radius); background: none; color: var(--ink); font-weight: 500; }
 
 .map-stage .map-controls button:disabled { color: var(--line-strong); cursor: default; background: none; }
 
@@ -102,7 +102,7 @@
 .danger-legend.gi-legend li { padding-right: 10px; }
 .danger-legend.gi-legend i { margin-right: -10px; }
 .danger-legend .gi-step { display: grid; gap: 5px; }
-.gi-legend-all { justify-self: start; min-height: 36px; margin: 0 var(--map-pad) 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--ink); font-size: 13px; }
+.gi-legend-all { justify-self: start; min-height: 36px; margin: 0 var(--map-pad) 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--gi-radius); background: none; color: var(--ink); font-size: 13px; }
 .gi-legend-all:hover { background: var(--gi-hover); }
 .gi-borders { margin: 0; padding: 0 var(--map-pad) 12px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 
@@ -114,7 +114,7 @@
 .gi-table th, .gi-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
 .gi-table th:first-child { padding-left: var(--map-pad); font-weight: 500; }
 .gi-table thead th { position: sticky; top: 0; border-top: 0; background: var(--map-card); color: var(--muted); font-weight: 400; font-size: 12.5px; }
-.gi-table .danger-tile { width: 22px; height: 20px; margin-right: 4px; font-size: 12px; border-radius: 4px; }
+.gi-table .danger-tile { width: 22px; height: 20px; margin-right: 4px; font-size: 12px; }
 
 @media (max-width: 760px) {
   /* Phones: the card opens under the map and its buttons, so the map itself stays in sight. */
