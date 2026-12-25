@@ -3,6 +3,44 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.24.0 (2026-12-23): fresh fighting on the country's territory
+- 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
+  3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.
+- Rule written before the run (`docs/backtest-rules.md`), time machine run 51450995386, control
+  period closed. Share with 25+ more deaths in the next 12 months, fresh fighting against quiet
+  countries: 52% (41–62%) against 2.4% on 2000–2015; 62% (46–79%) against 1.6% on 2016–2020.
+- **Events at sea are not fighting at home.** GED events in international waters, or more than
+  12 nautical miles from any land, no longer count for the country, its regions or other
+  violence. One event is corrected by hand with a source: the Iranian frigate sunk off Sri Lanka
+  on 4 March 2026, which GED places next to Colombo (Colombo stood at level 3 because of it).
+- On the data of 23 December the model level rises in Saudi Arabia (1 → 3; the map already
+  showed 3 from the ministries) and Ghana (2 → 3). Lebanon, Chad, Mexico and Venezuela also meet
+  the rule but were at 3 already.
+- Known gaps: large lakes far from the shore count as sea (Lake Chad, Tanganyika: 154 deaths
+  since 1989). 1,000+ battle deaths at home without a yearly record still give 3, not 4
+  (Lebanon, about 4,600 in 12 months): the next rule to write and check.
+
+## 1.23.0 (2026-12-10): fewer false alarms from news signs
+Site audit of 10 December (finding B2): "Putin's special envoy uses AI to prepare a deal with
+Ukraine" was classified as "embassy evacuations" (last stage, LR 4) and, pooled with two
+unrelated stories (an ambassador summoned, a border closed), counted as confirmed by three
+outlets; Russia's internal-conflict probability rose from 22% to 33%. New rules
+(`src/geointel/risk/news_rules.py`), applied to new headlines and to the 30-day cache:
+- **Context.** Last-stage signs (embassy evacuations, airspace closures, field hospitals,
+  removed markings) need their own words in the headline (EN, RU, UK, FR, ES/PT/IT, DE and a
+  few more). Headlines about talks, deals or a ceasefire give no sign of war preparation unless
+  they also report violence or a threat. Telegram keyword counts ignore troop and evacuation
+  words in posts about talks.
+- **Duplicates.** Links are compared without tracking parameters, port and `www.`; near-identical
+  headlines within three days are one story. `reports` counts stories, `outlets` outlets.
+- **Corroboration.** A last-stage sign from the news counts only with two independent outlets or
+  an official source (government, UN, NATO, EU, OSCE). Otherwise it is shown as "awaiting
+  confirmation" (status `normal`, `unconfirmed: true`) and moves no probability or alert level.
+  Each news sign carries `confidence`: low (one outlet), medium (two or more), high (official).
+- Replay on the 10 December data: Russia internal conflict 1 year 33% → 20% (base 22%; the
+  remaining signs include de-escalation); 25 of 689 cached entries dropped; alert level yellow →
+  green in BIH, CHN, DNK, EST, LVA, PRK, SAU (approximate replay without the persistence step).
+
 ## Pipeline, 2026-12-10 (no model change): Telegram digest at one fixed time
 - **One send a day at 17:00 UTC** (09:00 in Los Angeles / Tijuana in winter, 10:00 in summer).
   The retries at 13:00–16:00 UTC made the arrival time drift by hours and on 10 December sent

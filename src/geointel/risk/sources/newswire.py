@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 from email.utils import parsedate_to_datetime
 
+from geointel.risk import news_rules
 from geointel.risk.countries import universe_codes
 
 SOURCE = "News headlines (GDELT DOC; world news feeds as fallback) classified by Claude"
@@ -355,6 +356,9 @@ def parse_reply(text: str, batch: list[dict]) -> list[dict]:
         # stories with no strategic effect are not signs.
         if str(item.get("relevance") or "medium").lower() == "low":
             continue
+        # Talks are not war preparation; last-stage signs need their own words (1.23.0).
+        if news_rules.context_reject(sign, batch[i]["title"]):
+            continue
         if rejected_by_rules(sign, batch[i]["title"]) or rejected_by_rules(
             sign, str(item.get("quote") or "")
         ):
@@ -376,12 +380,13 @@ def parse_reply(text: str, batch: list[dict]) -> list[dict]:
 
 
 def merge(cache: Iterable[dict], new: Iterable[dict], keep_from: str) -> list[dict]:
-    seen: set[tuple] = set()
-    result = []
-    for entry in [*new, *cache]:
-        key = (entry.get("url"), entry.get("country"), entry.get("sign"))
-        if key in seen or entry.get("date", "") < keep_from:
-            continue
-        seen.add(key)
-        result.append(entry)
+    """New and cached entries, one per (link, country, sign); links are compared without
+    tracking parameters, port and ``www.``, and entries that fail the context rules
+    (``news_rules.context_reject``) are dropped from the cache too."""
+    result = [
+        e
+        for e in news_rules.dedupe([*new, *cache])
+        if e.get("date", "") >= keep_from
+        and not news_rules.context_reject(str(e.get("sign") or ""), str(e.get("headline") or ""))
+    ]
     return sorted(result, key=lambda e: e["date"], reverse=True)

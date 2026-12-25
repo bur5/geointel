@@ -90,6 +90,24 @@ def test_other_deadly_violence_raises_the_level_but_never_to_war():
     }
 
 
+def test_fresh_fighting_at_home_gives_level_three():
+    # Saudi Arabia, 23 December 2026: 25+ battle deaths at home, model level 1.
+    assert country_danger(_country("SAU"), state_deaths={"SAU": 24})["level"] == 1
+    d = country_danger(_country("SAU"), state_deaths={"SAU": 31.0})
+    assert d["level"] == 3 and d["drivers"][0]["risk"] == "fresh_fighting"
+    assert d["drivers"][0]["deaths"] == 31
+    # Never war level from this rule, and no second line next to a listed conflict.
+    assert country_danger(_country("SAU"), state_deaths={"SAU": 5000})["level"] == 3
+    active = {"active": True, "horizons": {}}
+    listed = country_danger(
+        _country("SAU", risks={"internal_armed_conflict": active}),
+        intensity={"internal": 1},
+        state_deaths={"SAU": 40},
+    )
+    assert listed["level"] == 3
+    assert "fresh_fighting" not in [x["risk"] for x in listed["drivers"]]
+
+
 def test_trend_is_separate_from_level():
     d = country_danger(_country(), alert={"ratio": 2.0, "risk": "coup_attempt"})
     assert d["level"] == 1 and d["trend"]["direction"] == "up"

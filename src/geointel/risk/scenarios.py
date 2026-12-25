@@ -241,6 +241,31 @@ CATALOGUE: tuple[Scenario, ...] = (
         exposures=_BALTIC_FRONT,
         warnings=(
             Warning(
+                "2026-12-14",
+                "UK Joint Intelligence Committee assessment, declassified by the Ministry of "
+                "Defence (reported by AP via ABC News)",
+                "https://abcnews.com/International/wireStory/russia-escalate-attacks-ukraine-avoid-war-nato-uk-138898979",
+                0,
+                "Объединённый разведкомитет Великобритании: Россия «почти наверняка» не хочет "
+                "войны с НАТО, но в 2027 году, вероятно, усилит войну против Украины и "
+                "гибридные атаки в Европе, ниже порога войны.",
+                "UK Joint Intelligence Committee: Russia 'almost certainly' does not want war "
+                "with NATO, but in 2027 it is likely to escalate its war against Ukraine and its "
+                "hybrid attacks in Europe, below the threshold of war.",
+            ),
+            Warning(
+                "2026-11-20",
+                "Notes from Poland",
+                "https://notesfrompoland.com/2026/11/20/unidentified-object-hits-poland-amid-russian-attacks-on-western-ukraine/",
+                1,
+                "Две российские крылатые ракеты и реактивный дрон упали в Польше во время удара "
+                "по западу Украины; Туск назвал это преднамеренной провокацией, 23 ноября НАТО "
+                "одобрило размещение самолёта AWACS в Польше.",
+                "Two Russian cruise missiles and a jet drone came down in Poland during a strike "
+                "on western Ukraine; Tusk called it a deliberate provocation, and on 23 November "
+                "NATO approved deploying an AWACS aircraft to Poland.",
+            ),
+            Warning(
                 "2026-10-05",
                 "Martin Jäger, President of the German BND (reported by CP24/Reuters)",
                 "https://www.cp24.com/news/world/2026/10/05/germany-at-risk-of-violent-conflict-with-russia-intelligence-chief-says/",
@@ -435,6 +460,40 @@ CATALOGUE: tuple[Scenario, ...] = (
         ),
         warnings=(
             Warning(
+                "2026-12-12",
+                "Al Jazeera",
+                "https://www.aljazeera.com/news/2026/12/12/russia-ukraine-agree-holiday-ceasefire-will-it-hold",
+                -1,
+                "После звонков Трампа Путину и Зеленскому Россия и Украина согласились на "
+                "праздничные перемирия 31 декабря – 2 января и 6–8 января; Кремль сообщил, что "
+                "обмен 1702 на 1702 пленных предварительно пройдёт 15–16 декабря.",
+                "After Trump's calls with Putin and Zelensky, Russia and Ukraine agreed holiday "
+                "truces on 31 December – 2 January and 6–8 January; the Kremlin said the "
+                "1,702-for-1,702 prisoner exchange would tentatively take place on 15–16 December.",
+            ),
+            Warning(
+                "2026-12-04",
+                "Kyiv Post",
+                "https://www.kyivpost.com/post/92134",
+                0,
+                "Украина, США, ЕС, НАТО и советники по безопасности пяти стран Европы заявили, "
+                "что «полностью готовы» к переговорам, и призвали Россию назначить дату; в те "
+                "же дни Россия пятый день подряд била по Киеву.",
+                "Ukraine, the US, the EU, NATO and five European national security advisers said "
+                "they are 'fully prepared' for talks and urged Russia to set a date; in the same "
+                "days Russia struck Kyiv for a fifth day in a row.",
+            ),
+            Warning(
+                "2026-11-29",
+                "Kyiv Independent (Zelensky interview with Al Jazeera)",
+                "https://kyivindependent.com/ukraine-ready-for-ceasefire-along-current-front-line-zelensky-says/",
+                0,
+                "Зеленский: Украина готова к прекращению огня по текущей линии соприкосновения "
+                "(«очень большой компромисс»); Москва по-прежнему требует Донбасс.",
+                "Zelensky: Ukraine is ready for a ceasefire along the current contact line "
+                "('a very big compromise'); Moscow still demands Donbas.",
+            ),
+            Warning(
                 "2026-11-11",
                 "Jamestown Foundation, Eurasia Daily Monitor",
                 "https://jamestown.org/russia-ukraine-u-s-talks-in-abu-dhabi-yield-little-progress/",
@@ -594,6 +653,18 @@ CATALOGUE: tuple[Scenario, ...] = (
             ),
         ),
         warnings=(
+            Warning(
+                "2026-11-30",
+                "Times of Israel",
+                "https://www.timesofisrael.com/trump-says-he-doesnt-support-an-israeli-strike-on-iran-until-new-government-in-place/",
+                0,
+                "Трамп не поддерживает удар Израиля по Ирану до формирования нового "
+                "правительства Израиля; при этом CENTCOM поручено оставаться в повышенной "
+                "готовности к операции против Ирана.",
+                "Trump does not back an Israeli strike on Iran until a new Israeli government is "
+                "formed; CENTCOM has been told to stay on heightened readiness for an operation "
+                "against Iran.",
+            ),
             Warning(
                 "2026-07-08",
                 "Dawn (live coverage, Reuters/AFP)",
@@ -1101,10 +1172,13 @@ def indicator_list(signs: list[dict], near: dict | None) -> list[dict]:
         )
         lr = spec.lr ** sign.get("strength", 1.0)
         if abs(math.log(lr)) > abs(math.log(row["lr"])):
+            # The shown entry's text, link and source must all come from the same record.
             row.update(
                 lr=round(lr, 3),
                 value_ru=sign.get("value_ru", ""),
                 value_en=sign.get("value_en", ""),
+                value=sign.get("value_en", ""),
+                source=sign.get("source", ""),
                 url=sign.get("url"),
             )
         if sign.get("country") and sign["country"] not in row["countries"]:

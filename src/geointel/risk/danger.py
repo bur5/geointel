@@ -19,6 +19,8 @@ Rules (review rounds 2–3, model 1.2.0):
   abroad gets 2;
 * other deadly violence (UCDP types 2 and 3, 12 months): 25+ deaths give at least 2, 250+ at
   least 3 (rule (a), written 2026-12-09 before it was built and checked on the time machine);
+* fresh fighting (1.24.0): 25+ deaths in state-based fighting on the country's own territory in
+  12 months give at least 3, also before the yearly UCDP release lists the conflict;
 * level 5 is reserved for regions with fighting (needs regional data);
 * foreign-ministry advice: the lower median of the available ministries (scale 1–4) may
   raise the model level by one step at most and never lowers it; a gap of two steps or
@@ -35,6 +37,11 @@ LEVELS = (1, 2, 3, 4, 5)
 # Rule (a) (docs/backtest-rules.md, written 2026-12-09): deaths in violence between armed
 # groups and against civilians in 12 months -> at least this level. Set from the check.
 OTHER_VIOLENCE_STEPS: tuple[tuple[float, int], ...] = ((25.0, 2), (250.0, 3))
+# Fresh fighting at home (docs/backtest-rules.md, written and checked 2026-12-23): 25+ such deaths
+# not yet in the yearly release were followed by 25+ more within 12 months in 51% (2000-2015)
+# and 62% (2016-2020) of cases, against 2% in quiet countries.
+FRESH_FIGHTING_DEATHS = 25.0
+FRESH_FIGHTING_LEVEL = 3
 # Group labels that are information only (the "elevated" check of 1 December 2026).
 GROUP_LABEL_INFO_ONLY = frozenset({"coup_attempt"})
 
@@ -263,6 +270,7 @@ def country_danger(
     alert: Mapping | None = None,
     home_deaths: Mapping[str, float] | None = None,
     other_deaths: Mapping[str, float] | None = None,
+    state_deaths: Mapping[str, float] | None = None,
 ) -> dict:
     iso3 = country["iso3"]
     adjusted = adjusted or {}
@@ -368,6 +376,17 @@ def country_danger(
         drivers.append(
             {"risk": "other_violence", "class": "A", "level": other_level, "deaths": round(deaths)}
         )
+    fresh = float((state_deaths or {}).get(iso3, 0.0))
+    listed = max([d["level"] for d in drivers if d.get("active") and d["class"] == "A"], default=1)
+    if fresh >= FRESH_FIGHTING_DEATHS and listed < FRESH_FIGHTING_LEVEL:
+        drivers.append(
+            {
+                "risk": "fresh_fighting",
+                "class": "A",
+                "level": FRESH_FIGHTING_LEVEL,
+                "deaths": round(fresh),
+            }
+        )
     drivers.sort(key=lambda d: (-d["level"], d["class"], -d.get("p12", 1.0)))
     model = max([d["level"] for d in drivers], default=1)
     ministries = ministry_levels(country)
@@ -447,6 +466,7 @@ def apply_danger(
     regional: Mapping | None = None,
     home_deaths: Mapping[str, float] | None = None,
     other_deaths: Mapping[str, float] | None = None,
+    state_deaths: Mapping[str, float] | None = None,
 ) -> dict:
     """Add ``danger`` to every country entry of ``signals``; returns a level histogram.
 
@@ -466,6 +486,7 @@ def apply_danger(
                     entry.get("alert"),
                     home_deaths,
                     other_deaths,
+                    state_deaths,
                 ),
                 regional.get(country["iso3"]),
             )
