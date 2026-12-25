@@ -109,40 +109,6 @@ def _fresh_fighting(home: tuple[list, object] | None, first_years: dict) -> dict
     return result
 
 
-LAKES = (
-    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
-    "ne_50m_lakes.geojson"
-)
-
-
-def _lakes_as_land(rows: list) -> list:
-    """The same cells, those on a large lake (Natural Earth 1:50m) counted at home."""
-    import httpx
-
-    from geointel.risk.regions import _inside, _rings
-
-    shapes = []
-    payload = httpx.get(LAKES, timeout=120, follow_redirects=True).json()
-    for feature in payload.get("features") or []:
-        for ring in _rings(feature.get("geometry") or {}):
-            xs, ys = [p[0] for p in ring], [p[1] for p in ring]
-            name = (feature.get("properties") or {}).get("name") or "unnamed"
-            shapes.append((min(xs), min(ys), max(xs), max(ys), ring, name))
-    out, moved = [], {}
-    for r in rows:
-        if r.get("sea") and r.get("lat") is not None:
-            for x0, y0, x1, y1, ring, name in shapes:
-                lat, lon = r["lat"], r["lon"]
-                if x0 <= lon <= x1 and y0 <= lat <= y1 and _inside(lon, lat, ring):
-                    key = f"{name} ({r['iso3']})"
-                    moved[key] = round(moved.get(key, 0.0) + r["deaths"])
-                    r = {k: v for k, v in r.items() if k != "sea"}
-                    break
-        out.append(r)
-    print(f"[backtest] deaths on large lakes since 1989, counted as sea by 1.24.0: {moved}")
-    return out
-
-
 def _war_at_home(
     home: tuple[list, object] | None, raw_dir: Path, manifest: dict, first_years: dict
 ) -> dict | None:
@@ -157,11 +123,9 @@ def _war_at_home(
         ucdp_acd.read_csv_bytes((raw_dir / info["file"]).read_bytes())
     )
     rows, index = home
+    # Deaths on large lakes are in this variant too: the map shapes count lakes as land, so
+    # those of Chad and Burundi can only carry GED's own "international waters" mark.
     variants = {"sea_at_home": [{k: v for k, v in r.items() if k != "sea"} for r in rows]}
-    try:
-        variants["lakes_at_home"] = _lakes_as_land(rows)
-    except Exception as exc:  # noqa: BLE001
-        print(f"[backtest] lakes failed: {type(exc).__name__} {exc}")
     result = backtest_war_home.check(rows, listed, first_years, variants)
     for name, part in (
         *result["periods"].items(),

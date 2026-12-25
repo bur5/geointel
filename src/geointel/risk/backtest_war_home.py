@@ -270,7 +270,7 @@ def check(
     variants: Mapping[str, Iterable[Mapping]] | None = None,
 ) -> dict:
     """``cells``: GED cells with events at sea marked; ``listed``: ISO3 -> year -> yearly
-    intensity by kind; ``variants``: the same cells with another reading of sea and lakes."""
+    intensity by kind; ``variants``: the same cells with another reading of the sea."""
 
     def deaths(items: Iterable[Mapping]) -> tuple[dict, dict]:
         kept = [r for r in items if r["month"] <= LAST_MONTH]

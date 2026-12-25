@@ -602,3 +602,71 @@ A report, not an experiment: **no change to the model may follow from it directl
   **fresh 62% (46–79%)**, known minor 80%, known war 98%. The rule stands: **adopted** (1.24.0).
   The geometry did not catch the Sri Lankan case (GED places it next to the coast); it is
   corrected by hand with a source (`AT_SEA_BY_SOURCE`), and the rule itself was not changed.
+- 2026-12-24, **war at home without a yearly record: not adopted** (model 1.24.0 on branch
+  model/war-at-home-2026-12-24, run 51716227086 on commit 079c975; the rule was committed before
+  any code as 7a56966; no death after December 2020 was read, control period closed). Share of
+  country-months followed by 1,000+ battle deaths at home within 12 months, 95% intervals over
+  countries and over episodes:
+
+  | Group | Tuning 2000-2015 | Validation 2016-2020 |
+  |---|---|---|
+  | quiet | 0.2% | 0.05% |
+  | level 3 now (fresh minor + listed minor) | 6.9% (4.3-10.5%) | 4.0% (0.3-9.5%) |
+  | **fresh war, not listed (the rule)** | **50%** (30 of 60 months, 8 countries); countries 23-82%, episodes 4 of 8, 22-78% | **75%** (6 of 8 months, 3 countries); countries 0-100%, episodes 2 of 3, 21-94% |
+  | raised: listed minor, 1,000+ (level 4 since 1.20.2) | 55% (37-71%), episodes 19 of 39 | 23% (6-46%), episodes 4 of 7 |
+  | listed war (level 4) | 56% (41-68%) | 68% (41-84%) |
+
+  | Errors, not-listed rows | False alarms | Misses | Sum | False alarms | Misses | Sum |
+  |---|---|---|---|---|---|---|
+  | rule now (never 4) | 0 | 149 | 149 | 0 | 23 | 23 |
+  | proposed (1,000+ gives 4) | 30 | 119 | 149 | 2 | 17 | 19 |
+  | simple alternative (25+ gives 4) | 695 | 60 | 755 | 219 | 4 | 223 |
+
+  (first three columns tuning, last three validation). Proposed minus now: 0 (-34 to +37) and
+  -4 (-12 to +2), countries resampled.
+  - **By the criterion.** Tuning: cases, band and order hold (lower bound 21.5%), errors do not:
+    149 against 149, not fewer. Validation: cases and errors hold, band and order do not (the
+    lower bound over three countries is 0). The rule stays off and the model does not change.
+  - **How to read it: not proven, rather than refuted.** The point estimates sit next to listed
+    wars and far above level 3, but half of the alarms were false. They went out for short wars
+    whose dead stay in the 12-month sum for a year: Lebanon 2006-07 (0 of 11 months followed),
+    Gaza 2014 (0 of 5, GED files it under Israel), Libya 2011-12 (4 of 14), Cameroon 2016 (0 of
+    1). They were right for Iraq 2003-04 (10 of 12), Russia 2000 (5 of 6), Syria 2012 (5 of 5),
+    Ukraine 2014-15 (5 of 5), the DR Congo 2017 (3 of 3), Turkey 2016 (3 of 4); Somalia 2007
+    was even (1 of 2).
+  - **A flaw of the criterion, seen only now.** With three countries, one that does not go on
+    puts the country interval at 0, so validation could pass only with three out of three. It is
+    not relaxed after the run; tuning fails without it.
+  - **Sensitivity (not used to choose).** Errors on tuning / validation with a limit of 500: 170 /
+    13; 1,000: 149 / 19; 2,000: 143 / 20; 1,000 with 250+ in the last three known months: 144 /
+    18 (share 56% and 86%, but two countries on validation). "Listed" by GED: 142 against 124
+    under the rule now on tuning, 9 against 11 on validation. Years before tuning
+    (1992-1999, for information): 46% of 61 months, episodes 4 of 8, errors 128 against 123.
+  - **Lakes and sea.** Counting every event at sea at home changes no fresh-war row in either
+    period (only Sri Lanka, 10 quiet months become fresh minor). That covers the lakes: Chad has
+    79 deaths "at sea" since 1989, the DR Congo 75, Burundi 13, and none of them moves a group.
+    The separate lake version read nothing, because the map shapes count lakes as land; the
+    explanation in 1.24.0 ("far from the shore") is wrong, those events can only carry GED's
+    own "international waters" mark. The lake version is removed from the code as redundant.
+  - **One-sided killings and fighting between non-state groups.** Not listed, 1,000+ deaths of
+    all types, under 1,000 state-based: 209 country-months on tuning (mostly Mexico and Nigeria),
+    105 on validation (mostly Mexico and Brazil). State-based war followed in 11 and 7 of them, 1,000+ deaths of any type
+    in 124 (59%) and 93 (89%). The proposed rule would not have caught them; whether level 3 is
+    enough for Mexico is a separate question about rule (a).
+  - **Raised step (1.20.2), checked for the first time.** On validation 23% (6-46%): above level 3,
+    but its lower bound is under the 20% band. It stays as it is until a rule for it is written.
+  - **Today's data (25 December, no outcomes).** Only Lebanon meets the rule: 4,631 deaths in 12
+    months. It would have gone from 3 to 4. The published monthly model counts 65 of them in
+    August-October, so with the pace condition Lebanon would stay at 3.
+  - **Next, if wanted.** The pace condition is a hypothesis for a new rule. Both periods have now
+    been seen with it, so it needs new material (the next UCDP year), not another run on these.
+- 2026-12-24, **calibration of the yearly internal-conflict probability** (same run; a report,
+  nothing changed). 2016-2020, 980 country-years, 174 events against 155.8 expected (ratio 1.12,
+  1.00-1.24). Brier 0.0385 (0.0224-0.0586), 0.0031 better than the primary reference
+  (0.0003-0.0064); log loss 0.143 (0.096-0.203), 0.030 better (0.010-0.055). The gain is all in
+  onset; for continuation the model is no better than the reference (Brier +0.001, -0.009 to
+  +0.010). It overestimates in one band only, 1-2% for countries at peace (mean 1.4%, observed
+  0.4%, 2 of 510), and underestimates ongoing conflicts (77% against 86%, 84% against 94%) and
+  countries whose conflict ended 1-5 years ago (12% against 32%, 16 of 50). Only the 80-95% band
+  of ongoing conflicts is off in both periods. Report and chart:
+  `docs/calibration-internal-conflict.md`.
