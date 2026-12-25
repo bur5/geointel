@@ -17,7 +17,8 @@ SCHEMA = "geointel-accuracy-v1"
 WINDOW_DAYS = 30
 
 # scenario key -> list of (date the event happened, public source URL). Who decides is written
-# per scenario in resolution.py.
+# per scenario in resolution.py. For conditions "30 days in a row" the date is the 30th day.
+# Strikes entered here also count in series.py (the month after an event).
 RESOLUTIONS: dict[str, list[tuple[str, str]]] = {
     # Iran claimed a drone attack on Ali Al Salem in Kuwait, a base US forces use; Kuwait
     # reported the drones and blamed Iran (AP, AFP).

@@ -25,7 +25,7 @@ const ru = {
   colAnnual: 'За год',
   colRange: 'Диапазон',
   colWeight: 'Вес',
-  kind: { history: 'История конфликтов сторон (UCDP/PRIO)', expert: 'Экспертная оценка GeoIntel до учёта признаков', market: 'Рынок прогнозов (Polymarket)', official: 'Официальная оценка разведки (по шкале формулировок)', community: 'Сообщество прогнозистов (Metaculus)', panel: 'Анкета экспертов GeoIntel' },
+  kind: { history: 'История конфликтов сторон (UCDP/PRIO)', series: 'События идут сериями: как часто повторялись (UCDP GED)', expert: 'Экспертная оценка GeoIntel до учёта признаков', market: 'Рынок прогнозов (Polymarket)', official: 'Официальная оценка разведки (по шкале формулировок)', community: 'Сообщество прогнозистов (Metaculus)', panel: 'Анкета экспертов GeoIntel' },
   communityOff: 'Metaculus не подключён (нужен токен) — источник не участвует.',
   communityNone: 'Подходящего вопроса Metaculus со сроком от 4 месяцев не нашлось.',
   combo: 'Активны признаки из трёх и более групп подготовки — дополнительный коэффициент × 1,5.',
@@ -123,7 +123,7 @@ const en: Dict = {
   colAnnual: 'Per year',
   colRange: 'Range',
   colWeight: 'Weight',
-  kind: { history: 'Conflict history of the sides (UCDP/PRIO)', expert: 'GeoIntel expert estimate before the signs', market: 'Prediction market (Polymarket)', official: 'Official intelligence judgement (wording scale)', community: 'Forecasting community (Metaculus)', panel: 'GeoIntel expert questionnaire' },
+  kind: { history: 'Conflict history of the sides (UCDP/PRIO)', series: 'Events in series: how often they recurred (UCDP GED)', expert: 'GeoIntel expert estimate before the signs', market: 'Prediction market (Polymarket)', official: 'Official intelligence judgement (wording scale)', community: 'Forecasting community (Metaculus)', panel: 'GeoIntel expert questionnaire' },
   communityOff: 'Metaculus is not connected (token needed), so this source is not used.',
   communityNone: 'No matching Metaculus question running 4+ months was found.',
   combo: 'Signs from three or more preparation groups are active, adding a further × 1.5.',
@@ -328,8 +328,8 @@ const LADDER = {
   en: { title: 'Stage of preparation', lead: 'An attack is usually preceded by stages. The higher the stage, the closer the event.', stages: ['No signs of preparation', 'Troops, equipment, rhetoric, cyberattacks', 'Mobilisation, logistics, leave cancelled', 'Last signs: embassy evacuations, airspace closures, hospitals'] },
 };
 const PROFILE = {
-  ru: { title: 'Риск по месяцам', lead: 'Риск не делится поровну по месяцам: сегодняшние признаки сильнее всего говорят о ближайших неделях, а известные даты (решения судов, окончание перемирий, распутица) поднимают или опускают отдельные месяцы.', month: 'Месяц', p: 'Вероятность', relative: 'Риск относительно других месяцев', why: 'Почему' },
-  en: { title: 'Risk by month', lead: "Risk is not split evenly across months: today's signs say most about the coming weeks, and known dates (court rulings, truce deadlines, mud season) raise or lower particular months.", month: 'Month', p: 'Probability', relative: 'Risk compared with other months', why: 'Why' },
+  ru: { title: 'Риск по месяцам', lead: 'Риск не делится поровну по месяцам: удары, которые идут сериями, вероятнее всего повторяются в первые недели, сегодняшние признаки тоже сильнее всего говорят о ближайшем времени, а известные даты (решения судов, окончание перемирий, распутица) поднимают или опускают отдельные месяцы.', month: 'Месяц', p: 'Вероятность', relative: 'Риск относительно других месяцев', why: 'Почему' },
+  en: { title: 'Risk by month', lead: "Risk is not split evenly across months: strikes that come in series are most likely to recur in the first weeks, today's signs also say most about the near future, and known dates (court rulings, truce deadlines, mud season) raise or lower particular months.", month: 'Month', p: 'Probability', relative: 'Risk compared with other months', why: 'Why' },
 };
 const NETWORK = {
   ru: { title: 'Кого ещё затронет: сеть связей', lead: 'Если сценарий произойдёт: вероятность военного участия других стран (по договорам об обороне, базам на их территории и положению на передовой) и экономический удар (торговля со сторонами, энергия; второй круг — торговля со странами, которых сильно задело). Правило GeoIntel, а не прогноз решений правительств.', country: 'Страна', involve: 'Военное участие', econ: 'Экономический удар', why: 'Почему', ring2: 'второй круг' },

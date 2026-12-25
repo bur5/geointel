@@ -4,6 +4,7 @@ components, an escalation/de-escalation indicator panel and the countries each s
 Components (each shown separately on the site):
 
 * ``history`` - recency-weighted frequency of the same dyad being at interstate war (UCDP/PRIO);
+* ``series`` - in place of ``history`` when the scenario's own event keeps recurring (1.25.0);
 * ``expert`` - a curated reference-class prior with a written basis (GeoIntel judgement);
 * ``market`` - a matching Polymarket price, converted to an annual hazard.
 
@@ -19,6 +20,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
+from geointel.risk import series
 from geointel.risk.betamath import beta_ppf
 from geointel.risk.resolution import scenario_resolution
 from geointel.risk.scenario_types import (  # noqa: F401
@@ -421,6 +423,7 @@ CATALOGUE: tuple[Scenario, ...] = (
             "resumed in November 2026 without a ceasefire breakthrough. GeoIntel judgement: "
             "about 25% a year."
         ),
+        hold_days=30,
         market_queries=("Russia Ukraine ceasefire", "Ukraine peace deal"),
         market_groups=(("ceasefire", "peace deal", "truce", "armistice"), ("russia", "ukraine")),
         market_exclude=("energy", "black sea", "easter", "christmas"),
@@ -1361,7 +1364,10 @@ def build_scenarios(
     result = []
     for scenario in catalogue:
         components = [expert_component(scenario)]
-        if dyads is not None and last_conflict_year and scenario.use_history:
+        recurring = series.state(scenario.key, today)
+        if recurring and not recurring["stale"]:
+            components.insert(0, series.component(recurring))
+        elif dyads is not None and last_conflict_year and scenario.use_history:
             history = history_component(scenario, dyads, last_conflict_year)
             if history:
                 components.insert(0, history)
@@ -1416,6 +1422,7 @@ def build_scenarios(
                 "resolution": scenario_resolution(scenario.key, now.date()),
                 **pooled,
                 "indicator_factor": factor,
+                "series": recurring,
                 "sign_groups": factor_info["groups"],
                 "sign_combo": factor_info["combo"],
                 "components": [{k: v for k, v in c.items() if k != "market"} for c in components],
@@ -1462,7 +1469,7 @@ def build_scenarios(
 
 # Scenario pairs where the first is a part of the second (a war is a kind of attack), so its
 # chance can never be higher (Fable round 6, 3.2: automatic consistency test).
-SUBSET_OF = {"russia_nato_war": "russia_nato"}
+SUBSET_OF = {"russia_nato_war": "russia_nato", "us_iran": "iran_strikes"}
 HORIZON_ORDER = ("1m", "1y", "5y", "10y")
 
 
@@ -1521,6 +1528,12 @@ def word(p: float) -> tuple[str, str]:
     return WORDS[-1][1], WORDS[-1][2]
 
 
+def _edge(p: float) -> float:
+    """An end of the shown range: whole percents, but a small chance stays above zero (the site
+    writes "<1%"); until 1.24.0 it was rounded to 0."""
+    return round(p, 2) if p >= 0.005 else round(p, 4)
+
+
 def display(item: Mapping) -> dict:
     """How the site shows a scenario: a word and a range for each horizon; an exact number
     only where an outside forecast (a matched prediction market) is shown next to it. Expert
@@ -1533,8 +1546,8 @@ def display(item: Mapping) -> dict:
         horizons[h] = {
             "word_ru": ru,
             "word_en": en,
-            "low": round(float(v.get("low", 0.0)), 2),
-            "high": round(float(v.get("high", 0.0)), 2),
+            "low": _edge(float(v.get("low", 0.0))),
+            "high": _edge(float(v.get("high", 0.0))),
         }
     anchored = item.get("market_status") == "matched" or item.get("community_status") == "matched"
     return {

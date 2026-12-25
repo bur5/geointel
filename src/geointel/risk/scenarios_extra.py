@@ -474,7 +474,13 @@ US_GUARANTEE = Scenario(
         "expects no further drawdowns. GeoIntel judgement: about 10% a year."
     ),
     market_queries=("US withdraw NATO", "leave NATO"),
-    market_groups=(("nato",), ("withdraw", "leave", "exit", "quit")),
+    # Only questions about the United States: "Will any country leave NATO" (used until 1.24.0)
+    # is another event. A US market still covers one of the three conditions only.
+    market_groups=(
+        ("nato",),
+        ("withdraw", "leave", "exit", "quit"),
+        (" us ", "u.s.", "united states", "america"),
+    ),
     market_exclude=("ukraine join", "sweden", "finland"),
     metaculus_queries=("United States NATO withdrawal",),
     use_history=False,
@@ -669,6 +675,7 @@ HORMUZ_REOPENING = Scenario(
     ),
     side_a=_t("IRN"),
     side_b=_t("USA"),
+    hold_days=30,
     market_queries=("Strait of Hormuz", "Hormuz reopen"),
     market_groups=(("hormuz",), ("reopen", "open", "normal", "resume")),
     market_exclude=("close", "closed"),

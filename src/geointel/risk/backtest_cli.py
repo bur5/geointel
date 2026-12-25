@@ -11,17 +11,19 @@ from pathlib import Path
 SOURCES = "ucdp_acd,ucdp_term,coups,protests,usgs,tsunami,worldbank,fts,regimes"
 
 
-def _experiment_data(raw_dir: Path) -> tuple[dict, dict, dict, list]:
+def _experiment_data(raw_dir: Path) -> tuple[dict, dict, dict, list, list]:
     """GED country-year deaths (experiment B) and strategic rivalries (experiment C).
     Failures leave the experiment out; they never stop the run."""
     import httpx
 
+    from geointel.risk import backtest_series
     from geointel.risk.sources import rivalries, ucdp_ged
 
     violence: dict = {}
     rivals: dict = {}
     monthly: dict = {}
     cells: list = []
+    fights: list = []
     with httpx.Client(timeout=120, follow_redirects=True) as client:
         try:
             urls = ucdp_ged.links(client.get(ucdp_ged.DOWNLOADS).text)
@@ -29,6 +31,7 @@ def _experiment_data(raw_dir: Path) -> tuple[dict, dict, dict, list]:
             violence = ucdp_ged.country_year(text)
             monthly = ucdp_ged.country_month_state(text)
             cells = ucdp_ged.cells(text, 1989)
+            fights = backtest_series.from_ged_csv(text)
             print(f"[backtest] GED country-years: {len(violence)} countries from {urls['ged']}")
         except Exception as exc:  # noqa: BLE001
             print(f"[backtest] GED for experiment B failed: {type(exc).__name__} {exc}")
@@ -39,7 +42,28 @@ def _experiment_data(raw_dir: Path) -> tuple[dict, dict, dict, list]:
             print(f"[backtest] rivalries: {len(rivals)} countries")
         except Exception as exc:  # noqa: BLE001
             print(f"[backtest] rivalries for experiment C failed: {type(exc).__name__} {exc}")
-    return violence, rivals, monthly, cells
+    return violence, rivals, monthly, cells, fights
+
+
+def _event_series(fights: list) -> dict | None:
+    """Do strikes come in series (month and year after an event)? Tuning and validation only;
+    the official file here overrides the incomplete copy the rule was first run on."""
+    from geointel.risk import backtest_series
+
+    if not fights:
+        return None
+    result = backtest_series.check(backtest_series.units(fights), 2020 * 12 + 11)
+    for name in backtest_series.PERIODS:
+        part = result[name]
+        print(
+            f"[backtest] event series {name}: rows={part['rows_month']} units={part['units']} "
+            f"month skill={part['month_skill']} year skill={part['year_skill']} "
+            f"observed/expected even={part['month']['even']['observed_to_expected']} "
+            f"{result['chosen']}={part['month'][result['chosen']]['observed_to_expected']}"
+        )
+    print(f"[backtest] event series decision: {result['decision']}")
+    print(f"[backtest] event series parameters (series.TABLE): {result['parameters']}")
+    return result
 
 
 def _regional(cells: list, periods: dict) -> tuple[dict, dict]:
@@ -306,7 +330,7 @@ def run(out: Path, raw_dir: Path) -> int:
 
         termination = ucdp_term.episodes((raw_dir / term["file"]).read_text("utf-8-sig"))
         print(f"[backtest] conflict endings: {len(termination)} countries, {term.get('version')}")
-    violence, rivals, ged_monthly, ged_cells = _experiment_data(raw_dir)
+    violence, rivals, ged_monthly, ged_cells, fights = _experiment_data(raw_dir)
     months = _months(raw_dir, manifest, wanted, hazard_events, ged_monthly)
     mfa = _mfa_history()
     result = backtest_base.run(
@@ -330,6 +354,7 @@ def run(out: Path, raw_dir: Path) -> int:
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["danger_broad"] = _danger_broad(violence, wanted, first_years)
     result["fresh_fighting"] = _fresh_fighting(ged_cells, first_years)
+    result["event_series"] = _event_series(fights)
     result["group_labels"] = _group_labels(wanted, first_years, regime_series)
     if holdout:
         result["views_comparison"] = _views_comparison(ged_monthly, first_years)

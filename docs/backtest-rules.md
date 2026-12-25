@@ -626,3 +626,25 @@ Therefore:
   **fresh 62% (46–79%)**, known minor 80%, known war 98%. The rule stands: **adopted** (1.24.0).
   The geometry did not catch the Sri Lankan case (GED places it next to the coast); it is
   corrected by hand with a source (`AT_SEA_BY_SOURCE`), and the rule itself was not changed.
+- 2026-12-24, **month and year for events in series** (rule above; code and rule committed in
+  b25f37d before the run; one local run on the GED 21.1 copy, file sha256 `478953fb…f528ee`; the
+  control period is not in it). 97 units, 1,062 event-months. Serial rows: tuning 1,669 (34
+  units, 406 months with an event), validation 880 (25 units, 260). **Variant T chosen** (tuning
+  log loss 0.457; H 0.469; even split 0.582).
+  - *Month against the even split*, 95% interval: Brier skill tuning +0.22 (+0.02…+0.34),
+    validation +0.29 (+0.07…+0.43); log-loss skill +0.21 (+0.04…+0.33) and +0.27
+    (+0.09…+0.39). Observed / expected on validation **1.10; the even split 2.93**. Without the
+    two largest units (IND-PAK, IRQ>SYR) +0.22 and +0.20. **Adopted** (1.25.0).
+  - *Year against `history_component`*: Brier skill +0.42 (+0.18…+0.58) and +0.47
+    (+0.18…+0.66); observed / expected 1.06 (history 1.93). **Adopted** (1.25.0).
+  - *After the decision, for the record.* The lower Brier end on tuning is close to zero
+    (0.014–0.024 with five other seeds and 4,000 draws). Three units give 85% of the gain on tuning
+    (USA>PAK, IND-PAK, UGA>COD) and 79% on validation (IND-PAK, TUR>IRQ, UGA>COD); 13 of 34 and
+    8 of 25 units gain at all. **Sparse series are over-forecast**: with 2–3 event-months in 24 the
+    month after an event was 0.33 (forecast 0.53, even split 0.17), and 4–12 months after it 0.06
+    (forecast 0.09–0.15; there the even split, 0.05–0.07, is right). Dense series (9+) are
+    under-forecast: 0.70 against 0.53. With exactly one event-month in 24 the even split is too
+    low as well (0.015 and 0.027 against 0.035 and 0.040); nothing was changed there.
+  - *Next.* The check is part of the time machine (`event_series`), which reads the official
+    GED file; its answer overrides this one. A split by density as well as by time needs its own
+    rule, written before it is run.
