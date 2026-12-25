@@ -142,7 +142,8 @@
   .ev-row.gi-ev-axis { grid-template-columns: 1fr; } .gi-ev-axis > span:not(.ev-bar):not(.gi-tip-key) { display: none; }
   .gi-compare, .gi-compare tbody, .gi-compare tr, .gi-compare th, .gi-compare td { display: block; width: auto; }
   /* One axis on top; the column names stand at the scales themselves. */
-  .gi-compare thead { display: block; } .gi-compare thead th, .gi-compare thead th > span:first-child { display: none; } .gi-compare thead th:nth-child(2) { display: block; }
+  .gi-compare thead { display: block; } .gi-compare thead th { display: none; } .gi-compare thead th:nth-child(2) { display: block; position: relative; }
+  .gi-compare thead th > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .gi-compare tr { padding: 10px 0; border-top: 1px solid var(--line); }
   .gi-compare thead tr { padding: 0; border: 0; }
   .gi-compare th, .gi-compare td { padding: 3px 0; border-top: 0; }
