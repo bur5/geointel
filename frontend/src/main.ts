@@ -1341,7 +1341,7 @@ function changeList(changes: Change[]) {
   };
   // One scale for the whole list, so the lines can be compared.
   const max = scaleMax([...same.values()].flatMap(({ change, countries }) => (change.kind === 'state_change' ? [] : [Number(change.from), Number(change.to), rangeNow(change, countries).high ?? 0])));
-  return types.map((type, n) => `<h3 class="chg-type">${escape(typeLabel(typeEntry(type)))}</h3><ul class="changes">${n || changes.every((c) => c.kind === 'state_change') ? '' : `<li class="chg-axis" aria-hidden="true"><span></span><span></span>${scaleTicks(max)}</li>`}${[...same.values()].filter((x) => x.change.event_type === type).map(({ change, countries }) => {
+  return types.map((type, n) => `<h3 class="chg-type">${escape(typeLabel(typeEntry(type)))}</h3>${n || changes.every((c) => c.kind === 'state_change') ? '' : `<div class="chg-axis" aria-hidden="true"><span></span><span></span>${scaleTicks(max)}</div>`}<ul class="changes">${[...same.values()].filter((x) => x.change.event_type === type).map(({ change, countries }) => {
     if (change.kind === 'state_change') {
       return `<li><strong class="${change.to === 'active_at_end' ? 'up' : 'down'}">${change.to === 'active_at_end' ? t().stateStarted : t().stateEnded}</strong><div class="chg-where">${names(countries)}</div></li>`;
     }
