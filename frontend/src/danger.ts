@@ -189,6 +189,7 @@ const H = {
     otherViolence: 'Насилие между вооружёнными группами и против мирных жителей',
     otherDeaths: (n: number) => `${n} погибших за 12 месяцев (UCDP)`,
     year: (p: string) => `${p} за 12 месяцев`,
+    withSigns: '; с учётом признаков',
     group: 'повышенный риск — заметно выше среднего по миру (точной вероятности нет)',
     regional: 'Только в отдельных регионах (на уровень страны не влияет)',
     ministries: (m: string, n: number) => `Рекомендации МИД (${n}): нижняя медиана — ${m} из 4. Показаны рядом, на уровень не влияют: на архиве 2019–2020 годов они не помогали предсказывать конфликты.`,
@@ -210,6 +211,7 @@ const H = {
     otherViolence: 'Violence between armed groups and against civilians',
     otherDeaths: (n: number) => `${n} deaths in 12 months (UCDP)`,
     year: (p: string) => `${p} within 12 months`,
+    withSigns: '; including warning signs',
     group: 'elevated risk, well above the world average (no exact probability)',
     regional: 'Only in some regions (does not change the country level)',
     ministries: (m: string, n: number) => `Foreign-ministry advice (${n}): lower median ${m} of 4. Shown alongside, not added to the level: on the 2019–2020 archive it did not help predict conflicts.`,
@@ -327,12 +329,18 @@ export const assessLabels = (lang: Lang) => ({ model: W[lang].model, visitors: W
   colourByMinistries: lang === 'ru' ? 'цвет — по оценке МИДов' : "colour from the ministries' assessment" });
 
 /** "Why this level": the drivers, most severe first; hazards that only touch some regions apart. */
-export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string) {
+export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string,
+  yearRange?: (risk: string, p12: number) => { low: number; high: number; signs: boolean } | undefined) {
   const h = H[lang];
   const w = W[lang];
+  // Every probability carries its range (CLAUDE.md); a number moved by warning signs says so.
+  const yearNote = (risk: string, p12: number) => {
+    const r = yearRange?.(risk, p12);
+    return r ? ` (${pct(r.low)} – ${pct(r.high)}${r.signs ? h.withSigns : ''})` : '';
+  };
   const main = info.drivers.filter((d) => !d.regional && d.level > 1).sort((a, b) => b.level - a.level).map((d) => {
     if (d.risk === 'other_violence') return `<li>${dangerTile(d.level, lang)}<span><b>${esc(h.otherViolence)}</b>: ${esc(h.otherDeaths(d.deaths ?? 0))}</span></li>`;
-    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) : '';
+    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) + yearNote(d.risk, d.p12) : '';
     return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>${what ? ': ' + esc(what) : ''}</span></li>`;
   });
   const regional = info.drivers.filter((d) => d.regional).map((d) => esc(label(d.risk).toLowerCase()));

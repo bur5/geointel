@@ -32,7 +32,29 @@ def _keys(obj, path=""):
             yield from _keys(v, f"{path}[{i}]")
 
 
-def check(snapshot: Mapping, signals: Mapping, scenarios: Mapping | None = None) -> list[dict]:
+# Map colours changing in one day without a new model version: normally 0–2; 13, 14, 15, 20 and
+# 22 December 2026 had 21–48, every time because a download failed (written 2026-12-23).
+LEVEL_JUMP = 10
+
+
+def moved_levels(signals: Mapping, previous: Mapping | None) -> list[str]:
+    """Countries whose map colour differs from the previous run: "SAU 3→4"."""
+    earlier = (previous or {}).get("countries") or {}
+    out = []
+    for code, entry in sorted((signals.get("countries") or {}).items()):
+        now = (entry.get("danger") or {}).get("map_level")
+        before = ((earlier.get(code) or {}).get("danger") or {}).get("map_level")
+        if now and before and now != before:
+            out.append(f"{code} {before}→{now}")
+    return out
+
+
+def check(
+    snapshot: Mapping,
+    signals: Mapping,
+    scenarios: Mapping | None = None,
+    previous: Mapping | None = None,
+) -> list[dict]:
     out: list[dict] = []
 
     def add(key: str, hard: bool, principle: int, items: list[str], note: str) -> None:
@@ -164,6 +186,17 @@ def check(snapshot: Mapping, signals: Mapping, scenarios: Mapping | None = None)
         if not lo <= counts.get(lvl, 0) <= hi
     ]
     add("level_distribution", False, 0, odd, "countries per danger level")
+
+    # Many map colours changing at once is a broken download or a bug, not news.
+    moved = moved_levels(signals, previous)
+    same_model = (previous or {}).get("model_version") == signals.get("model_version")
+    add(
+        "level_jump",
+        True,
+        0,
+        moved if same_model and len(moved) >= LEVEL_JUMP else [],
+        f"{len(moved)} map colours changed since yesterday with the same model",
+    )
     return out
 
 

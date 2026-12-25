@@ -76,10 +76,13 @@ def load_histories(
         hazard_events.extend(usgs.events(text))
 
     def gdacs_alerts(path: Path) -> None:
-        features = json.loads(path.read_text()).get("features", [])
+        payload = json.loads(path.read_text())
+        features = payload.get("features", [])
         extras["hazard_alerts"] = gdacs.current_alerts(features, datetime.now(UTC).date())
         events = gdacs.normalize_all(features)
-        histories.update(gdacs.histories(events, reference_year))
+        # A last-good snapshot (source down today) is labelled with its date and lowers
+        # confidence; see docs/gdacs-fallback.md.
+        histories.update(gdacs.histories(events, reference_year, payload.get("fallback")))
         hazard_events.extend(events)
 
     def tsunamis(path: Path) -> None:
@@ -338,6 +341,7 @@ def load_histories(
                 "retrieved_at": info.get("retrieved_at"),
                 "status": "failed" if error else "ok",
                 "error": error,
+                **({"fallback": info["fallback"]} if info.get("fallback") and not error else {}),
             }
         )
     return histories, sources, hazard_events
@@ -718,6 +722,11 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--out", type=Path, default=Path("data/site/risk.json"))
     build_cmd.add_argument("--previous", type=Path, default=None)
     build_cmd.add_argument("--min-available-types", type=int, default=1)
+    build_cmd.add_argument(
+        "--hold-critical",
+        action="store_true",
+        help="stop (exit 3) when the conflict data are missing and there is no recent copy",
+    )
     bt_cmd = sub.add_parser("backtest-real", help="replay archived data through the signals")
     bt_cmd.add_argument("--out", type=Path, default=Path("data/site/backtest-real.json"))
     bt_cmd.add_argument("--cases", default="")
@@ -834,6 +843,17 @@ def main(argv: list[str] | None = None) -> int:
     from geointel.risk.snapshot import build_snapshot
 
     now = datetime.now(UTC)
+    if args.hold_critical:
+        from geointel.risk import last_good
+
+        fetched = _load(args.raw_dir / "manifest.json")
+        missing = last_good.missing_critical(fetched if isinstance(fetched, dict) else {})
+        if missing:
+            print(
+                f"::error::no data and no recent copy for {', '.join(missing)}: conflict levels "
+                "would be wrong for dozens of countries; yesterday's site stays up"
+            )
+            return 3
     extras: dict = {}
     histories, sources, hazard_events = load_histories(args.raw_dir, now.year, extras)
     previous = None
@@ -865,6 +885,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"[views] blended for {blended} countries (blend on: {views.BLEND_ENABLED})")
     snapshot["model_version"] = MODEL_VERSION
+    from geointel.risk.snapshot import refresh_changes
+
+    # The tsunami month split, trained models and ViEWS run after build_snapshot: compare the
+    # final numbers, or every day shows the same 18% -> 14% tsunami "change" (site audit 10 Dec).
+    refresh_changes(snapshot, previous)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
     details = build_hazard_details(hazard_events, now)
@@ -1149,9 +1174,14 @@ def main(argv: list[str] | None = None) -> int:
     # oddity list, which reaches the owner's Telegram digest.
     from geointel.risk import invariants
 
-    checks_inv = invariants.check(snapshot, signals, scenarios)
+    before = _load(prev_signals_path)
+    checks_inv = invariants.check(
+        snapshot, signals, scenarios, before if isinstance(before, dict) else None
+    )
     signals["invariants"] = checks_inv
     broken = invariants.findings(checks_inv)
+    jump = next(r for r in checks_inv if r["key"] == "level_jump")
+    print(f"[levels] {jump['note']}: {invariants.moved_levels(signals, before) or 'none'}")
     if broken:
         signals["anomalies"]["items"] = (broken + signals["anomalies"]["items"])[:200]
         signals["anomalies"]["summary"] = anomalies.summary(signals["anomalies"]["items"])
