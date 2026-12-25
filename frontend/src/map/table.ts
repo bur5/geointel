@@ -1,5 +1,5 @@
 // The same map as a table: for screen readers, for the keyboard and for anyone who prefers a list.
-import type { MapTip } from './tip';
+import { factsText, type MapTip } from './tip';
 
 export interface TableRow { key: string; tip: MapTip; order: number }
 export interface TableWords { title: (n: number) => string; country: string; value: string; why: string }
@@ -35,7 +35,7 @@ export function mapTable(after: HTMLElement, words: TableWords, rows: () => Tabl
         value.append(tile, ` ${tip.level.name}${tip.level.note ? `, ${tip.level.note}` : ''}`);
       } else value.textContent = tip.chance ? `${tip.chance.text} (${tip.chance.range})` : tip.facts[0]?.text ?? '';
       const rest = tip.level || tip.chance ? tip.facts : tip.facts.slice(1);
-      row.append(name, value, cell('td', rest.map((f) => (f.label ? `${f.label}: ${f.text}` : f.text)).join('. ')));
+      row.append(name, value, cell('td', factsText(rest)));
     }
     box.querySelector('.gi-table-wrap')?.remove();
     const wrap = document.createElement('div');

@@ -39,11 +39,12 @@ export function probabilityScale(v: Range | undefined, o: ScaleOptions = {}): st
   if (!v) return `<span class="gi-scale is-none"${said}><span class="gi-track"></span></span>`;
   const low = Math.min(v.low, v.high) / max, high = Math.max(v.low, v.high) / max;
   const p = v.p === undefined ? undefined : v.p / max;
-  // Where the band is densest, in per cent of its own width.
-  const peak = p === undefined ? 50 : high > low ? Math.round(Math.max(0, Math.min(1, (p - low) / (high - low))) * 100) : 50;
+  // Where the band is densest, in per cent of its own width. Without an estimate it is even all along:
+  // the drawing must not hint at a number the text does not give.
+  const peak = p === undefined ? undefined : high > low ? Math.round(Math.max(0, Math.min(1, (p - low) / (high - low))) * 100) : 50;
   const average = o.average !== undefined && o.average <= max ? `<i class="gi-average" style="left:${at(o.average / max)}"></i>` : '';
   return `<span class="gi-scale${o.tone ? ` tone-${o.tone}` : ''}${v.p === 0 ? ' is-zero' : ''}"${said}><span class="gi-track"${grid}>
-    <i class="gi-band" style="left:${at(low)};width:max(3px, ${at(Math.min(1, high) - Math.min(1, low))});--peak:${peak}%"></i>${average}${p === undefined ? '' : `<i class="gi-mark" style="left:${at(p)}"></i>`}</span>${o.ticks ? scaleTicks(max) : ''}</span>`;
+    <i class="gi-band${peak === undefined ? ' is-even' : ''}" style="left:${at(low)};width:max(3px, ${at(Math.min(1, high) - Math.min(1, low))})${peak === undefined ? '' : `;--peak:${peak}%`}"></i>${average}${p === undefined ? '' : `<i class="gi-mark" style="left:${at(p)}"></i>`}</span>${o.ticks ? scaleTicks(max) : ''}</span>`;
 }
 
 /** How sure the estimate is: one, two or three filled steps and the word itself. */

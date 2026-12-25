@@ -22,6 +22,8 @@ export interface DangerInfo {
   travel?: { level: number | null; ministries: number; updated: string | null; status: 'ok' | 'no_data' };
   /** Map colour: the higher of the GeoIntel level and the ministries' level, and which one set it. */
   map_level?: number; map_by?: 'model' | 'ministries';
+  /** Level by day, for the small history line; older data do not have it. */
+  history?: import('./charts/levels').LevelHistory;
   regional?: { median: number; max: number; max_regions: { code: string; en: string; ru: string }[]; max_population_share: number | null; unplaced_share?: number | null };
 }
 

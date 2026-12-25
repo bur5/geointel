@@ -15,7 +15,9 @@ export class Navigator {
   private stage: Stage = { width: 1, height: 1, worldWidth: 1, worldHeight: 1 };
   private frame = 0;
   private flight: { from: View; to: View; start: number; time: number } | undefined;
-  private wheel: { s: number; px: number; py: number; last: number } | undefined;
+  private wheel: { s: number; last: number } | undefined;
+  /** The place the wheel holds on to: a point of the screen and the point of the world under it. */
+  private hold: { px: number; py: number; wx: number; wy: number; last: number } | undefined;
   private glide: { vx: number; vy: number; last: number } | undefined;
   private settle = 0;
 
@@ -43,7 +45,7 @@ export class Navigator {
   private clamp(v: View): View {
     const s = Math.max(this.home, Math.min(this.home * MAX_ZOOM, v.s));
     const axis = (shift: number, size: number, world: number) => {
-      const span = world * s, slack = Math.min(48, size * 0.08);
+      const span = world * s, slack = Math.min(48, size * 0.08, Math.max(0, span - size) / 2); // grows from nothing, so nothing jumps
       return span <= size ? (size - span) / 2 : Math.max(size - span - slack, Math.min(slack, shift));
     };
     return { s, x: axis(v.x, this.stage.width, this.stage.worldWidth), y: axis(v.y, this.stage.height, this.stage.worldHeight) };
@@ -61,12 +63,12 @@ export class Navigator {
       const t = Math.min(1, Math.max(0, (now - start) / time));
       this.view = t >= 1 ? to : between(from, to, ease(t));
       if (t >= 1) this.flight = undefined; else this.request();
-    } else if (this.wheel) {
+    } else if (this.wheel && this.hold) {
       const w = this.wheel;
       const share = 1 - Math.exp(-Math.min(64, Math.max(4, now - w.last)) / 55);
       w.last = now;
       const s = Math.abs(Math.log(w.s / this.view.s)) < 0.004 ? w.s : this.view.s * (w.s / this.view.s) ** share;
-      this.view = this.clamp(about(this.view, s, w.px, w.py));
+      this.view = this.held(s);
       if (s === w.s) this.wheel = undefined; else this.request();
     } else if (this.glide) {
       const g = this.glide, dt = Math.min(48, now - g.last);
@@ -78,7 +80,7 @@ export class Navigator {
     }
     this.draw();
   }
-  stop() { this.flight = undefined; this.wheel = undefined; this.glide = undefined; }
+  stop() { this.flight = undefined; this.wheel = undefined; this.glide = undefined; this.hold = undefined; }
 
   /** Smooth move to a view; at once when the visitor asked for less motion. */
   fly(to: View, time = 320) {
@@ -97,10 +99,16 @@ export class Navigator {
     this.flight = undefined; this.glide = undefined;
     const from = this.wheel?.s ?? this.view.s;
     const s = Math.max(this.home, Math.min(this.home * MAX_ZOOM, from * Math.exp(-delta)));
-    if (reduced()) { this.set(about(this.view, s, px, py)); return; }
-    this.wheel = { s, px, py, last: this.wheel?.last ?? performance.now() - 16 };
+    // The place under the pointer stays under it for the whole turn, even if the edge of the world
+    // pushed it aside for a moment.
+    const now = performance.now(), h = this.hold;
+    if (h && now - h.last < 700 && Math.hypot(px - h.px, py - h.py) < 3) h.last = now;
+    else { const [wx, wy] = this.toWorld(px, py); this.hold = { px, py, wx, wy, last: now }; }
+    if (reduced()) { this.set(this.held(s)); return; }
+    this.wheel = { s, last: this.wheel?.last ?? now - 16 };
     this.request();
   }
+  private held(s: number): View { const h = this.hold!; return this.clamp({ s, x: h.px - h.wx * s, y: h.py - h.wy * s }); }
   /** Two fingers: `ratio` against the view the gesture started from. */
   pinch(from: View, ratio: number, fx: number, fy: number, px: number, py: number) {
     const s = from.s * ratio;

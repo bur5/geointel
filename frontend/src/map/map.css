@@ -79,6 +79,13 @@
 
 .map-stage .map-controls button:disabled { color: var(--line-strong); cursor: default; background: none; }
 
+/* Regions of one country: the same thin borders, a gap in the data hatched */
+.regional-map .region { stroke: var(--map-border); stroke-width: .7; stroke-linejoin: round; }
+.regional-map .region:hover { stroke: var(--map-pick); stroke-width: 1.8; }
+.region.nodata { fill: url(#rnodata); opacity: 1; }
+.country-map, .country-map svg, .regional-map svg { background: var(--map-water); }
+.cm-land { stroke: var(--map-coast); } .cm-target { stroke-width: 1; }
+
 /* A gap in the data looks the same in every legend as on the map */
 .legend-key i.swatch-none { background: var(--hatch-none); }
 

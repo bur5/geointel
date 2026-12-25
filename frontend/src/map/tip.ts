@@ -13,6 +13,8 @@ export interface MapTip {
   facts: { label?: string; text: string; mark?: 'up' | 'down' }[];
 }
 export interface TipWords { open: string; close: string }
+/** The facts as sentences, for the table and for screen readers. */
+export const factsText = (facts: MapTip['facts']) => facts.map((f) => (f.label ? `${f.label}: ${f.text}` : f.text.charAt(0).toUpperCase() + f.text.slice(1)).replace(/[.\s]+$/, '')).join('. ');
 
 const node = (tag: string, cls: string, text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 

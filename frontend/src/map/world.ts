@@ -7,7 +7,7 @@ import { wireLegend } from './legend';
 import { dotPlaces, Names } from './names';
 import { HEIGHT, project, WIDTH } from './project';
 import { mapTable } from './table';
-import { Tip, type MapTip } from './tip';
+import { factsText, Tip, type MapTip } from './tip';
 import { Navigator, type View } from './view';
 
 export type { MapTip } from './tip';
@@ -81,7 +81,9 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   const layer = coarseLayer();
   const id = stage.id + (o.focus ? ':' + o.focus.join() : '');
   const kept = memory.get(id);
-  let only = kept?.only ?? new Set<string>();
+  /** A page may keep its own level switch and only mark the map: data-only="4" means d-4. */
+  const marked = () => (stage.dataset.only ?? '').split(' ').filter(Boolean).map((x) => (/^\d$/.test(x) ? `d-${x}` : x));
+  let only = new Set(stage.dataset.only ? marked() : kept?.only);
   let peek: string | undefined;
   let selected = o.selected ?? '';
   let hovered = '', cursor = '';
@@ -91,6 +93,9 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   const loading = o.empty !== 'plain' && ![...raw.values()].some(Boolean);
   const classOf = (key: string) => raw.get(key) || (o.empty === 'plain' || loading ? '' : 'nodata');
   const known = (key: string) => !!raw.get(key);
+  const count = (token: string) => places.filter((p) => classOf(p.key).split(' ').includes(token)).length;
+  // A choice made on a map of another kind means nothing here.
+  if (!loading) for (const token of only) if (!count(token)) only.delete(token);
   const textOf = (key: string) => o.labelOf(key, territoryName(placeOf.get(key)!, lang));
   const nameOf = (key: string) => o.nameOf?.(key) ?? textOf(key).split(/: |\. /)[0];
   const tipOf = (key: string): MapTip => {
@@ -141,10 +146,11 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   const names = svgEl('g', 'gi-names');
   names.setAttribute('aria-hidden', 'true');
   places.forEach((p, i) => {
+    if (!layer.shapes[i]) return; // Tuvalu: too small for a shape, always a dot
     const path = svgEl('path', `country ${classOf(p.key)}`);
     path.dataset.country = p.key;
     if (SHARED[p.key]) { path.setAttribute('class', 'gi-shared'); path.style.fill = `url(#${stage.id}-${p.key.slice(5)})`; }
-    if (layer.shapes[i]) paths.set(p.key, path);
+    paths.set(p.key, path);
     land.append(path);
   });
   const dotEls = new Map<string, SVGCircleElement>();
@@ -239,6 +245,11 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   }
   function settled() {
     if (!stage.isConnected) return;
+    // The map moved under a resting pointer: point again at what is there now.
+    if (last && !fingers.size && performance.now() - engaged < 1500) {
+      const { clientX, clientY } = last, target = document.elementFromPoint(clientX, clientY);
+      if (target && svg.contains(target)) pointAt({ clientX, clientY, target });
+    }
     const home = nav.atHome;
     svg.style.touchAction = home ? 'pan-y' : 'none';
     svg.classList.toggle('is-zoomed', !home);
@@ -319,6 +330,11 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   let moved = false, pressed = '', pinch: { view: View; span: number; fx: number; fy: number } | undefined;
   let trail: { t: number; x: number; y: number }[] = [];
   let engaged = 0, pending = 0, last: PointerEvent | undefined;
+  function pointAt(e: { clientX: number; clientY: number; target: EventTarget | null }) {
+    const key = hit(e, 9);
+    hover(key);
+    if (key) { const [x, y] = point(e); tip.at(key, tipOf(key), x, y); } else if (!tip.docked) tip.hide();
+  }
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     engaged = performance.now();
@@ -339,13 +355,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     if (!finger) {
       if (e.pointerType === 'touch') return;
       last = e;
-      pending ||= requestAnimationFrame(() => {
-        pending = 0;
-        if (!last || fingers.size) return;
-        const key = hit(last, 9);
-        hover(key);
-        if (key) { const [x, y] = point(last); tip.at(key, tipOf(key), x, y); } else if (!tip.docked) tip.hide();
-      });
+      pending ||= requestAnimationFrame(() => { pending = 0; if (last && !fingers.size) pointAt(last); });
       return;
     }
     const dx = e.clientX - finger.x, dy = e.clientY - finger.y;
@@ -394,6 +404,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     if (!pinched && (engaged <= lastScroll || (nav.atHome && e.deltaY > 0))) return;
     e.preventDefault();
     const [x, y] = point(e);
+    engaged = performance.now();
     const delta = Math.max(-160, Math.min(160, e.deltaY * (e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? 240 : 1)));
     if (!tip.docked) tip.hide();
     nav.wheelBy(delta * (pinched ? 0.011 : 0.0024), x, y);
@@ -410,16 +421,16 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     if (p && !nav.atHome && !onScreen(key)) nav.fly(nav.centred([p.x, p.y], nav.zoom), 420);
   }
   function moveCursor(dx: number, dy: number) {
-    const start = cursor || (selected && known(selected) ? selected : '');
+    const start = cursor || (selected && known(selected) && !isOff(selected) ? selected : '');
     if (!start) {
       const [cx, cy] = nav.toWorld(width / 2, height / 2);
-      cursor = places.filter((p) => known(p.key)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]?.key ?? '';
+      cursor = places.filter((p) => known(p.key) && !isOff(p.key)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]?.key ?? '';
     } else if (!cursor) cursor = start;
     else {
       const from = placeOf.get(cursor)!;
       let best = '', score = Infinity;
       for (const p of places) {
-        if (p.key === cursor || !known(p.key)) continue;
+        if (p.key === cursor || !known(p.key) || isOff(p.key)) continue;
         const ax = p.x - from.x, ay = p.y - from.y;
         const along = ax * dx + ay * dy, aside = Math.abs(ax * dy) + Math.abs(ay * dx);
         if (along <= 0 || aside > along * 1.6) continue;
@@ -434,7 +445,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const about = tipOf(cursor);
     if (narrow()) tip.dock(cursor, about, false);
     else { const p = placeOf.get(cursor)!; tip.at(cursor, about, p.x * nav.view.s + nav.view.x, p.y * nav.view.s + nav.view.y); }
-    live.textContent = [about.name, about.level && `${about.level.n} — ${about.level.name}`, about.chance && `${about.chance.text} (${about.chance.range})`, ...about.facts.map((f) => (f.label ? `${f.label}: ${f.text}` : f.text))].filter(Boolean).join('. ');
+    live.textContent = [about.name, about.level && `${about.level.n} — ${about.level.name}`, about.chance && `${about.chance.text} (${about.chance.range})`, factsText(about.facts)].filter(Boolean).join('. ');
   }
   const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   svg.addEventListener('keydown', (e) => {
@@ -453,7 +464,6 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   svg.addEventListener('blur', () => { if (!tip.docked) tip.hide(); hover(''); cursor = ''; });
 
   // ---------------------------------------------------------------- legend and table
-  const count = (token: string) => places.filter((p) => classOf(p.key).split(' ').includes(token)).length;
   wireLegend(stage, words, count, (next) => { only = next; const m = memory.get(id); if (m) m.only = next; filter(); }, (token) => { peek = token; filter(); }, only);
   const card = stage.closest<HTMLElement>('.map-card, .affected-layout') ?? stage.parentElement!;
   card.querySelectorAll('.gi-table, .gi-borders').forEach((n) => n.remove());
@@ -465,10 +475,8 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     .map((p) => ({ key: p.key, tip: tipOf(p.key), order: o.orderOf?.(p.key) ?? 0 }))
     .sort((a, b) => b.order - a.order || a.tip.name.localeCompare(b.tip.name, lang));
   const redrawTable = mapTable(under, { ...words, title: words.table }, rows, (key) => { pick(key); o.select(key); });
-  // A page may keep its own level switch and only mark the map: data-only="4" means d-4.
-  const outside = new MutationObserver(() => { const l = stage.dataset.only; only = new Set(l ? l.split(' ').map((x) => (/^\d$/.test(x) ? `d-${x}` : x)) : []); filter(); });
+  const outside = new MutationObserver(() => { only = new Set(marked()); filter(); });
   outside.observe(stage, { attributes: true, attributeFilter: ['data-only'] });
-  if (stage.dataset.only) only = new Set([`d-${stage.dataset.only}`]);
 
   // ---------------------------------------------------------------- start
   lines(layer);

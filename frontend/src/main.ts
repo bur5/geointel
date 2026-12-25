@@ -23,6 +23,10 @@ import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer,
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
 import { ALIASES, SHORT_RU } from './aliases';
+import { changeScale } from './charts/compare';
+import { levelHistory } from './charts/levels';
+import { confidence, probabilityScale, scaleMax, scaleTicks } from './charts/probability';
+import { wireChartTips } from './charts/tips';
 import { applyFolds, labelTables, scrollRegions, toggleFold } from './layout';
 import { dayText, hazardName, lowerFirst, severityText, sourceVersion } from './plain';
 import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
@@ -302,10 +306,7 @@ function comparison(type: string, h: HorizonKey, p: number): string {
   return t().aboutAverage;
 }
 
-function rangeBar(v: Probability, cls: string) {
-  const left = v.low * 100, width = Math.max((v.high - v.low) * 100, 0.6), dot = v.p * 100;
-  return `<span class="bar" aria-hidden="true"><span class="bar-range ${cls}" style="left:${left}%;width:${width}%"></span><span class="bar-dot" style="left:${dot}%"></span></span>`;
-}
+const rangeBar = (v: Probability, cls: string, ticks = false, max = 1, average?: number) => probabilityScale(v, { tone: cls, ticks, max, average });
 
 const isHidden = (risk: Risk | undefined, h: HorizonKey) => !!risk?.hidden_horizons?.includes(h);
 const hiddenNote = () => (lang === 'ru' ? 'не показываем: на этом сроке прогноз нельзя проверить' : 'not shown: this horizon cannot be checked');
@@ -327,11 +328,11 @@ const statusNote = () => (lang === 'ru'
 
 function value(risk: Risk, h: HorizonKey, size: 'lg' | 'sm' = 'sm') {
   if (risk.display?.mode === 'status') return `<div class="value value-${size} value-status"><span class="muted-text small">${statusNote()}</span></div>`;
-  if (isHidden(risk, h)) return `<div class="value value-${size}"><span class="muted-text" title="${hiddenNote()}" aria-label="${hiddenNote()}">—</span></div>`;
+  if (isHidden(risk, h)) return `<div class="value value-${size}"><span class="muted-text" title="${hiddenNote()}" aria-label="${hiddenNote()}">—</span>${probabilityScale(undefined)}</div>`;
   if (risk.display?.mode === 'group' && risk.question === 'onset_within') return `<div class="value value-${size} value-group"><span class="num-text">${groupText(risk)}</span><span class="muted-text small">${groupedNote()}</span></div>`;
   const v = risk.horizons[h];
   const cls = risk.question === 'active_at_end' ? 'active' : band(v.p);
-  return `<div class="value value-${size}"><span class="num">${pct(v.p)}</span>${rangeBar(v, cls)}<span class="range">${pct(v.low)} – ${pct(v.high)}</span></div>`;
+  return `<div class="value value-${size}"><span class="num">${pct(v.p)}</span>${rangeBar(v, cls, size === 'lg')}<span class="range">${pct(v.low)} – ${pct(v.high)}${confidence(risk.confidence, `${t().confidence}: ${confidenceText(risk.confidence)}`)}</span></div>`;
 }
 
 function summarySentences(country: CountryEntry | undefined, h: HorizonKey): string {
@@ -931,15 +932,18 @@ function eventsSection(country: CountryEntry) {
   const shown = onset.filter((e) => isHidden(risk(e), h) || (() => { const avg = worldAverage(e.key, h); return !avg || risk(e).horizons[h].p / avg > 0.67; })())
     .sort((a, b) => Number(isHidden(risk(a), h)) - Number(isHidden(risk(b), h)) || risk(b).horizons[h].p - risk(a).horizons[h].p);
   const lower = onset.filter((e) => !shown.includes(e)).sort((a, b) => risk(b).horizons[h].p - risk(a).horizons[h].p);
+  // One scale for all rows of the card, no longer than they need; its figures stand on top.
+  const evMax = scaleMax(shown.filter((e) => !isHidden(risk(e), h)).flatMap((e) => [risk(e).horizons[h].high, worldAverage(e.key, h) ?? 0]));
   const row = (e: EventTypeEntry) => {
     const r = risk(e);
     if (isHidden(r, h)) return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><p class="ev-hidden ev-span">${escape(c.hidden(hLabel))}</p></div>`;
     const v = r.horizons[h];
     return `<div class="ev-row"><b class="ev-title">${escape(typeLabel(e))}</b><span class="ev-p">${pct(v.p)}</span>
-      <span class="ev-bar" role="img" aria-label="${escape(range(v))}">${rangeBar(v, band(v.p))}</span>
+      <span class="ev-bar" role="img" aria-label="${escape(range(v))}">${rangeBar(v, band(v.p), false, evMax, worldAverage(e.key, h))}</span>
       <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
+    ${shown.some((e) => !isHidden(risk(e), h)) ? `<div class="ev-row gi-ev-axis" aria-hidden="true"><span></span><span></span><span class="ev-bar">${scaleTicks(evMax)}</span><span class="ev-range gi-tip-key">${lang === 'ru' ? 'среднее по миру' : 'world average'}</span></div>` : ''}
     ${shown.map(row).join('')}
     ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(lowerFirst(typeLabel(e)))} ${pct(risk(e).horizons[h].p)} (${range(risk(e).horizons[h])})`).join(', ')}.</p>` : ''}</div>` : '';
   // Shown as a group only.
@@ -1045,7 +1049,7 @@ function countryPage() {
   }).join('');
   const c = cp();
   const d = country ? dangerOf(country) : undefined;
-  const top = !country ? '' : d ? levelHero(d, lang, pct, escape) : signalsData ? countryAlert(country) : '';
+  const top = !country ? '' : d ? levelHero(d, lang, pct, escape) + historyCard(d) : signalsData ? countryAlert(country) : '';
   return `<section class="country-head">
       <p class="crumbs"><a href="#overview">${t().navOverview}</a> / ${escape(countryName(country, selected))}${snapshot ? ` · ${c.updated} ${formatDate(snapshot.generated_at)}` : ''}</p>
       <div class="country-title"><h1>${escape(countryName(country, selected))}</h1>${country ? pinButton(country.iso3) : ''}
@@ -1068,6 +1072,15 @@ function countryPage() {
     <section class="section" id="country-migration">${migrationSection(viewContext(), selected, linksData)}</section>
     ${country ? contextSection(country) : ''}
     <section class="section" id="all-risks"><div class="section-head"><h2>${t().allRisks}</h2><p>${t().intervalText}</p></div><div class="risk-blocks">${blocks}</div></section>`;
+}
+
+/** How the level has moved; shown once the data carry a history (danger.history). */
+function historyCard(d: DangerInfo) {
+  if (!d.history) return '';
+  const ru = lang === 'ru', title = ru ? 'Как менялся уровень' : 'How the level has moved';
+  const chart = levelHistory(d.history, { label: title, day: (iso) => dayText(iso, lang).replace(/ \d{4}.*$/, ''), none: ru ? 'нет данных' : 'no data',
+    level: (n) => `${hl().levelWord} ${n} — ${dangerName(n, lang).toLowerCase()}`, version: (v) => (ru ? `новая версия модели ${v}: скачок в этот день может быть от методики` : `new model version ${v}: a jump on this day may come from the method`) });
+  return chart && `<div class="card gi-history-card"><div><h2>${title}</h2>${d.history.versions?.length ? `<p class="muted-text small gi-version-key">${ru ? 'новая версия модели' : 'new model version'}</p>` : ''}</div>${chart}</div>`;
 }
 
 function neighboursCard(country: CountryEntry) {
@@ -1211,7 +1224,9 @@ async function fillHazards(iso3: string) {
 function changeList(changes: Change[]) {
   if (!changes.length) return notice(t().noChanges);
   const countries = byIso();
-  return `<ul class="changes">${changes.slice(0, 200).map((change) => {
+  // One scale for the whole list, so the rows can be compared.
+  const max = scaleMax(changes.slice(0, 200).flatMap((c) => (c.kind === 'state_change' ? [] : [Number(c.from), Number(c.to), countries.get(c.iso3)?.risks[c.event_type]?.horizons[c.horizon as HorizonKey]?.high ?? 0])));
+  return `${changes.some((c) => c.kind !== 'state_change') ? `<div class="gi-change-axis">${scaleTicks(max)}</div>` : ''}<ul class="changes">${changes.slice(0, 200).map((change) => {
     const name = countryName(countries.get(change.iso3), change.iso3);
     const type = typeLabel(typeEntry(change.event_type));
     const head = `<button type="button" class="link" data-select="${change.iso3}">${escape(name)}</button><span class="change-type">${escape(type)}</span>`;
@@ -1220,8 +1235,9 @@ function changeList(changes: Change[]) {
     }
     const delta = change.delta ?? 0;
     const pp = (Math.abs(delta) * 100).toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
+    const now = countries.get(change.iso3)?.risks[change.event_type]?.horizons[change.horizon as HorizonKey];
     return `<li>${head}<span class="change-detail">${escape(horizonLabel(change.horizon ?? ''))}: ${pct(Number(change.from))} → <strong>${pct(Number(change.to))}</strong>
-      <span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${pp} ${t().pp}</span></span></li>`;
+      <span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${pp} ${t().pp}</span>${changeScale(Number(change.from), Number(change.to), { low: now?.low, high: now?.high, max })}</span></li>`;
   }).join('')}</ul>`;
 }
 
@@ -1573,6 +1589,8 @@ root.addEventListener('click', (event) => {
   if (target.closest('[data-lang]')) { lang = lang === 'ru' ? 'en' : 'ru'; store('geointel.lang', lang); render(); return; }
   if (target.closest('[data-retry]')) void start();
 });
+
+wireChartTips(root);
 
 root.addEventListener('submit', (event) => {
   const form = (event.target as HTMLElement).closest<HTMLFormElement>('#expert-form');
