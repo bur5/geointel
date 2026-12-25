@@ -123,6 +123,24 @@ test('names on the map: with the level, and still there when most of the country
   await expect(page.locator('#scenario-map .labels')).toContainText('Россия');
 });
 
+test('zoom buttons work after the tools have been redrawn', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.ws-side .rows .row')).toHaveCount(7);
+  const scale = () => page.locator('#map .lands').evaluate((g) => Number(/scale\(([\d.]+)/.exec(g.getAttribute('transform') ?? '')?.[1]));
+  const start = await scale();
+  await page.locator('.ws-dock [data-level="4"]').click(); // redraws the tools
+  await page.getByRole('button', { name: 'Приблизить' }).click();
+  await expect.poll(scale).toBeGreaterThan(start * 1.5);
+  await page.getByRole('button', { name: 'Отдалить' }).click();
+  await expect.poll(scale).toBeLessThan(start * 1.05);
+  await page.getByRole('button', { name: 'Приблизить' }).click();
+  await expect.poll(scale).toBeGreaterThan(start * 1.5);
+  await page.getByRole('button', { name: 'Показать весь мир' }).click();
+  await expect.poll(scale).toBeLessThan(start * 1.05);
+});
+
 test('the scale filters the list and the map together', async ({ page }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
