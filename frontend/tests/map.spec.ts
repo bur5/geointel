@@ -160,27 +160,30 @@ test('dragging moves a zoomed map and does not select; the view stays when the p
   await expect.poll(where).toBe(moved);
 });
 
-test('legend steps filter the map and the table', async ({ page }) => {
+test('the level switch above the map and the legend steps filter the map and the table', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await open(page);
-  const step = page.locator('.danger-legend [data-map-step="d-4"]');
-  await expect(step).toContainText('Очень высокий');
+  // The danger map: the scale of the page is its legend and marks the map with data-only.
+  const step = page.locator('[data-level-only="4"]');
   await expect(page.locator('.gi-table summary')).toContainText('24');
   await step.click();
   await expect(step).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#map path[data-country="804"]')).not.toHaveClass(/is-off/);
   await expect(page.locator('#map path[data-country="276"]')).toHaveClass(/is-off/);
   await expect(page.locator('#map circle[data-country="702"]')).toHaveClass(/is-off/);
-  await page.locator('.danger-legend [data-map-step="d-3"]').click();
   await page.locator('.gi-table summary').click();
-  await expect(page.locator('.gi-table tbody tr')).toHaveCount(8); // four at level 4, four at level 3
+  await expect(page.locator('.gi-table tbody tr')).toHaveCount(4);
   await expect(page.locator('.gi-table tbody tr').first()).toContainText('Очень высокий');
+  await step.click();
+  await expect(page.locator('#map .is-off')).toHaveCount(0);
   await page.locator('.gi-table tbody button', { hasText: 'Индия' }).click();
   await expect(page.locator('#brief-heading')).toHaveText('Индия');
-  // Countries that have regions at level 5.
-  await page.locator('.gi-legend-all').click();
-  await page.locator('[data-map-step="has-5"]').click();
-  await expect(page.locator('#map path.country:not(.is-off)')).toHaveCount(1);
+  // A map of one kind of event: the steps of its own legend.
+  await page.locator('[data-picker-toggle]').click();
+  await page.locator('[data-pick="major_earthquake"]').click();
+  await page.locator('.legend [data-map-step="critical"]').click();
+  await expect(page.locator('#map path.country.critical').first()).not.toHaveClass(/is-off/);
+  await expect(page.locator('#map path.country.minimal').first()).toHaveClass(/is-off/);
   await page.locator('.gi-legend-all').click();
   await expect(page.locator('#map .is-off')).toHaveCount(0);
   await expect(page.locator('.gi-legend-all')).toBeHidden();
