@@ -211,7 +211,7 @@ const viewVerdict = (c: CountryEntry): Verdict => (eventType === 'view_travel' ?
 const viewKind = () => (eventType === 'view_travel' ? 'travel' : 'business') as 'travel' | 'business';
 // Map colour: the higher of the two assessments (1.20.0+); the GeoIntel level with older data.
 const mapLevelOf = (c: CountryEntry) => { const d = dangerOf(c); return d ? (d.map_level ?? d.level) : 0; };
-/** "Conflict (GeoIntel) 3 · for visitors (ministries) 4 · colour from the ministries" for tooltips. */
+/** "Threats in the country (GeoIntel) 3 · for visitors (ministries) 4 · colour from the ministries" for tooltips. */
 function assessText(d: DangerInfo) {
   const a = assessLabels(lang);
   // Big countries: one number for the country, the worst regions next to it (owner's decision
@@ -532,7 +532,7 @@ const HOME = {
     firstVisit: 'Вы здесь впервые с этого браузера. При следующем визите здесь появятся страны, где уровень опасности изменился. Список хранится только в этом браузере.',
     noLevelChanges: 'Уровень опасности ни у одной страны не изменился.',
     higher: 'выше', lower: 'ниже', became: 'стало', byModel: 'модель GeoIntel', byMinistries: 'МИДы',
-    changesLead: 'Цвет на карте: более высокая из оценок «конфликт» (модель GeoIntel) и «для приезжих» (МИДы). У каждого изменения указано, какая оценка его сдвинула.',
+    changesLead: 'Цвет на карте: более высокая из оценок «угрозы в стране» (модель GeoIntel) и «для приезжих» (МИДы). У каждого изменения указано, какая оценка его сдвинула.',
     more: (n: number) => `и ещё ${n}`,
     newUp: (n: number, names: string) => `Ещё у ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'страны' : 'стран'} появилась стрелка «хуже обычного»: ${names}.`,
     newVersion: (v: string) => `За это время вышла новая версия модели (${v}). Часть изменений может быть связана с методикой, а не с событиями.`,
@@ -567,7 +567,7 @@ const HOME = {
     firstVisit: 'This is your first visit from this browser. Next time, countries whose danger level changed will appear here. The list is kept only in this browser.',
     noLevelChanges: 'No country changed its danger level.',
     higher: 'higher', lower: 'lower', became: 'became', byModel: 'GeoIntel model', byMinistries: 'ministries',
-    changesLead: 'Map colour: the higher of "conflict" (GeoIntel model) and "for visitors" (ministries). Each change says which assessment moved it.',
+    changesLead: 'Map colour: the higher of "threats in the country" (GeoIntel model) and "for visitors" (ministries). Each change says which assessment moved it.',
     more: (n: number) => `and ${n} more`,
     newUp: (n: number, names: string) => `${n} more ${n === 1 ? 'country' : 'countries'} now show "worse than usual": ${names}.`,
     newVersion: (v: string) => `A new model version (${v}) was released in the meantime. Some changes may come from the method rather than from events.`,
@@ -1235,7 +1235,7 @@ function assistantContext() {
       note: s.display ? (lang === 'ru' ? s.display.note_ru : s.display.note_en) : undefined }));
   return {
     country: countryName(country), data_date: snapshot.generated_at.slice(0, 10), model_version: (snapshot as unknown as { model_version?: string }).model_version,
-    danger_level: d ? { level: d.level, level_is: 'conflict level from the GeoIntel model', scale: '1 normal, 2 elevated, 3 high, 4 very high, 5 extreme (fighting in the region)',
+    danger_level: d ? { level: d.level, level_is: 'country threat level from the GeoIntel model (conflict, crises, regional alarms)', scale: '1 normal, 2 elevated, 3 high, 4 very high, 5 extreme (fighting in the region)',
       drivers: d.drivers.slice(0, 5), ministries: d.ministries, ministry_median: d.ministry_median,
       regional: d.regional, foreigners: d.foreigners.map((f) => f.en), trend: d.trend,
       for_visitors_ministries_median: d.travel ? (d.travel.status === 'ok' ? { level: d.travel.level, of: 4, ministries: d.travel.ministries, updated: d.travel.updated,

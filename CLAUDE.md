@@ -24,6 +24,10 @@ Budget: tens of USD per month in total (LLM API + ~5–7 USD/month hosting).
 6. Secrets (API keys, passwords, tokens) are entered by the Owner only, into GitHub
    Secrets. Never commit or request them in chat.
 7. Spending money, creating accounts, or changing repository settings: ask the Owner.
+8. Standing approval (Owner, 2026-12-24): the weekly "журнал признаков" task may merge its
+   own pull request without asking, only if CI is green, there are no conflicts and the diff
+   touches nothing but the journal, warnings and assessments. The weekly audit, model and site
+   changes still wait for the Owner's approval.
 
 The earlier multi-party governance (authenticated independent review, trusted CI
 verifier, AI Manager) is superseded by this workflow. The historical handover material
