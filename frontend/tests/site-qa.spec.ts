@@ -28,6 +28,8 @@ test('search answers to everyday names, the other language and codes', async ({ 
   expect(searchCountries(items, 'корея').map((i) => i.iso3).sort()).toEqual(['KOR', 'PRK']);
   expect(searchCountries(items, 'zzz')).toEqual([]);
   await page.goto('/');
+  await expect(page.locator('#map path.country').first()).toBeVisible();
+  await page.locator('.topbar [data-search]').click();
   await page.locator('#country-search').fill('америка');
   await expect(page.locator('[role=option]').first()).toContainText('США');
 });
@@ -130,7 +132,7 @@ test('phones: tables become cards, long sections fold, the map is not covered, n
   await page.goto('/#overview');
   await expect(page.locator('#map path.country').first()).toBeVisible();
   const map = (await page.locator('#map > svg').boundingBox())!;
-  const controls = (await page.locator('#map .map-controls').boundingBox())!;
+  const controls = (await page.locator('.ws-tools .map-controls').boundingBox())!;
   expect(controls.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
   await page.locator('[data-picker-toggle]').click();
   const panel = (await page.locator('.picker-panel').boundingBox())!;

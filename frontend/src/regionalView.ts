@@ -48,6 +48,7 @@ const T = {
     noHigher: 'Регионов с более высоким уровнем сейчас нет.',
     above: (l: number, why: string) => `Уровень страны выше — ${l}: он учитывает и то, что не привязано к одному региону${why ? ` (${why})` : ''}.`,
     noPop: 'Данных о населении регионов нет: регионы считаются равными.',
+    more: 'Стихийные бедствия по регионам',
     often: 'Где чаще всего',
     perYear: (p: string) => `${p} в год`,
     stormTrack: 'По регионам не показываем: источник (GDACS) отмечает у каждого шторма только последнюю точку пути, а не места, где он ударил.',
@@ -74,6 +75,7 @@ const T = {
     noHigher: 'No region is currently at a higher level.',
     above: (l: number, why: string) => `The country level is higher, ${l}: it also counts what is not tied to one region${why ? ` (${why})` : ''}.`,
     noPop: 'No regional population data: regions are weighted equally.',
+    more: 'Natural hazards by region',
     often: 'Where most often',
     perYear: (p: string) => `${p} a year`,
     stormTrack: 'Not shown by region: the source (GDACS) marks only the last point of each storm\'s track, not the places it hit.',
@@ -123,7 +125,9 @@ export async function fillRegional(
     country && country.level > data.level_max ? esc(t.above(country.level, country.reasons.join(', '))) : '',
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
-  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(hazardName(x.name, lang), x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))).join('; ')}</span></li>`).join('');
+  // One drought can bring nine identical alerts: the text is written once, with their number.
+  const once = (texts: string[]) => [...new Set(texts)].map((x) => { const n = texts.filter((y) => y === x).length; return n > 1 ? `${x} (×${n})` : x; }).join('; ');
+  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${once(r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(hazardName(x.name, lang), x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))))}</span></li>`).join('');
   const hazards = (Object.entries(data.hazards) as [string, RegionalCountry['hazards'][string]][]).map(([key, h]) => {
     const rows = h.regions.slice(0, 4).filter((r) => r.years > 0).map((r) => {
       const reg = byCode.get(r.code);
@@ -142,9 +146,9 @@ export async function fillRegional(
   node.innerHTML = `<div class="section-head"><h2>${t.title}</h2><p>${t.lead}</p></div>
     <div class="regional-grid"><div class="regional-map">${geo ? `<svg viewBox="0 0 600 380" role="img" aria-label="${esc(t.title)}"></svg>` : ''}${unplacedShare != null && unplacedShare >= 0.3 ? `<p class="note-line unplaced">${esc(t.unplaced(pct(unplacedShare)))}</p>` : ''}</div>
     <div class="regional-summary">${summary}${reasons ? `<ul class="region-reasons">${reasons}</ul>` : ''}</div></div>
-    ${hazards ? `<h3 class="sub">${t.often}</h3><div class="regional-hazards">${hazards}</div>` : ''}
+    ${hazards || volcanoes || waves ? `<details class="regional-more"><summary>${t.more}</summary>${hazards ? `<h3 class="sub">${t.often}</h3><div class="regional-hazards">${hazards}</div>` : ''}
     ${volcanoes ? `<h3 class="sub">${t.volcanoes}</h3><ul>${volcanoes}</ul>` : ''}
-    ${waves ? `<h3 class="sub">${t.tsunami}</h3><ul>${waves}</ul>` : ''}
+    ${waves ? `<h3 class="sub">${t.tsunami}</h3><ul>${waves}</ul>` : ''}</details>` : ''}
     <p class="muted-text small">${t.source}</p>`;
   const svg = node.querySelector('svg');
   if (svg && geo) {
