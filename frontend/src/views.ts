@@ -397,7 +397,7 @@ export function scenariosPage(ctx: ViewContext, file: ScenarioFile | undefined, 
   const list = shownScenarios(file);
   const s = list.find((x) => x.key === current) ?? list[0];
   if (!s) return head + `<div class="notice" role="status"><strong>${d.unavailable}</strong></div>`;
-  return head + scenarioTabs(ctx, file, s.key) + `<section class="section">${scenarioDetail(ctx, s, horizonLabels)}</section>`;
+  return head + `<div class="scenario-page">${scenarioTabs(ctx, file, s.key)}<section class="section">${scenarioDetail(ctx, s, horizonLabels)}</section></div>`;
 }
 
 export function countryScenarios(ctx: ViewContext, file: ScenarioFile | undefined, iso3: string) {

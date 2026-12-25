@@ -17,11 +17,11 @@ import type { Ongoing } from './insights';
 import { alertCard } from './alerts';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
 import { mountAssistant, openAssistant, refreshAssistant } from './assistant';
-import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer, themeFade, toggleMotion } from './motion';
+import { animationToggle, brandHat, garland, initMotion, skyLayer, themeFade, toggleMotion } from './motion';
 import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
 import { ALIASES, SHORT_RU } from './aliases';
-import { applyFolds, labelTables, scrollRegions, toggleFold } from './layout';
+import { applyFolds, labelTables, scrollRegions, spySections, toggleFold } from './layout';
 import { dayText, hazardName, lowerFirst, severityText, sourceVersion } from './plain';
 import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
 import { applyTheme, currentTheme, mapControls, picker, pins, searchBox, setTheme, themeSaved, themeSwitch, togglePicker, togglePin, wireSearch } from './ui';
@@ -47,7 +47,7 @@ const pages = [
 type Page = typeof pages[number][0];
 // Main menu: four sections; everything else stays one click away under "More".
 const MAIN_NAV: Page[] = ['overview', 'country', 'accuracy', 'method'];
-const MORE_NAV: Page[] = ['scenarios', 'signals', 'lenses', 'migration', 'assistant', 'changes'];
+const MORE_NAV: Page[] = ['changes', 'scenarios', 'signals', 'migration', 'lenses', 'assistant'];
 
 const root = document.querySelector<HTMLElement>('#app')!;
 const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -75,6 +75,8 @@ let accuracyData: AccuracyFile | undefined;
 let trainedData: TrainedFile | undefined;
 let timeMachineData: TimeMachineFile | undefined;
 let holdoutData: HoldoutFile | undefined;
+// Level picked on the home page's world scale: the map shows only it (not kept between visits).
+let onlyLevel: number | undefined;
 let btCase = stored('geointel.btcase') ?? 'ukraine_2022';
 let currentScenario = stored('geointel.scenario') ?? 'russia_nato';
 let chainEvent: ChainEvent = (stored('geointel.chain') as ChainEvent | null) ?? 'conflict';
@@ -354,7 +356,7 @@ function legend() {
   if (eventType === 'view_political') {
     return `<div class="legend"><span class="legend-key"><i class="swatch-active"></i>${lang === 'ru' ? 'Событие кризиса, сообщают 2+ издания' : 'Crisis event, 2+ outlets'}</span><span class="legend-key"><i class="sw-minimal"></i>${lang === 'ru' ? 'Не обнаружено или не подтверждено (это не гарантия)' : 'None detected or unconfirmed (not a guarantee)'}</span></div>`;
   }
-  if (eventType === 'view_danger') return dangerLegend();
+  if (eventType === 'view_danger') return ''; // the world scale above the map is its legend
   if (isView(eventType)) {
     const kind = viewKind();
     return `<div class="legend">${([1, 2, 3, 4] as Level[]).map((l) => `<span class="legend-key"><i class="sw-${levelClass(l)}"></i>${l} — ${escape(levelLabel(kind, l, lang))}</span>`).join('')}</div>`;
@@ -368,13 +370,16 @@ function legend() {
   </div>`;
 }
 
+/** One row of controls above the map: what to show, how to group the countries, for what period. */
+function mapBar() {
+  return `<div class="map-bar">${picker(t().eventType, eventType, pickGroups())}${lensSwitch()}
+    ${isView(eventType) ? '' : `<div class="toolbar-group"><span>${t().horizon}</span>${horizonSwitch()}</div>`}</div>`;
+}
+const viewNote = () => (!isView(eventType) ? '' : `<p>${eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? dangerNote() : eventType === 'view_travel' ? t().viewTravelNote : t().viewBusinessNote}</p>`);
+
 function mapBlock() {
   return `<div class="map-card">
-    <div class="toolbar">
-      ${picker(t().eventType, eventType, pickGroups())}
-      ${isView(eventType) ? `<p class="toolbar-note">${eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? dangerNote() : eventType === 'view_travel' ? t().viewTravelNote : t().viewBusinessNote}</p>` : `<div class="toolbar-group"><span>${t().horizon}</span>${horizonSwitch()}</div>`}
-    </div>
-    <div class="map-stage" id="map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${escape(mapTitle())}">
+    <div class="map-stage" id="map"${eventType === 'view_danger' && onlyLevel ? ` data-only="${onlyLevel}"` : ''}><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${escape(mapTitle())}">
       <defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
         <rect class="hatch-bg" width="6" height="6"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2.2"/></pattern>
         <pattern id="nodata" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
@@ -383,6 +388,7 @@ function mapBlock() {
       ${mapControls(lang)}
     </div>
     ${legend()}
+    <div class="map-notes"><p>${hl().mapHint}${eventType === 'view_danger' && dangerPrev ? ` ${theme === 'newyear' ? hl().mapNoteNy : hl().mapNote}` : ''}</p>${viewNote()}</div>
   </div>`;
 }
 
@@ -525,7 +531,10 @@ function ranking() {
 // ------------------------------------------------------------------ home page
 const HOME = {
   ru: {
-    lead: (n: number) => `Уровень опасности от 1 до 4 для каждой из ${n} стран и до 5 — для регионов внутри страны. Нажмите на страну, чтобы узнать, что это значит для жителей, путешественников, бизнеса и переезжающих.`,
+    lead: (n: number) => `Уровень опасности от 1 до 4 для каждой из ${n} стран и до 5 — для регионов внутри страны.`,
+    mapHint: 'Нажмите на страну, чтобы узнать, что это значит для жителей, путешественников, бизнеса и переезжающих.',
+    scale: 'Сколько стран на каждом уровне опасности', showOnly: 'показать на карте только эти страны',
+    sinceData: 'с прошлого обновления данных',
     often: 'данные обновляются ежедневно',
     changesTitle: 'Что изменилось с вашего визита',
     since: (d: string) => `с ${d}`,
@@ -560,7 +569,10 @@ const HOME = {
     levelWord: 'уровень',
   },
   en: {
-    lead: (n: number) => `Danger level 1 to 4 for each of ${n} countries, and up to 5 for regions within a country. Select a country to see what it means for residents, travellers, business and people relocating.`,
+    lead: (n: number) => `Danger level 1 to 4 for each of ${n} countries, and up to 5 for regions within a country.`,
+    mapHint: 'Select a country to see what it means for residents, travellers, business and people relocating.',
+    scale: 'How many countries are at each danger level', showOnly: 'show only these countries on the map',
+    sinceData: 'since the previous data update',
     often: 'data are updated daily',
     changesTitle: 'What changed since your visit',
     since: (d: string) => `since ${d}`,
@@ -651,13 +663,29 @@ const dangerEntries = () => Object.entries(signalsData?.countries ?? {})
 const fiveRegions = (d: DangerInfo) => (d.regional?.max === 5 ? d.regional.max_regions.length : 0);
 const openLink = (iso3: string) => `<a href="#country/${iso3}" data-open="${iso3}">${escape(nameOf(iso3))}</a>`;
 
+/** Probability changes since the previous data update, the largest first (home page). */
+function dataChanges() {
+  if (!snapshot) return '';
+  if (!snapshot.previous_generated_at) return `<p class="muted-text">${t().firstSnapshot}</p>`;
+  const size = (c: Change) => (c.kind === 'state_change' ? 9 : Math.abs(c.delta ?? 0));
+  const top = [...snapshot.changes].sort((a, b) => size(b) - size(a)).slice(0, 4);
+  if (!top.length) return `<p class="muted-text">${t().noChanges}</p>`;
+  return `<ul class="data-changes">${top.map((c) => {
+    const what = escape(lowerFirst(typeLabel(typeEntry(c.event_type))));
+    return c.kind === 'state_change'
+      ? `<li><span>${openLink(c.iso3)} <span class="muted-text">${what}</span></span><b class="dc-val">${c.to === 'active_at_end' ? t().stateStarted : t().stateEnded}</b></li>`
+      : `<li><span>${openLink(c.iso3)} <span class="muted-text">${what}, ${escape(horizonLabel(c.horizon ?? '').toLowerCase())}</span></span><span class="dc-val">${pct(Number(c.from))} → <b>${pct(Number(c.to))}</b></span></li>`;
+  }).join('')}</ul>`;
+}
+
 function changesAside() {
   const h = hl();
-  const head = (since = '') => `<div class="aside-head"><h2 id="changes-h">${h.changesTitle}</h2>${since ? `<span>${since}</span>` : ''}</div>`;
+  const head = (since = '', title: string = h.changesTitle) => `<div class="aside-head"><h2 id="changes-h">${title}</h2>${since ? `<span>${since}</span>` : ''}</div>`;
   const probs = previousVisit && snapshot ? changesSince(previousVisit, snapshot).length : 0;
   const all = `<a class="more-link" href="#changes">${h.allChanges(probs)}</a>`;
   if (!signalsData) return `<aside class="changes-aside" aria-labelledby="changes-h">${head()}<p class="muted-text">…</p>${all}</aside>`;
-  if (!dangerPrev) return `<aside class="changes-aside" aria-labelledby="changes-h">${head()}<p class="muted-text">${h.firstVisit}</p>${all}</aside>`;
+  // First visit: nothing to compare with yet, so show what the last data update changed.
+  if (!dangerPrev) return `<aside class="changes-aside" aria-labelledby="changes-h">${head(h.sinceData, t().changesTitle)}${dataChanges()}<p class="muted-text small">${h.firstVisit}</p>${all}</aside>`;
   const prev = dangerPrev;
   const moved = dangerEntries().filter(([iso3]) => levelChanged(iso3))
     .map(([iso3, d]) => ({ iso3, from: prevMapLevel(iso3)!, to: d.map_level ?? d.level, by: changedBy(iso3, d) }))
@@ -669,22 +697,32 @@ function changesAside() {
   const newUp = dangerEntries().filter(([iso3, d]) => d.trend.direction === 'up' && !prev.up.includes(iso3)).map(([iso3]) => iso3);
   const version = modelVersion();
   return `<aside class="changes-aside" aria-labelledby="changes-h">${head(h.since(formatDate(prev.at)))}
-    ${moved.length ? `<p class="muted-text small">${h.changesLead}</p><ul class="level-changes">${rows}</ul>${moved.length > shown.length ? `<p class="muted-text small">${h.more(moved.length - shown.length)}</p>` : ''}` : `<p class="muted-text">${h.noLevelChanges}</p>`}
-    ${newUp.length ? `<p>${escape(h.newUp(newUp.length, newUp.slice(0, 8).map(nameOf).join(', ')))}</p>` : ''}
+    ${moved.length ? `<ul class="level-changes">${rows}</ul>${moved.length > shown.length ? `<p class="muted-text small">${h.more(moved.length - shown.length)}</p>` : ''}<p class="muted-text small">${h.changesLead}</p>` : `<p>${h.noLevelChanges}</p><h3 class="sub">${t().changesData}</h3>${dataChanges()}`}
+    ${newUp.length ? `<p class="small">${escape(h.newUp(newUp.length, newUp.slice(0, 8).map(nameOf).join(', ')))}</p>` : ''}
     ${version && prev.version && prev.version !== version ? `<p class="version-note">${escape(h.newVersion(version))} <a href="#method">${h.methodLink}</a></p>` : ''}
     ${all}</aside>`;
 }
 
-function dangerLegend() {
+/** World scale: every country on one ruler, each level as wide as its share. The levels are
+ * buttons that leave only their countries coloured on the map; for the danger map it is the legend. */
+function worldScale() {
   const h = hl();
   const entries = dangerEntries();
   const count = (l: number) => entries.filter(([, d]) => (d.map_level ?? d.level) === l).length;
   const regions5 = entries.filter(([, d]) => fiveRegions(d) > 0).length;
-  const item = (sw: string, title: string, note: string) => `<li><i class="${sw}"></i><span class="lg-name">${title}</span><span class="lg-note">${note}</span></li>`;
-  return `<ul class="danger-legend" aria-label="${lang === 'ru' ? 'Шкала опасности' : 'Danger scale'}">
-    ${[1, 2, 3, 4].map((l) => item(`sw-d${l}`, `<b>${l}</b> ${escape(dangerName(l, lang))}`, signalsData ? h.count(count(l)) : '')).join('')}
-    ${item('sw-d5', `<b>5</b> ${escape(dangerName(5, lang))}`, signalsData ? h.onlyRegions(regions5) : '')}
-    ${item('sw-none', h.noData, h.noDataNote)}</ul>`;
+  const levels = [1, 2, 3, 4];
+  const only = eventType === 'view_danger' ? onlyLevel : undefined;
+  const label = (l: number) => `<span class="lg-name"><i class="sw-d${l}" aria-hidden="true"></i><span class="lg-label">${l} ${escape(dangerName(l, lang))}</span></span>`;
+  return `<section class="world-scale"${only ? ` data-only="${only}"` : ''} aria-label="${h.scale}">
+    ${signalsData ? `<div class="ws-bar" aria-hidden="true">${levels.map((l) => `<i class="sw-d${l}" style="--n:${count(l)}"></i>`).join('')}</div>` : ''}
+    <ul class="danger-legend">
+      ${levels.map((l) => {
+        const text = signalsData ? h.count(count(l)) : '';
+        return `<li class="danger-${l}" style="--n:${signalsData ? count(l) : 1}"><button type="button" data-level-only="${l}" aria-pressed="${only === l}" aria-label="${l} ${escape(dangerName(l, lang))}: ${text || '…'}, ${h.showOnly}">
+          <span class="lg-num">${text ? `${text.split(' ')[0]} <small>${text.split(' ')[1]}</small>` : '…'}</span>${label(l)}</button></li>`;
+      }).join('')}</ul>
+    <ul class="legend-more"><li>${label(5)}<span class="lg-note">${signalsData ? h.onlyRegions(regions5) : ''}</span></li>
+      <li><span class="lg-name"><i class="sw-none" aria-hidden="true"></i>${h.noData}</span><span class="lg-note">${h.noDataNote}</span></li></ul></section>`;
 }
 
 function homeCards() {
@@ -695,7 +733,7 @@ function homeCards() {
   const up = entries.filter(([, d]) => d.trend.direction === 'up').sort((a, b) => b[1].trend.ratio - a[1].trend.ratio);
   const ratio = (x: number) => '×' + x.toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
   const veryHigh = `<section class="card" aria-labelledby="vh-h"><h2 id="vh-h">${h.veryHigh(h.count(four.length))}</h2><p class="muted-text small">${escape(h.veryHighNote(four.length - mfa, mfa))}</p>
-    <p class="country-run">${four.map(([iso3, d]) => `${openLink(iso3)}${fiveRegions(d) ? ` (${fiveRegions(d)})` : ''}${d.map_by === 'ministries' ? ` <span class="mfa-tag">${h.byMfa}</span>` : ''}`).join(', ')}</p></section>`;
+    <ul class="name-list">${four.map(([iso3, d]) => `<li>${openLink(iso3)}${fiveRegions(d) ? ` (${fiveRegions(d)})` : ''}${d.map_by === 'ministries' ? ` <span class="mfa-tag">${h.byMfa}</span>` : ''}</li>`).join('')}</ul></section>`;
   const worse = `<section class="card" aria-labelledby="up-h"><h2 id="up-h">${h.worse(h.count(up.length))}</h2><p class="muted-text small">${h.worseNote}</p>
     ${up.length ? `<ul class="trend-list">${up.slice(0, 8).map(([iso3, d]) => `<li><span>${openLink(iso3)}${d.trend.risk ? ` <span class="muted-text">${escape(lowerFirst(st(lang).risk[d.trend.risk] ?? labelOf(d.trend.risk)))}</span>` : ''}</span><b>${ratio(d.trend.ratio)}</b></li>`).join('')}</ul>`
       : `<p class="muted-text">${h.worseNone}</p>`}${up.length > 8 ? `<p class="muted-text small">${h.more(up.length - 8)}: ${up.slice(8).map(([iso3]) => openLink(iso3)).join(', ')}</p>` : ''}</section>`;
@@ -705,7 +743,7 @@ function homeCards() {
       const d = dangerOf(c);
       return `<li>${openLink(c.iso3)}${d ? `<span class="mine-level">${levelChanged(c.iso3) ? `<span class="chg-dot" title="${h.changesTitle}"></span>${dangerTile(prevMapLevel(c.iso3)!, lang)}→` : ''}${dangerTile(d.map_level ?? d.level, lang)}${d.trend.direction !== 'flat' ? trendChip(d, lang) : ''}</span>` : ''}</li>`;
     }).join('')}</ul></section>`
-    : `<section class="card card-dashed" aria-labelledby="mine-h"><h2 id="mine-h">${h.mine}</h2><p class="muted-text">${h.mineEmpty}</p><a class="button" href="#country">${h.mineCta}</a></section>`;
+    : `<section class="card" aria-labelledby="mine-h"><h2 id="mine-h">${h.mine}</h2><p class="muted-text">${h.mineEmpty}</p><a class="button button-outline" href="#country">${h.mineCta}</a></section>`;
   return `<div class="home-cards">${veryHigh}${worse}${mine}</div>`;
 }
 
@@ -726,12 +764,13 @@ function overview() {
   const h = hl();
   return `<section class="home-top">
       <div class="hero"><h1>${t().heroTitle}</h1><p>${escape(h.lead(snapshot?.countries.length ?? 0))}</p>
-        <p class="updated-line"><span class="live-dot" aria-hidden="true"></span>${t().updated} ${snapshot ? formatDate(snapshot.generated_at) : ''} · ${h.often}</p></div>
+        <p class="updated-line"><span class="live-dot" aria-hidden="true"></span>${t().updated} ${snapshot ? formatDate(snapshot.generated_at) : ''}, ${h.often}</p></div>
+      ${worldScale()}
       ${changesAside()}
     </section>
     <section class="home-map" aria-labelledby="map-heading">
-      <div class="home-map-head"><h2 id="map-heading">${escape(mapTitle())}</h2>${eventType === 'view_danger' && dangerPrev ? `<p class="muted-text small">${theme === 'newyear' ? h.mapNoteNy : h.mapNote}</p>` : ''}</div>
-      ${lensSwitch()}
+      <h2 id="map-heading" class="sr-only">${escape(mapTitle())}</h2>
+      ${mapBar()}
       <div class="explorer">${mapBlock()}${grouped ? groupPanel() : briefPanel()}</div>
     </section>
     ${grouped ? groupGrid() : ranking()}
@@ -739,10 +778,11 @@ function overview() {
     ${trustBand()}`;
 }
 
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>';
 function pinButton(iso3: string) {
   const on = pins().includes(iso3);
-  const label = lang === 'ru' ? (on ? '★ Вы следите' : '☆ Следить за страной') : (on ? '★ Following' : '☆ Follow this country');
-  return `<button type="button" class="pin-button" data-pin="${iso3}" aria-pressed="${on}" title="${lang === 'ru' ? 'Страна появится в «Моих странах» на главной; список хранится только в этом браузере' : 'The country appears under "My countries" on the home page; kept only in this browser'}">${label}</button>`;
+  const label = lang === 'ru' ? (on ? 'Вы следите' : 'Следить за страной') : (on ? 'Following' : 'Follow this country');
+  return `<button type="button" class="pin-button" data-pin="${iso3}" aria-pressed="${on}" title="${lang === 'ru' ? 'Страна появится в «Моих странах» на главной; список хранится только в этом браузере' : 'The country appears under "My countries" on the home page; kept only in this browser'}">${STAR}${label}</button>`;
 }
 
 // ------------------------------------------------------------------ country page
@@ -902,6 +942,7 @@ function eventsSection(country: CountryEntry) {
       <span class="ev-range">${range(v)} · ${escape(comparison(e.key, h, v.p) || '')}</span>${worseNote(e.key, 'onset') || worseNote(e.key, 'all')}</div>`;
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
+    ${shown.some((e) => !isHidden(risk(e), h)) ? `<div class="ev-axis" aria-hidden="true"><span class="ev-ticks">${[0, 25, 50, 75, 100].map((n) => `<span>${n}%</span>`).join('')}</span></div>` : ''}
     ${shown.map(row).join('')}
     ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(lowerFirst(typeLabel(e)))} ${pct(risk(e).horizons[h].p)} (${range(risk(e).horizons[h])})`).join(', ')}.</p>` : ''}</div>` : '';
   // Shown as a group only.
@@ -1176,13 +1217,13 @@ function changeList(changes: Change[]) {
   return `<ul class="changes">${changes.slice(0, 200).map((change) => {
     const name = countryName(countries.get(change.iso3), change.iso3);
     const type = typeLabel(typeEntry(change.event_type));
-    const head = `<button type="button" class="link" data-select="${change.iso3}">${escape(name)}</button><span class="change-type">${escape(type)}</span>`;
+    const head = `<button type="button" class="link" data-select="${change.iso3}">${escape(name)}</button><span class="change-type">${escape(type)}${change.horizon ? `, ${escape(horizonLabel(change.horizon).toLowerCase())}` : ''}</span>`;
     if (change.kind === 'state_change') {
       return `<li>${head}<strong class="${change.to === 'active_at_end' ? 'up' : 'down'}">${change.to === 'active_at_end' ? t().stateStarted : t().stateEnded}</strong></li>`;
     }
     const delta = change.delta ?? 0;
     const pp = (Math.abs(delta) * 100).toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
-    return `<li>${head}<span class="change-detail">${escape(horizonLabel(change.horizon ?? ''))}: ${pct(Number(change.from))} → <strong>${pct(Number(change.to))}</strong>
+    return `<li>${head}<span class="change-detail"><span>${pct(Number(change.from))} → <strong>${pct(Number(change.to))}</strong></span>
       <span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${pp} ${t().pp}</span></span></li>`;
   }).join('')}</ul>`;
 }
@@ -1330,14 +1371,20 @@ function render() {
   const inMore = MORE_NAV.includes(page);
   root.innerHTML = `<header class="topbar">${skyLayer()}${garland()}
       <a class="brand" href="#overview" aria-label="${t().brand}">${brandHat()}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><path d="M2 12h20"/></svg><span>${t().brand}</span></a>
-      <nav class="main-nav" aria-label="${t().navLabel}">${MAIN_NAV.map((key) =>
+      <nav class="main-nav" id="main-nav" aria-label="${t().navLabel}">${MAIN_NAV.map((key) =>
         `<a href="#${key}"${key === page ? ' aria-current="page"' : ''}>${label(key)}</a>`).join('')}
         <details class="nav-more"><summary${inMore ? ' class="is-current"' : ''}>${inMore ? `${t().navMore}: ${label(page)}` : t().navMore}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div class="nav-more-panel">${MORE_NAV.map((key) => key === 'assistant' ? `<a href="#assistant" data-ask-ai>${label(key)}</a>` : `<a href="#${key}"${key === page ? ' aria-current="page"' : ''}>${label(key)}</a>`).join('')}</div></details></nav>
       <div class="topbar-meta">${snapshot ? searchBox(lang) : ''}${themeSwitch(theme, lang)}${animationToggle(lang)}<button type="button" class="lang" data-lang lang="${lang === 'ru' ? 'en' : 'ru'}"><span class="lang-full">${t().langSwitch}</span><span class="lang-short" aria-hidden="true">${lang === 'ru' ? 'EN' : 'RU'}</span></button></div>
+      <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="${t().navLabel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h16"/><path d="M4 15.5h16"/></svg></button>
     </header>
-    <main id="workspace" tabindex="-1">${body(page)}</main>
-    <footer class="footer"><p>${t().brand}. ${t().summaryCaveat}</p>${snapshot ? `<p>${t().updated} ${formatDate(snapshot.generated_at)}${modelVersion() ? ` · ${t().modelVersion} ${escape(modelVersion()!)}` : ''}</p>` : ''}</footer>`;
+    <main id="workspace" class="page-${page}" tabindex="-1">${body(page)}</main>
+    <footer class="footer"><div class="footer-in">
+      <div><h2>${t().brand}</h2><p>${t().summaryCaveat}</p></div>
+      <nav aria-label="${t().footerNav}"><h2>${t().footerNav}</h2><ul class="footer-links">${[...MAIN_NAV, ...MORE_NAV].map((key) => `<li><a href="#${key}"${key === 'assistant' ? ' data-ask-ai' : ''}>${label(key)}</a></li>`).join('')}</ul></nav>
+      ${snapshot ? `<div><h2>${t().footerData}</h2><p>${t().updated} ${formatDate(snapshot.generated_at)}${modelVersion() ? `, ${t().modelVersion} ${escape(modelVersion()!)}` : ''}</p>
+        <p><a href="#method">${t().footerSources}</a></p></div>` : ''}</div></footer>`;
+  document.documentElement.classList.remove('nav-open');
   if (snapshot) {
     wireSearch(root, () => (snapshot?.countries ?? []).map((c) => ({ iso3: c.iso3, name: countryName(c), level: mapLevelOf(c) || undefined, alt: otherNames(c) })),
       (iso) => { selected = iso; store('geointel.country', iso); if (location.hash === `#country/${iso}`) { render(); window.scrollTo(0, 0); } else location.hash = `#country/${iso}`; }, lang);
@@ -1351,7 +1398,7 @@ function render() {
   if (page === 'country' && snapshot) hideMissingSections();
   labelTables(root);
   scrollRegions(root);
-  introHeading(root);
+  if (page === 'country' && snapshot) spySections(root);
   refreshAssistant();
   drawExtraMaps();
   const map = root.querySelector<HTMLElement>('#map');
@@ -1472,7 +1519,8 @@ root.addEventListener('click', (event) => {
   const themeKey = target.closest<HTMLElement>('[data-theme-set]')?.dataset.themeSet as Theme | undefined;
   if (themeKey) { themeFade(); theme = setTheme(themeKey); applyTheme(theme); markTheme(); return; }
   if (target.closest('[data-anim-toggle]')) { toggleMotion(); return; }
-  if (!target.closest('.nav-more')) root.querySelector<HTMLDetailsElement>('.nav-more[open]')?.removeAttribute('open');
+  if (target.closest('[data-nav-toggle]')) { toggleMenu(); return; }
+  if (!target.closest('.nav-more') && !menuOpen()) root.querySelector<HTMLDetailsElement>('.nav-more[open]')?.removeAttribute('open');
   if (target.closest('[data-picker-toggle]')) { togglePicker(root); return; }
   const pick = target.closest<HTMLElement>('[data-pick]')?.dataset.pick;
   if (pick) { eventType = pick; store('geointel.type', pick); render(); return; }
@@ -1481,6 +1529,13 @@ root.addEventListener('click', (event) => {
   if (pin) { togglePin(pin); render(); return; }
   const fold = target.closest<HTMLElement>('[data-fold]')?.dataset.fold;
   if (fold) { toggleFold(root, fold, lang); return; }
+  const only = Number(target.closest<HTMLElement>('[data-level-only]')?.dataset.levelOnly);
+  if (only) {
+    onlyLevel = onlyLevel === only && eventType === 'view_danger' ? undefined : only;
+    if (eventType !== 'view_danger') { eventType = 'view_danger'; store('geointel.type', eventType); render(); } else markLevel();
+    root.querySelector<HTMLElement>(`[data-level-only="${only}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const jump = target.closest<HTMLElement>('[data-jump]')?.dataset.jump;
   if (jump) { event.preventDefault(); toggleFold(root, jump, lang, true); root.querySelector(`#${jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const open = target.closest<HTMLElement>('[data-open]')?.dataset.open;
@@ -1497,7 +1552,12 @@ root.addEventListener('click', (event) => {
     currentScenario = scenarioKey;
     store('geointel.scenario', scenarioKey);
     event.preventDefault();
-    if (currentPage() === 'scenarios') { history.pushState(null, '', `#scenarios/${scenarioKey}`); render(); } else location.hash = `#scenarios/${scenarioKey}`;
+    if (currentPage() === 'scenarios') {
+      history.pushState(null, '', `#scenarios/${scenarioKey}`); render();
+      root.querySelector<HTMLElement>(`[data-scenario="${scenarioKey}"]`)?.focus({ preventScroll: true });
+      // One column (phones): the chosen scenario opens under the list, so go to it.
+      if (window.matchMedia('(max-width: 1000px)').matches) root.querySelector('#scenario-detail')?.scrollIntoView({ block: 'start' });
+    } else location.hash = `#scenarios/${scenarioKey}`;
     return;
   }
   const chain = target.closest<HTMLElement>('[data-chain]')?.dataset.chain as ChainEvent | undefined;
@@ -1523,6 +1583,7 @@ root.addEventListener('click', (event) => {
     const country = byIso().get(selected);
     if (events && country && currentPage() === 'country') {
       events.outerHTML = eventsSection(country);
+      spySections(root);
       root.querySelector<HTMLElement>(`#events [data-horizon="${h}"]`)?.focus();
     } else render();
     return;
@@ -1553,6 +1614,7 @@ root.addEventListener('change', (event) => {
 
 root.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (menuOpen()) { toggleMenu(false); root.querySelector<HTMLElement>('[data-nav-toggle]')?.focus(); return; }
     togglePicker(root, false);
     const more = root.querySelector<HTMLDetailsElement>('.nav-more[open]');
     if (more) { more.removeAttribute('open'); more.querySelector('summary')?.focus(); }
@@ -1564,6 +1626,23 @@ root.addEventListener('keydown', (event) => {
     window.scrollTo(0, 0);
   }
 });
+
+/** Leaves one danger level coloured on the home map and on the world scale; the page is not rebuilt. */
+function markLevel() {
+  for (const node of root.querySelectorAll<HTMLElement>('.world-scale, #map')) {
+    if (onlyLevel) node.dataset.only = String(onlyLevel); else delete node.dataset.only;
+  }
+  root.querySelectorAll<HTMLElement>('[data-level-only]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.levelOnly) === onlyLevel)));
+}
+
+// Narrow screens: the whole menu behind one button.
+const menuOpen = () => document.documentElement.classList.contains('nav-open');
+function toggleMenu(open = !menuOpen()) {
+  document.documentElement.classList.toggle('nav-open', open);
+  root.querySelector('.topbar')?.classList.toggle('is-open', open);
+  root.querySelector('[data-nav-toggle]')?.setAttribute('aria-expanded', String(open));
+  root.querySelector('.nav-more')?.toggleAttribute('open', open); // its links are part of the open menu
+}
 
 // The theme is pure CSS: only the switch state changes, the page is not rebuilt.
 function markTheme() {

@@ -215,8 +215,8 @@ export function signalsPage(ctx: ViewContext, data: SignalsFile | undefined) {
       <div class="legend"><div class="legend-scale"><span class="legend-title">${d.mapLegend}</span>
         <div class="ramp">${steps.map(([cls, label]) => `<span class="${cls}"><i></i><small>×${label.replace(',', ctx.lang === 'ru' ? ',' : '.')}</small></span>`).join('')}</div></div></div></section>
     <aside class="brief"><h2 class="aside-title">${d.top}</h2><ul class="mig-list">${top.map(([code, c]) =>
-      `<li><button type="button" class="link" data-select="${code}">${ctx.esc(ctx.name(code))}</button><span><b class="${factorClass(c.max_factor)}-text">×${fx(c.max_factor, ctx.lang)}</b> · ${d.activeSigns(c.active)}</span></li>`).join('')}</ul>
-      <h2 class="aside-title">${d.sourcesTitle}</h2><ul class="plain small src-status">${sources}</ul><p class="muted-text small">${d.fxCredit}</p></aside></div>
+      `<li><button type="button" class="link" data-select="${code}">${ctx.esc(ctx.name(code))}</button><span><b class="${factorClass(c.max_factor)}-text">×${fx(c.max_factor, ctx.lang)}</b> · ${d.activeSigns(c.active)}</span></li>`).join('')}</ul></aside></div>
+    <section class="section" id="signal-sources"><div class="section-head"><h2>${d.sourcesTitle}</h2><p>${d.fxCredit}</p></div><ul class="plain small src-status">${sources}</ul></section>
     <section class="section" id="sign-catalogue"><div class="section-head"><h2>${d.catalogueTitle}</h2><p>${d.catalogueLead}</p></div>
       <div class="table-wrap"><table class="table stack"><thead><tr><th>${d.colSign}</th><th>${d.colGroup}</th><th>${d.colLr}</th><th>${d.colApplies}</th><th>${d.colKind}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }

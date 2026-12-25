@@ -1,4 +1,5 @@
-// Decorative motion per theme: drawn in CSS and inline SVG, only transforms and opacity.
+// Decorative motion of the New Year theme: drawn in CSS and inline SVG, only transforms and opacity.
+// The light and dark themes have no decorations (design of 24 Dec 2026), so the switch shows only here.
 // Everything stops with "reduce motion" in the system settings, with the on/off switch in the
 // header (remembered in this browser) and while the tab is hidden. Never on the map.
 import type { Lang } from './data';
@@ -67,12 +68,11 @@ const SLEIGH = `<svg class="sleigh" viewBox="0 0 132 30" aria-hidden="true"><g c
   <g class="santa"><circle cx="27" cy="6" r="3.4"/><path d="M22 9h10l2 8H20z" class="coat"/><path d="M24.5 4.2c1-3 5-3 6 0z" class="coat"/><circle cx="31.5" cy="3.2" r="1.2" class="pom"/></g>
   <path class="sled" d="M10 12h28c2 0 3 2 2 4l-3 5H12c-3 0-4-2-3-4z"/><path class="runner" d="M8 25h30c3 0 5-2 6-4"/></svg>`;
 
-/** Decorations for the header band; all three sets are present, CSS shows the current theme's. */
+/** Decorations for the header band; always present, CSS shows them in the New Year theme. */
 export function skyLayer() {
   const stars = STARS.map(([x, y, r], i) => `<i style="left:${x}%;top:${y}%;width:${r}px;height:${r}px;animation-delay:-${(i * 0.77) % 6}s"></i>`).join('');
   const flakes = FLAKES.map(([x, d, dur]) => `<i style="left:${x}%;animation-duration:${dur}s;animation-delay:calc(var(--phase) - ${d}s)"></i>`).join('');
   return `<div class="sky" aria-hidden="true" style="--phase:${phase()}">
-    <div class="sky-light"><span class="sun"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span></div>
     <div class="sky-stars">${stars}</div>
     <div class="sky-ny"><div class="flakes">${flakes}</div><div class="sleigh-path">${SLEIGH}</div></div>
   </div>`;
@@ -83,18 +83,6 @@ export const garland = () => '<div class="garland" aria-hidden="true"><i></i><i>
 
 /** Small Santa hat on the logo (New Year only, shown by CSS). */
 export const brandHat = () => '<svg class="brand-hat" viewBox="0 0 24 18" aria-hidden="true"><path class="hat" d="M3 14C6 6 11 2 17 3c2 .4 3 2 3.5 4.5L19 8c-1-2-2.5-2.5-4-2C11 7 9 11 8 14z"/><rect class="brim" x="1" y="12.5" width="9.5" height="4" rx="2" transform="rotate(-8 6 14)"/><circle class="pom" cx="20.2" cy="8.6" r="2.3"/></svg>';
-
-let introStart: number | undefined;
-/** Fades the main heading in on the first load only (a few early re-renders continue the same fade). */
-export function introHeading(root: HTMLElement) {
-  const h1 = root.querySelector<HTMLElement>('main h1');
-  if (!h1) return;
-  const now = performance.now();
-  introStart ??= now;
-  if (now - introStart > 700) return;
-  h1.classList.add('intro');
-  h1.style.animationDelay = `-${Math.round(now - introStart)}ms`;
-}
 
 /** Soft cross-fade of colours when the theme changes (only while animations are on). */
 export function themeFade() {

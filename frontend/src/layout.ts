@@ -65,3 +65,23 @@ export function scrollRegions(root: HTMLElement) {
     if (name) box.setAttribute('aria-label', name);
   });
 }
+
+let spy: IntersectionObserver | undefined;
+/** Marks the section being read in the country page's second menu line, and keeps its link in view. */
+export function spySections(root: HTMLElement) {
+  spy?.disconnect();
+  const nav = root.querySelector<HTMLElement>('.section-nav');
+  if (!nav || !('IntersectionObserver' in window)) return;
+  const links = new Map([...nav.querySelectorAll<HTMLElement>('[data-jump]')].map((a) => [a.dataset.jump!, a]));
+  spy = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const link = links.get(e.target.id);
+      if (!link) continue;
+      if (!e.isIntersecting) { link.removeAttribute('aria-current'); continue; }
+      links.forEach((a) => a.removeAttribute('aria-current'));
+      link.setAttribute('aria-current', 'location');
+      if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: link.offsetLeft - nav.clientWidth / 3 });
+    }
+  }, { rootMargin: '-130px 0px -70% 0px' });
+  links.forEach((_, id) => { const section = root.querySelector(`#${id}`); if (section) spy!.observe(section); });
+}
