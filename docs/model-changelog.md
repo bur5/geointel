@@ -3,6 +3,33 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.25.0 (2026-12-24): the month after a strike
+- **Events that come in series.** The month was the year split evenly, also the day after a
+  strike. A scenario whose own event happened in two or more months of the last 24 now gives the
+  first month the share of the year that pairs of countries showed in the past: 34% within a
+  month of the last event, 24% after 2–3 months, 16% after 4–6, 15% later (even split: 8%).
+  Rule written before the run (`docs/backtest-rules.md`); on 2016–2020 the even split expected
+  a third of the months with an event that happened (observed / expected 2.93), the new share
+  1.10. Serial today: Iran strikes, US strikes on Iran, Iraq, Hezbollah. Dated events with
+  sources: `series.EVENTS`; outcomes entered in `accuracy.RESOLUTIONS` count too. A list not
+  checked for 45 days is not used.
+- **Yearly component.** For serial scenarios the record of such pairs replaces `history` (share
+  of years at war) with the same weight, 0.35. Expert numbers are not changed.
+- **"30 days in a row"** (Ukraine ceasefire, Hormuz): the event's date is the 30th day, so
+  without a run under way it cannot come within the first month (one day's chance is left).
+- **US guarantees**: the market "Will any country leave NATO" is another event and is no longer
+  used; only questions about the United States match. The scenario shows a word and a range
+  again, not an exact number.
+- Small chances are shown as "<1%", not "0%", in scenario ranges. The site's consistency check
+  now also requires US strikes on Iran to be no likelier than any Iran strike.
+- On the data of 24 December, 1 month: Iran 7.5% → 38%, Iraq 10% → 42%, US on Iran 7.4% → 15%,
+  Hezbollah 7.8% → 13%, Ukraine ceasefire 1.8% → 0.06%, Hormuz 1.8% → 0.06%. 1 year: Iran 51% →
+  70%, Iraq 65% → 75%, US on Iran 51% → 56%. Alert levels (with the 1.23.0 news rules): Iran, US
+  on Iran and Hezbollah yellow → orange. All 20 scenarios: `docs/audit/2026-12-24-serial-months.md`.
+- Known gaps: checked on an incomplete public copy of GED up to 2020, to be repeated on the
+  official file by the time machine; sparse series are over-forecast and dense ones
+  under-forecast; warning signs still multiply the month and may count the same strikes twice.
+
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.
