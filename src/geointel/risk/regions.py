@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from math import hypot
@@ -23,6 +24,98 @@ def _rings(geometry: dict) -> list[list[list[float]]]:
     if geometry.get("type") == "MultiPolygon":
         return [poly[0] for poly in geometry["coordinates"]]
     return []
+
+
+def _holes(geometry: dict) -> list[list[list[float]]]:
+    """Parts cut out of a region: a city that is a region of its own (Kyiv, Damascus)."""
+    if geometry.get("type") == "Polygon":
+        return list(geometry["coordinates"][1:])
+    if geometry.get("type") == "MultiPolygon":
+        return [hole for poly in geometry["coordinates"] for hole in poly[1:]]
+    return []
+
+
+# Natural Earth gives a capital and the province around it the same name ("Kyiv" twice), and some
+# provinces the name of a neighbour. Region code -> (English, Russian) name.
+NAMES = {
+    "AFG-1753": ("Daykundi", "Дайкунди"),
+    "AFG-1769": ("Panjshir", "Панджшер"),
+    "ARG-1295": ("Buenos Aires Province", "Провинция Буэнос-Айрес"),
+    "AZE-1735": ("Lachin", "Лачинский район"),
+    "BGR-2244": ("Sofia Province", "Софийская область"),
+    "BLR-2345": ("Minsk Region", "Минская область"),
+    "GBR-2108": ("Wirral", "Уиррал"),
+    "GUY-679": ("Essequibo Islands-West Demerara", "Эссекибо-Айлендс — Вест-Демерара"),
+    "HRV-1588": ("Zagreb County", "Загребская жупания"),
+    "KAZ-3207": ("Almaty Region", "Алматинская область"),
+    "LAO-3284": ("Vientiane Province", "Провинция Вьентьян"),
+    "MDG-5860": ("Alaotra-Mangoro", "Алаутра-Мангуру"),
+    "MDG-5862": ("Analamanga", "Аналаманга"),
+    "MDG-5863": ("Analanjirofo", "Аналандзируфу"),
+    "MDG-5868": ("Atsinanana", "Ацинанана"),
+    "MDG-5871": ("Bongolava", "Бунгулава"),
+    "MDG-5875": ("Itasy", "Итаси"),
+    "MDG-5881": ("Vakinankaratra", "Вакинанкаратра"),
+    "MEX-2727": ("Mexico City", "Мехико"),
+    "MEX-2731": ("State of Mexico", "Штат Мехико"),
+    "MLT-5946": ("Żebbuġ, Gozo", "Зеббудж (Гоцо)"),
+    "MOZ-1927": ("Maputo Province", "Провинция Мапуту"),
+    "MWI-1194": ("Karonga", "Каронга"),
+    "PER-591": ("Lima Region", "Регион Лима"),
+    "RUS-2364": ("Moscow Oblast", "Московская область"),
+    "RUS-2399": ("Altai Krai", "Алтайский край"),
+    "SYR-144": ("Rif Dimashq", "Риф-Дамаск"),
+    "TTO-50": ("Eastern Tobago", "Восточный Тобаго"),
+    "TTO-5090": ("Western Tobago", "Западный Тобаго"),
+    "UGA-3371": ("Kiruhura", "Кирухура"),
+    "UKR-321": ("Kyiv Oblast", "Киевская область"),
+    "USA-3519": ("Washington", "Вашингтон (штат)"),
+    "USA-3556": ("District of Columbia", "Округ Колумбия"),
+    "UZB-372": ("Tashkent Region", "Ташкентская область"),
+    "YEM-3496": ("Sanaa Governorate", "Мухафаза Сана"),
+}
+_CITY = re.compile(r"city|urban|capital", re.I)
+_TOWN = re.compile(r"city|urban|capital|municipality", re.I)
+
+
+def _region_names(props: dict) -> tuple[str, str, str]:
+    code = str(props.get("adm1_code") or props.get("name_en") or props.get("name") or "")
+    if code in NAMES:
+        return (*NAMES[code], code)
+    en = props.get("name_en") or props.get("name") or ""
+    return en, props.get("name_ru") or en, code
+
+
+def _tell_apart(features: list[tuple], kinds: dict[str, tuple[str, str]]) -> list[tuple]:
+    """Two regions of a country never share a name: a city gets "(city)", other twins the name
+    from the source's own spelling when that differs."""
+    for lang in (0, 1):
+        twins = defaultdict(list)
+        for k, (_box, _rings, names) in enumerate(features):
+            twins[names[lang]].append(k)
+        for same in twins.values():
+            if len(same) < 2:
+                continue
+            for kind in (_CITY, _TOWN):
+                cities = [k for k in same if kind.search(kinds[features[k][2][2]][0])]
+                if len(cities) == 1:
+                    break
+            city = cities[0] if len(cities) == 1 else None
+            others = [k for k in same if k != city]
+            sources = [kinds[features[k][2][2]][1] for k in others]
+            for k in same:
+                box, rings, names = features[k]
+                source = kinds[names[2]][1]
+                note = ""
+                if k == city:
+                    note = ("city", "город")[lang]
+                elif len(others) > 1 and sources.count(source) == 1 and source != names[lang]:
+                    note = source
+                if note:
+                    new = list(names)
+                    new[lang] = f"{names[lang]} ({note})"
+                    features[k] = (box, rings, tuple(new))
+    return features
 
 
 def _inside(x: float, y: float, ring: list[list[float]]) -> bool:
@@ -58,6 +151,8 @@ class RegionIndex:
         iso2_to_iso3 = {c.iso2: c.iso3 for c in universe()}
         self.by_country: dict[str, list[tuple]] = defaultdict(list)
         self.land: list[tuple] = []  # every shape, also those without a country code
+        self._cut: dict[int, list] = {}  # holes, by the identity of the region's list of rings
+        kinds: dict[str, tuple[str, str]] = {}  # region code -> (type, name in the source)
         for feature in geojson.get("features") or []:
             props = feature.get("properties") or {}
             iso3 = iso2_to_iso3.get(str(props.get("iso_a2") or "").upper())
@@ -69,12 +164,20 @@ class RegionIndex:
             self.land.append(((min(xs), min(ys), max(xs), max(ys)), rings))
             if not iso3:
                 continue
-            names = (
-                props.get("name_en") or props.get("name") or "",
-                props.get("name_ru") or props.get("name_en") or props.get("name") or "",
-                str(props.get("adm1_code") or props.get("name_en") or props.get("name") or ""),
-            )
+            names = _region_names(props)
+            kinds[names[2]] = (str(props.get("type_en") or ""), str(props.get("name") or ""))
+            if holes := _holes(feature.get("geometry") or {}):
+                self._cut[id(rings)] = holes
             self.by_country[iso3].append(((min(xs), min(ys), max(xs), max(ys)), rings, names))
+        for features in self.by_country.values():
+            _tell_apart(features, kinds)
+
+    def _covers(self, rings: list, x: float, y: float) -> bool:
+        """The point is in the region itself, not in a city cut out of it. Without the holes every
+        event in Kyiv, Damascus, Sanaa, Bamako, Niamey and Addis Ababa was put in the province
+        around, and the capital looked calm (fixed on 24 December 2026)."""
+        within = sum(_inside(x, y, ring) for ring in rings)
+        return within > sum(_inside(x, y, hole) for hole in self._cut.get(id(rings), ()))
 
     def country_of(self, lat: float, lon: float) -> str | None:
         """Country (ISO3) whose admin-1 polygon contains the point, if any."""
@@ -92,11 +195,7 @@ class RegionIndex:
             if not (x0 <= lon <= x1 and y0 <= lat <= y1):
                 continue
             for (fx0, fy0, fx1, fy1), rings, _names in self.by_country[code]:
-                if (
-                    fx0 <= lon <= fx1
-                    and fy0 <= lat <= fy1
-                    and any(_inside(lon, lat, r) for r in rings)
-                ):
+                if fx0 <= lon <= fx1 and fy0 <= lat <= fy1 and self._covers(rings, lon, lat):
                     return code
         return None
 
@@ -107,7 +206,7 @@ class RegionIndex:
     def locate(self, iso3: str, lat: float, lon: float) -> tuple[str, str] | None:
         features = self.by_country.get(iso3) or []
         for (x0, y0, x1, y1), rings, names in features:
-            if x0 <= lon <= x1 and y0 <= lat <= y1 and any(_inside(lon, lat, r) for r in rings):
+            if x0 <= lon <= x1 and y0 <= lat <= y1 and self._covers(rings, lon, lat):
                 return names
         best, best_d = None, MAX_DISTANCE_DEG
         for (x0, y0, x1, y1), rings, names in features:
@@ -124,7 +223,7 @@ class RegionIndex:
     def contains(self, iso3: str, lat: float, lon: float) -> bool:
         """The point lies on the country's territory (no "nearest region")."""
         return any(
-            x0 <= lon <= x1 and y0 <= lat <= y1 and any(_inside(lon, lat, r) for r in rings)
+            x0 <= lon <= x1 and y0 <= lat <= y1 and self._covers(rings, lon, lat)
             for (x0, y0, x1, y1), rings, _names in self.by_country.get(iso3) or []
         )
 
@@ -210,7 +309,10 @@ def region_list(index: "RegionIndex", iso3: str) -> list[dict]:
 
 def simplified_geojson(index: "RegionIndex", iso3: str, budget: int = 6000) -> dict:
     """A light GeoJSON of one country's regions for the site (about ``budget`` points)."""
-    feats = index.by_country.get(iso3, [])
+    # Large regions first: a city inside a province is drawn over it and can be clicked.
+    feats = sorted(
+        index.by_country.get(iso3, []), key=lambda f: (f[0][0] - f[0][2]) * (f[0][3] - f[0][1])
+    )
     total = sum(len(r) for _, rings, _ in feats for r in rings) or 1
     features = []
     for _bbox, rings, (en, ru, code) in feats:

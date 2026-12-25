@@ -22,6 +22,14 @@ Before/after with the list of countries: `docs/data-fixes-2026-12-24.md`.
 - **A ministry that becomes known is not a raised warning.** The sign "travel advice raised in 30
   days" (`advisory_raised`) read a missing level as 0; from 26 December it would have lit for the
   Bahamas, Monaco, San Marino, Nauru and Sao Tome. Only ministries known in both periods count.
+- **A capital cut out of its province is a region of its own** (moves regional levels and
+  regional frequencies). Shapes were read without their holes, so every event in Kyiv, Damascus,
+  Sanaa, Bamako, Niamey, Addis Ababa, Moscow and about 50 other cities was counted in the province
+  around, and the city itself showed level 1. On 24 December all 334 located deaths of Kyiv and its
+  oblast stood in the oblast. New regional levels appear with the first run after the merge.
+  Regions of a country no longer share a name ("Kyiv" twice → "Kyiv Oblast" and "Kyiv"); 33
+  countries had twins. Population by region is rebuilt separately (workflow "popgrid-build"):
+  until then Brussels has none. No country probability changes.
 - **Cyclones by region use the whole path** (moves regional frequencies and regional levels):
   a region is hit when the 90 km/h wind zone of GDACS touches it (60 km/h where the storm had no
   stronger wind in the country), instead of the region nearest to the storm's last point. Ian
