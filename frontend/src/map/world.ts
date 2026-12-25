@@ -3,7 +3,7 @@
 // colours themselves come from the theme's CSS variables.
 import { coarseLayer, detailLayer, GRID, placeOf, places, territoryName, type Layer } from './geo';
 import { inkOn } from './ink';
-import { wireLegend } from './legend';
+import { scopeOf, wireLegend } from './legend';
 import { dotPlaces, Names } from './names';
 import { HEIGHT, project, WIDTH } from './project';
 import { mapTable } from './table';
@@ -253,6 +253,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const home = nav.atHome;
     svg.style.touchAction = home ? 'pan-y' : 'none';
     svg.classList.toggle('is-zoomed', !home);
+    stage.classList.toggle('is-zoomed', !home); // for a page that lays something over the map
     if (reset) reset.disabled = home;
     if (less) less.disabled = home;
     const v = nav.view;
@@ -465,7 +466,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
 
   // ---------------------------------------------------------------- legend and table
   wireLegend(stage, words, count, (next) => { only = next; const m = memory.get(id); if (m) m.only = next; filter(); }, (token) => { peek = token; filter(); }, only);
-  const card = stage.closest<HTMLElement>('.map-card, .affected-layout') ?? stage.parentElement!;
+  const card = scopeOf(stage);
   card.querySelectorAll('.gi-table, .gi-borders').forEach((n) => n.remove());
   const under = document.createElement('p');
   under.className = 'gi-borders';
