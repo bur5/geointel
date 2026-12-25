@@ -215,11 +215,17 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const path = paths.get(key);
     return !!path?.isPointInFill?.(new DOMPoint(((x - nav.view.x) / nav.view.s) * GRID, ((y - nav.view.y) / nav.view.s) * GRID));
   };
-  const arrange = (still = false) => labels.layout(nav.view, nav.zoom, width, height, covered(), dotAt, selected, still ? inside : undefined);
-  const covered = () => {
-    if (!controls || getComputedStyle(controls).position !== 'absolute') return [];
-    return [{ x0: controls.offsetLeft - 4, y0: controls.offsetTop - 4, x1: controls.offsetLeft + controls.offsetWidth + 4, y1: controls.offsetTop + controls.offsetHeight + 4 }];
-  };
+  const arrange = (still = false) => labels.layout(nav.view, nav.zoom, width, height, covers, dotAt, selected, still ? inside : undefined);
+  /** What lies over the map (its buttons, anything a page marks with data-map-cover): no names under it. */
+  let covers: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  function look() {
+    const m = svg.getBoundingClientRect();
+    covers = [controls, ...scopeOf(stage).querySelectorAll<HTMLElement>('[data-map-cover]')].flatMap((el) => {
+      const b = el?.getBoundingClientRect();
+      if (!b?.width || b.right <= m.left || b.left >= m.right || b.bottom <= m.top || b.top >= m.bottom) return [];
+      return [{ x0: b.left - m.left - 4, y0: b.top - m.top - 4, x1: b.right - m.left + 4, y1: b.bottom - m.top + 4 }];
+    });
+  }
   let lastScale = 0;
   function draw() {
     const v = nav.view;
@@ -245,6 +251,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   }
   function settled() {
     if (!stage.isConnected) return;
+    look();
     // The map moved under a resting pointer: point again at what is there now.
     if (last && !fingers.size && performance.now() - engaged < 1500) {
       const { clientX, clientY } = last, target = document.elementFromPoint(clientX, clientY);
@@ -271,6 +278,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const first = !width;
     width = box.width; height = box.height;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    look();
     nav.resize({ width, height, worldWidth: WIDTH, worldHeight: HEIGHT }, width < 560 ? 4 : 14);
     if (first) {
       const start = kept && kept.zoom > 1.01 ? nav.centred(kept.at, kept.zoom) : o.focus && !kept ? nav.centred(project(o.focus[0], o.focus[1]), o.focus[2]) : undefined;
