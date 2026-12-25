@@ -538,11 +538,12 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     event.preventDefault();
   });
   const world = () => move({ k: 1, x: 0, y: 0 });
-  const button = (name: string, act: () => void) => (options.controls ?? container).querySelector(`[data-map="${name}"]`)?.addEventListener('click', act, { signal: abort.signal });
   const middle = (factor: number) => { const f = free(); zoomAt((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, factor, true); };
-  button('in', () => middle(1.6));
-  button('out', () => middle(1 / 1.6));
-  button('reset', world);
+  // One listener on the frame, not on the buttons: the tools are redrawn when new data arrive.
+  (options.controls ?? container).addEventListener('click', (event) => {
+    const act = (event.target as Element).closest<HTMLElement>('[data-map]')?.dataset.map;
+    if (act === 'in') middle(1.6); else if (act === 'out') middle(1 / 1.6); else if (act === 'reset') world();
+  }, { signal: abort.signal });
 
   // ---------------------------------------------------------------- size
   function resize() {
