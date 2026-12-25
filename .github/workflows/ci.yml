@@ -25,6 +25,19 @@ jobs:
       - run: python -m compileall -q src tests
       - run: pytest
 
+  worker:
+    # Cloudflare Worker (Telegram digest at a fixed time): logic tests and a bundle check.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test worker/morning.test.mjs
+      - name: Bundle check (no deploy)
+        working-directory: worker
+        run: npx -y wrangler@3 deploy --dry-run --outdir "$RUNNER_TEMP/worker-build"
+
   frontend:
     runs-on: ubuntu-latest
     permissions:

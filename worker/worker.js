@@ -1,3 +1,5 @@
+import { DIGEST_URL, morningDigest } from './morning.mjs';
+
 // GeoIntel site assistant: answers questions about the figures on the site, using only the
 // data the page sends. The Anthropic key lives here (a Worker secret), never in the site.
 const MODEL = 'claude-haiku-5-5';
@@ -35,7 +37,6 @@ async function bump(env, key, limit) {
 
 // ---- Telegram: the "more information" button under the daily digest -----------------------
 // Answers only the owner's chat; explanations are generated once per digest and cached.
-const DIGEST_URL = 'https://raw.githubusercontent.com/bur5/geointel/risk-data/latest/digest.json';
 const TG_PER_DAY = 10;
 const MORE_SYSTEM = `Ты аналитик сервиса GeoIntel. Тебе дают пункты ежедневной сводки (новости и признаки по странам).
 Для каждого пункта по его номеру напиши по-русски, коротко и простыми словами:
@@ -108,54 +109,7 @@ async function telegram(request, env, ctx) {
   return new Response('ok');
 }
 
-// ---- Morning digest at a fixed time (2026-12-05, retries 2026-12-08) -------------------------
-// The daily data run builds the digest and publishes it to risk-data. GitHub starts scheduled
-// runs hours late (10:00–13:00 UTC instead of 02:17 in December 2026), so:
-//  * 09:00 UTC — if the Owner set GH_DISPATCH_TOKEN, the Worker starts the data run itself;
-//  * 13:00 UTC (05:00 in Tijuana in winter, 06:00 in summer) — today's digest is sent;
-//  * if it is not published yet, the Worker tries again at 14:00 and 15:00 and at 16:00 UTC
-//    sends the latest digest with a note. One message a day.
-const DISPATCH_CRON = '0 9 * * *';
-const LAST_CRON = '0 16 * * *';
-
-async function startDailyRun(env) {
-  if (!env.GH_DISPATCH_TOKEN) return;
-  await fetch('https://api.github.com/repos/bur5/geointel/actions/workflows/risk-pipeline.yml/dispatches', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'geointel-worker',
-    },
-    body: JSON.stringify({ ref: 'main' }),
-  });
-}
-
-async function morningDigest(env, cron) {
-  if (cron === DISPATCH_CRON) return startDailyRun(env);
-  const today = new Date().toISOString().slice(0, 10);
-  const flag = `sent:${today}`;
-  if (env.LIMITS && (await env.LIMITS.get(flag))) return;
-  const res = await fetch(`${DIGEST_URL}?t=${Date.now()}`, { cf: { cacheTtl: 0 } });
-  const digest = res.ok ? await res.json().catch(() => null) : null;
-  const fresh = digest && digest.text && digest.date === today;
-  if (!fresh && cron !== LAST_CRON) return; // wait for today's run
-  let text;
-  if (!digest || !digest.text) {
-    text = `<b>GeoIntel</b>\n\nСегодняшняя сводка не готова: данные ещё не опубликованы. Сайт: https://bur5.github.io/geointel/`;
-  } else if (!fresh) {
-    const [y, m, d] = String(digest.date).split('-');
-    text = `<i>Сегодняшний расчёт задерживается; ниже последняя сводка (${d}.${m}.${y}).</i>\n\n${digest.text}`;
-  } else {
-    text = digest.text;
-  }
-  const payload = { chat_id: env.TELEGRAM_CHAT_ID, text: text.slice(0, 4090), parse_mode: 'HTML', disable_web_page_preview: true };
-  if (digest && (digest.items || []).length) {
-    payload.reply_markup = { inline_keyboard: [[{ text: 'Хочу доп. информацию', callback_data: `more:${digest.date}` }]] };
-  }
-  const sent = await tg(env, 'sendMessage', payload);
-  if (sent.ok && env.LIMITS) await env.LIMITS.put(flag, '1', { expirationTtl: 60 * 60 * 30 });
-}
+// ---- Morning digest at one fixed time: see morning.mjs and docs/telegram-digest.md ----------
 
 export default {
   async scheduled(event, env, ctx) {

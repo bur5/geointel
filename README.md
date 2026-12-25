@@ -12,7 +12,8 @@ accuracy figures checked on history.
   `forward/`).
 - **Site** (`frontend/`, Vite + TypeScript, no framework): a static site on GitHub Pages
   built from the published data.
-- **Telegram digest and AI assistant** (`worker/`, a Cloudflare Worker).
+- **Telegram digest and AI assistant** (`worker/`, a Cloudflare Worker; the digest is sent
+  once a day at a fixed time, see `docs/telegram-digest.md`).
 - **Time machine** (`.github/workflows/backtest-base.yml`, `python -m geointel.risk
   backtest-base`): every model choice is checked on past years by rules written before the
   run (`docs/backtest-rules.md`); the 2021–2025 control period opens only in a protected job.
