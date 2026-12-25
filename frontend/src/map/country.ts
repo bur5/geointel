@@ -1,13 +1,12 @@
 // Zoomed map of one country with the places of past events (the "Natural hazards" section).
 import { coarseLayer, detailLayer, GRID, places, type Layer } from './geo';
+import { mercator } from './flat';
 import { project, unproject } from './project';
 
 export interface MapPoint { lat: number; lon: number; cls: string; title: string }
 const NS = 'http://www.w3.org/2000/svg';
 const W = 600, H = 340, PAD = 18;
 const RAD = Math.PI / 180;
-/** Web Mercator: right angles stay right, which suits a single country. */
-const mercator = (lon: number, lat: number): [number, number] => [lon * RAD, -Math.log(Math.tan(Math.PI / 4 + (Math.max(-84, Math.min(84, lat)) * RAD) / 2))];
 type Box = [number, number, number, number];
 const grow = (b: Box, [x, y]: [number, number]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); };
 
