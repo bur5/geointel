@@ -339,6 +339,23 @@ export function levelHero(info: DangerInfo, lang: Lang, pct: (p: number) => stri
 export const assessLabels = (lang: Lang) => ({ model: W[lang].model, visitors: W[lang].visitors, noData: W[lang].noData, of4: W[lang].of4,
   colourByMinistries: lang === 'ru' ? 'цвет — по оценке МИДов' : "colour from the ministries' assessment" });
 
+/** One threat in words: its name and what is known about it. */
+function driverText(d: DangerDriver, lang: Lang, label: (k: string) => string, pct: (p: number) => string, yearNote: (risk: string, p12: number) => string = () => '') {
+  const h = H[lang];
+  if (d.risk === 'fresh_fighting') return { title: h.freshFighting, what: h.freshDeaths(d.deaths ?? 0) };
+  if (d.risk === 'other_violence') return { title: h.otherViolence, what: h.otherDeaths(d.deaths ?? 0) };
+  if (d.risk === 'humanitarian_crisis' && d.active) return { title: label(d.risk), what: h.humanitarian(d.severity?.score?.toFixed(1).replace('.', lang === 'ru' ? ',' : '.')) };
+  const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) + yearNote(d.risk, d.p12) : '';
+  return { title: label(d.risk), what };
+}
+
+/** For the map's tooltip: the threat that sets the level, the trend, and the headings to use. */
+export function dangerBrief(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, range: (risk: string, p12: number) => { low: number; high: number } | undefined) {
+  const top = info.drivers.filter((d) => !d.regional && d.level > 1).sort((a, b) => b.level - a.level)[0];
+  const t = top && driverText(top, lang, label, pct, (risk, p12) => { const r = range(risk, p12); return r ? ` (${pct(r.low)} – ${pct(r.high)})` : ''; });
+  return { heading: H[lang].drivers, reason: t && top.level >= info.level ? (t.what ? `${t.title}: ${t.what}` : t.title) : info.level > 1 ? W[lang].byRegions : W[lang].calm, trend: H[lang].trend[info.trend.direction] };
+}
+
 /** "Why this level": the drivers, most severe first; hazards that only touch some regions apart. */
 export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string,
   yearRange?: (risk: string, p12: number) => { low: number; high: number; signs: boolean } | undefined) {
@@ -350,14 +367,8 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
     return r ? ` (${pct(r.low)} – ${pct(r.high)}${r.signs ? h.withSigns : ''})` : '';
   };
   const main = info.drivers.filter((d) => !d.regional && d.level > 1).sort((a, b) => b.level - a.level).map((d) => {
-    if (d.risk === 'fresh_fighting') return `<li>${dangerTile(d.level, lang)}<span><b>${esc(h.freshFighting)}</b>: ${esc(h.freshDeaths(d.deaths ?? 0))}</span></li>`;
-    if (d.risk === 'other_violence') return `<li>${dangerTile(d.level, lang)}<span><b>${esc(h.otherViolence)}</b>: ${esc(h.otherDeaths(d.deaths ?? 0))}</span></li>`;
-    if (d.risk === 'humanitarian_crisis' && d.active) {
-      const score = d.severity?.score?.toFixed(1).replace('.', lang === 'ru' ? ',' : '.');
-      return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>: ${esc(h.humanitarian(score))}</span></li>`;
-    }
-    const what = d.active ? (d.abroad ? h.abroad : d.risk === 'internal_armed_conflict' && d.intensity != null && d.intensity < 2 ? `${h.war(d.intensity)}, ${h.regionalWar}` : h.war(d.intensity)) : d.group ? h.group : d.p12 !== undefined ? h.year(pct(d.p12)) + yearNote(d.risk, d.p12) : '';
-    return `<li>${dangerTile(d.level, lang)}<span><b>${esc(label(d.risk))}</b>${what ? ': ' + esc(what) : ''}</span></li>`;
+    const { title, what } = driverText(d, lang, label, pct, yearNote);
+    return `<li>${dangerTile(d.level, lang)}<span><b>${esc(title)}</b>${what ? ': ' + esc(what) : ''}</span></li>`;
   });
   // The regional floor can lift a country above every listed threat (Panama: a drought alert); the
   // card then said "level 2: no serious threats".

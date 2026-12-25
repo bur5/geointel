@@ -1,0 +1,30 @@
+/* Charts. Text is always in text colours; colour sits in the marks. */
+.gi-scale { --tone: var(--unclear, #8794a0); position: relative; display: block; }
+.tone-minimal { --tone: var(--unclear, #8794a0); }
+.tone-low { --tone: color-mix(in srgb, var(--r-low) 72%, var(--ink)); }
+.tone-elevated { --tone: var(--r-elevated); }
+.tone-high { --tone: var(--r-high); }
+.tone-critical, .tone-active { --tone: var(--r-critical); }
+.tone-good { --tone: var(--good); }
+.gi-track {
+  position: relative; display: block; height: 14px;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 50% / 100% 1px no-repeat,
+    linear-gradient(90deg, var(--line-strong) 1px, transparent 1px) 0 50% / var(--step, 25%) 7px repeat-x;
+}
+.gi-track::after { content: ""; position: absolute; right: 0; top: 50%; width: 1px; height: 7px; margin-top: -3.5px; background: var(--line-strong); }
+.gi-band {
+  position: absolute; top: 3px; bottom: 3px; z-index: 1; box-sizing: border-box; border: solid var(--tone); border-width: 0 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 30%, var(--surface)), color-mix(in srgb, var(--tone) 88%, var(--surface)) var(--peak, 50%), color-mix(in srgb, var(--tone) 30%, var(--surface)));
+}
+.gi-mark { position: absolute; top: 50%; z-index: 2; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.is-zero .gi-mark { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px var(--surface); }
+.gi-average { position: absolute; bottom: -2px; z-index: 2; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 6px solid var(--muted); }
+.gi-scale.is-none .gi-track { background: repeating-linear-gradient(45deg, var(--line-strong) 0 1.5px, transparent 1.5px 6px); }
+.gi-scale.is-none .gi-track::after { display: none; }
+.gi-ticks { position: relative; display: block; height: 15px; font-size: 11px; line-height: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gi-ticks i { position: absolute; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+.gi-ticks i:first-child { transform: none; } .gi-ticks i:last-child { transform: translateX(-100%); }
+.gi-sure span[aria-hidden] { display: inline-flex; gap: 2px; vertical-align: 1px; }
+.gi-sure i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.2px var(--muted); }
+.gi-sure i.on { background: var(--muted); }

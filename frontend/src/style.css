@@ -30,20 +30,20 @@
   --bad: #cc3a2e;
   --unclear: #8794a0;
   /* Danger scale 1–5: fill and text on it */
-  --d1: #d3e8d6; --d1-ink: #17212b;
-  --d2: #f4cb4e; --d2-ink: #17212b;
-  --d3: #ea8530; --d3-ink: #17212b;
-  --d4: #cc3a2e; --d4-ink: #ffffff;
-  --d5: #741526; --d5-ink: #ffffff;
+  --d1: #bfe3cd; --d1-ink: #17212b;
+  --d2: #f7c640; --d2-ink: #17212b;
+  --d3: #e27f1f; --d3-ink: #17212b;
+  --d4: #c5352a; --d4-ink: #ffffff;
+  --d5: #6b1424; --d5-ink: #ffffff;
   --d5-stripe: #c2414a;
   --hatch-5: repeating-linear-gradient(45deg, var(--d5) 0 3px, var(--d5-stripe) 3px 5px);
   --hatch-none: repeating-linear-gradient(45deg, var(--line-strong) 0 2px, transparent 2px 6px);
   /* Probability ramp (maps of single event types) */
-  --r-minimal: #d9e0e5;
-  --r-low: #efdcb1;
-  --r-elevated: #e9a560;
-  --r-high: #d3573e;
-  --r-critical: #9b1c31;
+  --r-minimal: #d3dce3;
+  --r-low: #efcf7e;
+  --r-elevated: #e8924a;
+  --r-high: #cb4a33;
+  --r-critical: #8a172b;
   --r-active: #8f1d2c;
   --up: #b8332a;
   --elevated-ink: #a5541a;
@@ -74,13 +74,13 @@
   --paper: #10161d; --surface: #18212b; --line: #2a3643; --line-strong: #44546a;
   --water: #121b24; --land: #26313d; --accent: #8fb4ff; --accent-soft: #1c2a40; --chg: #8fb4ff;
   --on-ink: #10161d; --good: #7fc79e; --bad: #ff7d6e; --unclear: #6e7c8a;
-  --d1: #2a3f34; --d1-ink: #e8eef3;
-  --d2: #6b5c21; --d2-ink: #ffffff;
-  --d3: #ba5e1c; --d3-ink: #ffffff;
-  --d4: #ff7d6e; --d4-ink: #10161d;
-  --d5: #ffd3cc; --d5-ink: #10161d;
+  --d1: #375242; --d1-ink: #ffffff;
+  --d2: #7b6304; --d2-ink: #ffffff;
+  --d3: #c97113; --d3-ink: #10161d;
+  --d4: #ff857e; --d4-ink: #10161d;
+  --d5: #fbddd6; --d5-ink: #10161d;
   --d5-stripe: #e8574a;
-  --r-minimal: #2d3a48; --r-low: #6b5c21; --r-elevated: #ba5e1c; --r-high: #e0604f; --r-critical: #ff9d90; --r-active: #ff7d6e;
+  --r-minimal: #34485c; --r-low: #7b6304; --r-elevated: #c97113; --r-high: #ff857e; --r-critical: #fbddd6; --r-active: #ff857e;
   --up: #ff8a7c; --down: #7fc79e; --elevated-ink: #f0a35e; --high-ink: #ff8a7c;
   --chip: #1f2a35; --hover: #1d2731; --topbar-bg: #18212b;
   --country-stroke: #10161d; --button-hover: #c9d6e3;
@@ -93,13 +93,13 @@
   --paper: #0b1730; --surface: #12223f; --line: #24375a; --line-strong: #3b5480;
   --water: #0e1c38; --land: #22355a; --accent: #f2c94c; --accent-soft: #2b2a1c; --chg: #f2c94c;
   --on-ink: #0b1730; --good: #8fd3a8; --bad: #ff7d6e; --unclear: #6e7fa0;
-  --d1: #2a3f34; --d1-ink: #f4f1e6;
-  --d2: #6b5c21; --d2-ink: #ffffff;
-  --d3: #ba5e1c; --d3-ink: #ffffff;
-  --d4: #ff7d6e; --d4-ink: #0b1730;
-  --d5: #ffd3cc; --d5-ink: #0b1730;
+  --d1: #375242; --d1-ink: #ffffff;
+  --d2: #7b6304; --d2-ink: #ffffff;
+  --d3: #c97113; --d3-ink: #0b1730;
+  --d4: #ff857e; --d4-ink: #0b1730;
+  --d5: #fbddd6; --d5-ink: #0b1730;
   --d5-stripe: #e8574a;
-  --r-minimal: #2a3b5c; --r-low: #6b5c21; --r-elevated: #ba5e1c; --r-high: #e0604f; --r-critical: #ff9d90; --r-active: #ff7d6e;
+  --r-minimal: #33476c; --r-low: #7b6304; --r-elevated: #c97113; --r-high: #ff857e; --r-critical: #fbddd6; --r-active: #ff857e;
   --up: #ff8a7c; --down: #8fd3a8; --elevated-ink: #f0a35e; --high-ink: #ff8a7c;
   --chip: #1a2c4e; --hover: #172947; --topbar-bg: #12223f;
   --country-stroke: #0b1730; --button-hover: #e6e1cf;
@@ -374,10 +374,11 @@ details p { margin-top: 6px; color: var(--ink-2); font-size: 13px; max-width: 80
 .level-elevated b { background: var(--d2); color: var(--d2-ink); }
 .level-high b { background: var(--d3); color: var(--d3-ink); }
 .level-critical b { background: var(--d4); color: var(--d4-ink); }
-.country.v-low { fill: #9ed3bb; } .country.v-elevated { fill: var(--r-elevated); }
-.country.v-high { fill: var(--r-high); } .country.v-critical { fill: var(--r-critical); }
-.legend-key i.sw-low { background: #9ed3bb; } .legend-key i.sw-elevated { background: var(--r-elevated); }
-.legend-key i.sw-high { background: var(--r-high); } .legend-key i.sw-critical { background: var(--r-critical); }
+/* Advice levels 1-4 on the map: the same four colours as their badges */
+.country.v-low { fill: var(--d1); } .country.v-elevated { fill: var(--d2); }
+.country.v-high { fill: var(--d3); } .country.v-critical { fill: var(--d4); }
+.legend-key i.sw-low { background: var(--d1); } .legend-key i.sw-elevated { background: var(--d2); }
+.legend-key i.sw-high { background: var(--d3); } .legend-key i.sw-critical { background: var(--d4); }
 .brief-verdicts { display: grid; gap: 8px; }
 .brief-verdicts div { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .verdicts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
