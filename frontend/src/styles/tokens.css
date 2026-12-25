@@ -1,0 +1,121 @@
+/* Two open-licence typefaces, self-hosted (fonts/OFL-*.txt), Latin and Cyrillic subsets:
+   GeoIntel Serif (a renamed subset of Source Serif 4, display cut, 600) for conclusions, titles and
+   large figures; Golos Text (400–700) for everything that is read or compared. */
+@font-face {
+  font-family: 'GeoIntel Serif'; src: url('../fonts/GeoIntelSerif-cyrillic.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: swap; unicode-range: U+0400-045F, U+2116;
+}
+@font-face {
+  font-family: 'GeoIntel Serif'; src: url('../fonts/GeoIntelSerif-latin.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: swap; unicode-range: U+0000-017F, U+2000-206F, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'Golos Text'; src: url('../fonts/GolosText-cyrillic.woff2') format('woff2');
+  font-weight: 400 700; font-style: normal; font-display: swap; unicode-range: U+0400-045F, U+2116;
+}
+@font-face {
+  font-family: 'Golos Text'; src: url('../fonts/GolosText-latin.woff2') format('woff2');
+  font-weight: 400 700; font-style: normal; font-display: swap; unicode-range: U+0000-017F, U+2000-206F, U+2191, U+2193, U+2212;
+}
+
+/* The palette. Colour carries the danger level and nothing else; petrol is the one house colour
+   (links, the footer), the pale "ledger" tint marks bands and the main column of a table.
+   Danger steps 1–5 keep a distance of 13+ (light) and 9+ (dark) between neighbours for normal
+   vision and three kinds of colour blindness (OKLab × 100, Machado 2009); the figure is always shown. */
+:root {
+  color-scheme: light;
+  --serif: 'GeoIntel Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --sans: 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --paper: #ffffff;
+  --tint: #f2f5f4;
+  --tint-2: #e5ebe9;
+  --ink: #0f1c24;
+  --ink-2: #3d4b55;
+  --muted: #5b6973;
+  --line: #d8dfde;
+  --line-strong: #7f8e94;
+  --accent: #0a5a66;
+  --brand: #0b434c;
+  --brand-ink: #ffffff;
+  --brand-soft: #c9dcdc;
+  --land: #dce3e2;
+  --land-line: #ffffff;
+  --graticule: #e3e9e8;
+  --up: #a8231c;
+  --down: #1d6b48;
+  --unclear: #7f8e94;
+  --lift: 0 1px 2px rgba(15, 28, 36, .08), 0 16px 40px rgba(15, 28, 36, .16);
+
+  --d1: #c3d8cf; --d1-ink: #0f1c24;
+  --d2: #efc046; --d2-ink: #0f1c24;
+  --d3: #de7625; --d3-ink: #0f1c24;
+  --d4: #b3231d; --d4-ink: #ffffff;
+  --d5: #560f1c; --d5-ink: #ffffff; --d5-stripe: #a83a4a;
+  /* The cover plate of a country report, by level */
+  --c1: #c3d8cf; --c1-ink: #0f1c24;
+  --c2: #efc046; --c2-ink: #0f1c24;
+  --c3: #de7625; --c3-ink: #0f1c24;
+  --c4: #b3231d; --c4-ink: #ffffff;
+  /* Probability steps: maps of single events and range bars */
+  --r-minimal: #cfd9d8; --r-low: #ead7a4; --r-elevated: #e2a052; --r-high: #cc5530; --r-critical: #9b1c22; --r-active: #8f1d22;
+  --good: #2c7d57;
+
+  --hatch-5: repeating-linear-gradient(45deg, var(--d5) 0 3px, var(--d5-stripe) 3px 5px);
+  --hatch-none: repeating-linear-gradient(45deg, var(--line-strong) 0 1.5px, transparent 1.5px 6px);
+
+  /* The page: side margins grow with the screen, content stops at 1760 px. */
+  --pad: clamp(20px, 4.2vw, 80px);
+  --gut: max(var(--pad), calc((100vw - 1760px) / 2));
+  --bar: 68px;
+  --gap-section: clamp(64px, 6.4vw, 120px);
+
+  --t-hero: clamp(2.625rem, 4.75vw, 5.75rem);
+  --t-title: clamp(2.5rem, 4.4vw, 5.25rem);
+  --t-answer: clamp(1.75rem, 2.7vw, 3.125rem);
+  --t-h2: clamp(1.75rem, 2.3vw, 2.625rem);
+  --t-h3: 1.1875rem;
+  --t-lead: clamp(1.0625rem, 1.2vw, 1.3125rem);
+  --ease: cubic-bezier(.2, .7, .1, 1);
+
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+:root[data-theme="dark"], :root[data-theme="newyear"] {
+  color-scheme: dark;
+  --d1: #26433d; --d1-ink: #f4f8f8;
+  --d2: #635114; --d2-ink: #ffffff;
+  --d3: #c4671b; --d3-ink: #0c151a;
+  --d4: #ff7a66; --d4-ink: #0c151a;
+  --d5: #ffd9ce; --d5-ink: #0c151a; --d5-stripe: #e8574a;
+  --c1: #24413b; --c1-ink: #ffffff;
+  --c2: #665315; --c2-ink: #ffffff;
+  --c3: #8d4a14; --c3-ink: #ffffff;
+  --c4: #8e211b; --c4-ink: #ffffff;
+  --r-minimal: #33474e; --r-low: #6f5a17; --r-elevated: #c08018; --r-high: #dd6a42; --r-critical: #ff9d8a; --r-active: #ff7a66;
+  --lift: 0 1px 2px rgba(0, 0, 0, .5), 0 16px 40px rgba(0, 0, 0, .5);
+}
+:root[data-theme="dark"] {
+  --paper: #0c151a; --tint: #121e25; --tint-2: #1c2b33;
+  --ink: #eaf0f1; --ink-2: #bccacd; --muted: #93a4a9;
+  --line: #26363e; --line-strong: #64797f;
+  --accent: #86cfd6; --brand: #0a343b; --brand-soft: #b6cfd1;
+  --land: #26353c; --land-line: #0c151a; --graticule: #1d2c34;
+  --up: #ff8f7d; --down: #86cfa6; --unclear: #7d8f95; --good: #86cfa6;
+}
+:root[data-theme="newyear"] {
+  --paper: #0b1730; --tint: #101f3d; --tint-2: #1a2c4e;
+  --ink: #f4f1e6; --ink-2: #c9d2e3; --muted: #a3b1cb;
+  --line: #24375a; --line-strong: #64799f;
+  --accent: #f2c94c; --brand: #12305a; --brand-soft: #c9d2e3;
+  --land: #22355a; --land-line: #0b1730; --graticule: #1a2c4e;
+  --up: #ff8f7d; --down: #8fd3a8; --unclear: #7f8fb0; --good: #8fd3a8;
+}

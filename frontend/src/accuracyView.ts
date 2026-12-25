@@ -8,6 +8,7 @@ import { NAMES, STATES, type Skill, type TimeMachineFile } from './timeMachineVi
 const ru = {
   title: 'Насколько нам можно верить',
   lead: 'Мы проверяем модель на прошлом: она видит только то, что было известно к 1 января, и предсказывает события этого года. Сравниваем с простым правилом — например, «как часто такое случается в мире». Ниже итог, в том числе там, где модель проигрывает. Вероятности пока не откалиброваны.',
+  answer: (good: number, bad: number, all: number) => `Из\u00a0${all} видов прогноза ${good}\u00a0точнее простого правила${bad ? `, ${bad}\u00a0— хуже` : ''}`,
   short: 'Коротко',
   vBetter: 'Получается лучше простого правила', vBetterSo: 'Для них проценты на страницах стран — лучшее, что у нас есть.',
   vUnclear: 'Пока неясно', vUnclearSo: 'Проценты показываем, но с широким диапазоном.',
@@ -34,7 +35,6 @@ const ru = {
   casesShort: 'Заметили ли сигналы заранее',
   casesLead: 'Прошлые события, проверка на архивных новостях и спутниковых снимках.',
   ahead: 'Заранее', days: (n: number) => `за ${n} дн.`, no: 'нет',
-  detailsTitle: 'Подробности проверки',
   noData: 'Файл с результатами проверки пока не опубликован.',
   statusTitle: 'Что уже проверено и что нет',
   status: [
@@ -64,6 +64,7 @@ type Dict = typeof ru;
 const en: Dict = {
   title: 'How far you can trust us',
   lead: 'We test the model on the past: it sees only what was known by 1 January and forecasts that year\'s events. We compare it with a simple rule, such as "how often this happens worldwide". Below is the result, including where the model loses. The probabilities are not calibrated yet.',
+  answer: (good: number, bad: number, all: number) => `${good} of ${all} kinds of forecast beat a simple rule${bad ? `, ${bad} lose to it` : ''}`,
   short: 'In short',
   vBetter: 'Better than a simple rule', vBetterSo: 'For these, the percentages on country pages are the best we have.',
   vUnclear: 'Not clear yet', vUnclearSo: 'We show percentages, with a wide range.',
@@ -90,7 +91,6 @@ const en: Dict = {
   casesShort: 'Did the signs show up in advance',
   casesLead: 'Past events, tested on archived news and satellite images.',
   ahead: 'Ahead', days: (n: number) => `${n} days`, no: 'no',
-  detailsTitle: 'Details of the checks',
   noData: 'The test results file is not published yet.',
   statusTitle: 'What has and has not been checked',
   status: [
@@ -170,19 +170,22 @@ function liveSection(ctx: ViewContext, acc: AccuracyFile | undefined, scen: Map<
   const anyWord = summary.some(([k]) => scenarioHidesNumber(scen.get(k)));
   const table = summary.length ? `<div class="table-wrap"><table class="table stack"><thead><tr><th>${d.colScenario}</th><th>${d.colN}</th><th>${d.colEvents}</th><th>${d.colMeanP}</th><th>${d.colBrier}</th></tr></thead><tbody>${summary.map(([k, s]) =>
     `<tr><th scope="row">${ctx.esc((ctx.lang === 'ru' ? acc.titles[k]?.title_ru : acc.titles[k]?.title_en) ?? k)}</th><td class="numcell">${s.n}</td><td class="numcell">${s.events}</td><td class="numcell">${!scen.size ? '…' : scenarioHidesNumber(scen.get(k)) ? scenarioWord(s.mean_p, ctx.lang) : ctx.pct(s.mean_p)}</td><td class="numcell">${num(s.brier, ctx.lang)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  return `<section class="section">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(day(acc.resolutions_checked, ctx.lang)))}</p>
+  return `<section class="section" id="acc-live">${head}${status}${table}${anyWord ? `<p class="muted-text small">${d.wordNote}</p>` : ''}${hiddenCount ? `<p class="muted-text small">${d.hiddenScen(hiddenCount)}</p>` : ''}<p class="muted-text small">${ctx.esc(d.resolutions(day(acc.resolutions_checked, ctx.lang)))}</p>
     <h3>${d.seriesTitle}</h3>${seriesChart(ctx, acc, scen)}</section>`;
 }
 
 export function accuracyPage(ctx: ViewContext, acc: AccuracyFile | undefined, bt: BacktestFile | undefined, real: RealBacktestFile | undefined, btCase: string, trainedHtml = '', tm?: TimeMachineFile, scenarios?: ScenarioFile) {
   const d = at(ctx.lang);
   const scen = new Map((scenarios?.scenarios ?? []).map((x) => [x.key, x] as const));
-  return `<section class="page-head"><h1>${d.title}</h1><p>${d.lead}</p></section>
+  // The conclusion counts the verdicts shown right below it, the lost ones included.
+  const rows = tm ? skillRows(ctx, tm) : [];
+  const answer = rows.length ? `<p class="page-answer">${d.answer(rows.filter((r) => r.v === 'better').length, rows.filter((r) => r.v === 'worse').length, rows.length)}</p>` : '';
+  return `<section class="page-head"><h1>${d.title}</h1>${answer}<p>${d.lead}</p></section>
+    <div class="report"><nav class="section-nav" aria-label="${ctx.lang === 'ru' ? 'На этой странице' : 'On this page'}"></nav><div class="report-body">
     ${shortSection(ctx, tm, real, acc)}${skillChart(ctx, tm)}
-    <div class="acc-pair">${promiseCard(ctx, tm)}${signsCard(ctx, real)}</div>
-    <h2 class="acc-details-title">${d.detailsTitle}</h2>
-    <section class="section"><div class="section-head"><h2>${d.statusTitle}</h2></div><ul class="plain">${d.status.map((s) => `<li>${ctx.esc(s)}</li>`).join('')}</ul></section>
-    ${trainedHtml}${casesTable(ctx, real)}${realBacktestSection(ctx, real, btCase)}${liveSection(ctx, acc, scen)}${backtestSection(ctx, bt)}`;
+    ${promiseCard(ctx, tm)}${signsCard(ctx, real)}
+    <section class="section" id="acc-status"><div class="section-head"><h2>${d.statusTitle}</h2></div><ul class="plain">${d.status.map((s) => `<li>${ctx.esc(s)}</li>`).join('')}</ul></section>
+    ${trainedHtml}${casesTable(ctx, real)}${realBacktestSection(ctx, real, btCase)}${liveSection(ctx, acc, scen)}${backtestSection(ctx, bt)}</div></div>`;
 }
 
 // ------------------------------------------------------------------ plain-language overview
@@ -224,7 +227,7 @@ function shortSection(ctx: ViewContext, tm: TimeMachineFile | undefined, real: R
   if (acc?.first_day) {
     facts.push(`<div class="fact"><b>${ctx.esc(d.liveFrom(day(acc.first_day, ctx.lang)))}</b><span>${acc.status === 'scoring' && acc.overall ? ctx.esc(d.scoring(acc.overall.n, acc.overall.events, num(acc.overall.brier, ctx.lang))) : acc.status === 'waiting_check' ? ctx.esc(d.waiting) : ctx.esc(d.liveText(acc.first_score_on ? day(acc.first_score_on, ctx.lang) : '—'))}</span></div>`);
   }
-  return `<section class="acc-short" aria-labelledby="acc-short-h"><h2 id="acc-short-h">${d.short}</h2>${cards}${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}</section>`;
+  return `<section class="acc-short" id="acc-short" aria-labelledby="acc-short-h"><h2 id="acc-short-h">${d.short}</h2>${cards}${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}</section>`;
 }
 
 function skillChart(ctx: ViewContext, tm: TimeMachineFile | undefined) {
@@ -240,7 +243,7 @@ function skillChart(ctx: ViewContext, tm: TimeMachineFile | undefined) {
         <i class="sk-zero"></i><i class="sk-band v-${r.v}" style="left:${pos(a)}%;width:${Math.max(pos(b) - pos(a), 0.8)}%"></i>${clip}<i class="sk-dot v-${r.v}" style="left:${pos(p)}%"></i></span>
       <span class="sk-val">${signed(p, ctx.lang)}</span></div>`;
   }).join('');
-  return `<section class="card acc-skill" aria-labelledby="skill-h"><div class="acc-skill-head"><div><h2 id="skill-h">${d.skillTitle}</h2><p class="muted-text">${d.skillLead(lo, hi)}</p></div>
+  return `<section class="acc-skill" id="acc-skill" aria-labelledby="skill-h"><div class="acc-skill-head"><div><h2 id="skill-h">${d.skillTitle}</h2><p class="muted-text">${d.skillLead(lo, hi)}</p></div>
       <div class="sk-keys"><span><i class="sk-dot v-better"></i>${d.kBetter}</span><span><i class="sk-dot v-unclear"></i>${d.kUnclear}</span><span><i class="sk-dot v-worse"></i>${d.kWorse}</span></div></div>
     <div class="sk-row sk-axis" aria-hidden="true"><span>${d.colEvent}</span><span class="sk-axis-labels"><span>${d.worseRule}</span><span>0</span><span>${d.betterRule}</span></span><span class="sk-val">${d.gain}</span></div>
     ${rows}<p class="muted-text small">${d.skillNote}</p></section>`;
@@ -258,7 +261,7 @@ function promiseCard(ctx: ViewContext, tm: TimeMachineFile | undefined) {
         ${promise ? `<i class="pr-promise" style="left:${promise[0] * 100}%;width:${Math.max((promise[1] - promise[0]) * 100, 1.2)}%"></i>` : ''}<i class="pr-bar danger-${l}" style="width:${Math.max(v.rate * 100, 0.6)}%"></i></span>
       <span class="pr-val"><b>${pc(v.rate, ctx.lang, 1)}</b> <small>${ctx.lang === 'ru' ? `(наблюдений: ${v.n})` : `(${v.n} observations)`}</small>${promise ? `<br><small>${d.promised(pc(promise[0], ctx.lang), pc(promise[1], ctx.lang))}</small>` : ''}</span></div>`;
   }).join('');
-  return `<section class="card" aria-labelledby="pr-h"><h2 id="pr-h">${d.promiseTitle}</h2><p class="muted-text">${d.promiseLead(lo, hi)}</p>${rows}
+  return `<section class="acc-promise" id="acc-promise" aria-labelledby="pr-h"><h2 id="pr-h">${d.promiseTitle}</h2><p class="muted-text">${d.promiseLead(lo, hi)}</p>${rows}
     <p class="muted-text small">${danger.order_ok ? d.orderGood : d.orderBad}</p></section>`;
 }
 
@@ -266,6 +269,6 @@ function signsCard(ctx: ViewContext, real: RealBacktestFile | undefined) {
   if (!real?.cases.length) return '';
   const d = at(ctx.lang);
   const rows = real.cases.map((c) => `<tr><td>${ctx.esc(ctx.lang === 'ru' ? c.title_ru : c.title_en)}</td><td class="${c.lead_days > 0 ? 'lead-yes' : 'lead-no'}">${c.lead_days > 0 ? d.days(c.lead_days) : d.no}</td></tr>`).join('');
-  return `<section class="card" aria-labelledby="sg-h"><h2 id="sg-h">${d.casesShort}</h2><p class="muted-text">${d.casesLead}</p>
+  return `<section class="acc-signs" id="acc-signs" aria-labelledby="sg-h"><h2 id="sg-h">${d.casesShort}</h2><p class="muted-text">${d.casesLead}</p>
     <div class="table-wrap"><table class="table lead-table"><thead><tr><th scope="col">${d.colCase}</th><th scope="col">${d.ahead}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }

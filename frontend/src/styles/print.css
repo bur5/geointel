@@ -1,0 +1,63 @@
+/* Paper: a report on A4, always in the light palette; "Save as PDF" in the browser gives the same.
+   The width rules of the other files are "screen and …", so paper starts from the wide layout and
+   is set to its 182 mm here. */
+@page { size: A4; margin: 15mm 14mm 17mm; }
+@media print {
+  :root, :root[data-theme] {
+    color-scheme: light; --paper: #fff; --tint: #f2f5f4; --tint-2: #e0e7e5; --ink: #0f1c24; --ink-2: #33414a; --muted: #55626b; --line: #cfd7d6; --line-strong: #7f8e94; --accent: #0f1c24;
+    --land: #dce3e2; --land-line: #fff; --graticule: #e3e9e8; --up: #a8231c; --down: #1d6b48; --good: #2c7d57; --unclear: #7f8e94;
+    --d1: #c3d8cf; --d1-ink: #0f1c24; --d2: #efc046; --d2-ink: #0f1c24; --d3: #de7625; --d3-ink: #0f1c24; --d4: #b3231d; --d4-ink: #fff; --d5: #560f1c; --d5-ink: #fff; --d5-stripe: #a83a4a;
+    --c1: #c3d8cf; --c1-ink: #0f1c24; --c2: #efc046; --c2-ink: #0f1c24; --c3: #de7625; --c3-ink: #0f1c24; --c4: #b3231d; --c4-ink: #fff;
+    --r-minimal: #cfd9d8; --r-low: #ead7a4; --r-elevated: #e2a052; --r-high: #cc5530; --r-critical: #9b1c22; --r-active: #8f1d22;
+    --role-party: #7a1730; --role-frontline: #cc5530; --role-ally: #45689f; --role-economic: #a9b9bd;
+    --k-border: #a94a30; --k-bloc: #3b5fa8; --k-market: #1f7f63; --k-supplier: #72902c; --k-diaspora: #7d56a6; --k-route: #a87414;
+    --pad: 0px; --gut: 0px; --bar: 0px; --gap-section: 9mm; --t-hero: 31pt; --t-title: 24pt; --t-answer: 17pt; --t-h2: 15pt; --t-h3: 10.5pt; --t-lead: 10.5pt; font-size: 9.6pt; line-height: 1.42;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; transition: none !important; }
+  .topbar, .footer, .ai-chat, .skip, .section-nav, .ask-card, .cover-actions, .map-controls, .tooltip, .fold-button, .button, .pin-button, .picker-button svg, .picker-panel, .lens-switch, .events-head .segmented, .scenario-tabs, #country-links .segmented, .link-graph, .side .select, .brief-more, .aside-more .more-link, .mine.is-empty, details > summary::before, .crumbs a, .crumb-sep, .scenario-head .crumbs { display: none !important; }
+  main::before { content: 'GeoIntel'; display: block; padding-bottom: 5mm; font-family: var(--serif); font-weight: 600; font-size: 13pt; line-height: 1; letter-spacing: -.01em; }
+  /* Nothing waits for scrolling on paper. */
+  [data-reveal], [data-reveal] > span { transform: none !important; } .is-pending { visibility: visible; }
+  .map-stage.is-veiled .country.d-1 { fill: var(--d1) !important; } .map-stage.is-veiled .country.d-2 { fill: var(--d2) !important; } .map-stage.is-veiled .country.d-3 { fill: var(--d3) !important; } .map-stage.is-veiled .country.d-4 { fill: var(--d4) !important; }
+  a { color: inherit; text-decoration-color: var(--line-strong); } a.mfa, .level-changes a, .mine-list a { text-decoration: none; }
+  details > summary { min-height: 0; padding: 1mm 0; color: var(--muted); text-decoration: none; }
+  h1, h2, h3, h4, .section-head, .table thead, .table caption, .risk-cols, .ev-card-head, .group-title, .aside-head { break-after: avoid; }
+  li, tr, .risk-block, .ev-row, .ev-card:not(.ev-wide), .ctx, .rating, .sig, .hazard-card, .sc-card, .register-group, .mfa, .verdict-card, .role-group, .figure-head, .levels table, .ladder { break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  .table-wrap, .bt-scroll { overflow: visible; } .table { font-size: 9pt; } .table th, .table td { padding: 1.7mm 4mm 1.7mm 0; }
+  /* Blocks, not grids: a grid row does not break well across sheets. */
+  .page, .report, .p-country .report, .report-body, .page-head, .section, .sub-section, .outlook, .why-card, .mfa-card, .hum-card, .advice, .events, .scenario, .affected-layout, .acc-short, .acc-skill, .acc-promise, .acc-signs { display: block; padding: 0; }
+  .page > * + *, .report-body > * + *, .scenario > * + *, .p-country .report { margin-top: 9mm; }
+  :is(.page-head, .section, .sub-section, .outlook, .why-card, .mfa-card, .hum-card, .advice, .events, .affected-layout) > * + * { margin-top: 3.5mm; }
+
+  /* A country: the cover, then the report */
+  .level-hero.cover { grid-template-columns: minmax(0, 1fr) 58mm; } .cover-text { padding: 0 8mm 6mm 0; gap: 5mm; align-content: start; }
+  .country-title h1, .country-title h1.is-long { font-size: 33pt; line-height: 1; } .lh-meaning { font-size: 14pt; }
+  .cover-plate { min-height: 0; padding: 5mm; gap: 5mm; } .plate-level { gap: 2.5mm; } .plate-figure { font-size: 104pt; } .plate-name { font-size: 17pt; } .danger-scale .step { min-height: 7mm; } .danger-scale small { font-size: 10pt; }
+  .cover-ratings { grid-template-columns: repeat(auto-fit, minmax(42mm, 1fr)); padding: 0 5mm; } .rating, .rating + .rating { padding: 4mm 4mm 4mm 0; } .rating + .rating { padding-left: 4mm; } .rating-value { min-height: 9mm; } .rating-value strong, .rating-value .trend-chip { font-size: 13pt; } .danger-tile.tile-md { width: 9mm; height: 9mm; font-size: 14pt; }
+  .why-grid { grid-template-columns: 1fr 1fr; gap: 8mm; } .outlook-signs li { grid-template-columns: 13mm 1fr; } .outlook-signs b { font-size: 12pt; }
+  .verdict { grid-template-columns: 32mm 46mm minmax(0, 1fr); padding: 3mm 0; gap: 2mm 3mm; } .aud-verdict .level, .aud-verdict .danger-badge { font-size: 12pt; }
+  .mfa-grid { grid-template-columns: repeat(4, 1fr); } .mfa b { font-size: 15pt; } .hum-dims b { font-size: 18pt; }
+  .regional-grid, .scenario-cols, .explorer { grid-template-columns: 1fr 1fr; gap: 6mm 8mm; } .signals-layout, .hazard-layout, .links-layout { display: block; } :is(.signals-layout, .hazard-layout) > * + * { margin-top: 6mm; }
+  .country-map { position: static; max-width: 110mm; } .hazard-cards { grid-template-columns: 1fr 1fr; gap: 6mm 8mm; } .link-list { columns: 2; column-gap: 8mm; }
+  .ev-cards, .regional-hazards, .ctx-grid, .sc-cards, .lenses, .roles { grid-template-columns: repeat(auto-fit, minmax(52mm, 1fr)); gap: 6mm; } .ctx .big { font-size: 17pt; } .sc-card h3, .hazard-head h3 { font-size: 12pt; }
+  .ev-row { grid-template-columns: 4fr 1.1fr 3.4fr 3.4fr; gap: 2mm 5mm; padding: 2.4mm 0; } .ev-p { font-size: 14pt; } .ev-bar .bar { height: 2.2mm; }
+  .hazard-cols { grid-template-columns: 1fr; } .season { height: 18mm; }
+  .risk-cols, .risk-block { grid-template-columns: 56mm minmax(0, 1fr); gap: 0 4mm; } .risk-cols-h span, .horizon-grid > div, .risk-same { padding: 2.4mm; } .risk-head { padding: 2.4mm 0; } .value-lg .num { font-size: 13pt; } .group-title { font-size: 12pt; } .risk-notes details { display: block; margin: 0; }
+  .source-list { columns: 3; font-size: 8pt; } .chips { gap: 0 4mm; }
+
+  /* Scenarios, accuracy, changes */
+  .scenario-head { grid-template-columns: 1fr; padding-top: 4mm; } .scenario-head h2 { font-size: 22pt; } .is-table > div { padding: 3mm 4mm; } .is-table .num, .is-table .value-word .num { font-size: 14pt; }
+  .ind { grid-template-columns: 15mm minmax(0, 1fr) 42mm; padding: 2.4mm 0; } .sig { grid-template-columns: 15mm minmax(0, 1fr); padding: 2.4mm 0; } .sig-lr, .ind-arrow { font-size: 12pt; }
+  .warnings li, .routes li { grid-template-columns: 34mm minmax(0, 1fr); padding: 2.4mm 0; } .alert-card { padding: 5mm; } .alert-card h3 { font-size: 13pt; }
+  .change-groups, #ch-levels .level-changes { grid-template-columns: 1fr 1fr; gap: 6mm 8mm; } #ch-levels .level-changes { gap: 0 8mm; } .change-group { break-inside: avoid; }
+  .verdict-cards { grid-template-columns: repeat(4, 1fr); gap: 5mm; } .verdict-card h3 { font-size: 12pt; } .fact { padding: 4mm; }
+
+  /* The front page: the conclusion, the map with its key, then the figures */
+  .front { display: block; padding: 0; } .hero { padding: 0 0 5mm; gap: 3mm; } .verdict-line { max-width: 16em; } .hero-deck { font-size: 11pt; }
+  .atlas { padding: 0 5mm 4mm; } .atlas-bar { min-height: 0; padding-top: 3mm; } .picker-button { min-height: 0; font-size: 15pt; } .atlas .map-stage { margin: 0; }
+  .levels table { grid-area: 2 / 1; width: 100%; margin-top: 2mm; font-size: 9pt; } .levels-notes { grid-area: 3 / 1; } .levels td { width: 40%; font-size: 11pt; } .levels th, .levels td { padding: .9mm 0; } .lv-bar { display: block; } .atlas-notes { padding: 3mm 0 0; }
+  .side { grid-template-columns: 1fr 1fr; gap: 8mm; padding: 8mm 0 0; border: 0; } .brief h2 { font-size: 20pt; } .brief-level .danger-tile { width: 18mm; height: 18mm; font-size: 34pt; } .brief-level strong { font-size: 13pt; } .level-changes li { min-height: 8mm; grid-template-columns: minmax(0, 1fr) auto 28mm; gap: 3mm; }
+  .statement, .trust { grid-template-columns: 42mm minmax(0, 1fr); gap: 8mm; padding: 10mm 0 0; background: none; } .figure-head { font-size: 14pt; gap: 3mm; } .figure { font-size: 74pt; } .register { gap: 6mm; } .country-run { font-size: 12pt; }
+  .odds-table th[scope="row"] { font-size: 10pt; } .odds b { font-size: 12pt; } .odds { grid-template-columns: minmax(0, 1fr) 14mm; gap: 3mm; } .trust { margin-top: 0; } .trust h2 { font-size: 15pt; } .trust p { font-size: 10.5pt; } .mine { padding-top: 10mm; } .mine-list li > a { font-size: 13pt; }
+}
