@@ -75,7 +75,7 @@ html[data-page="overview"] body { overflow: hidden; }
 @container dock (min-width: 480px) and (max-width: 1000px) {
   .danger-legend { flex-wrap: wrap; gap: 7px 14px; } .danger-legend .lg-rest { flex: 1 1 100%; flex-wrap: wrap; gap: 4px 22px; } .lg-extra { display: flex; align-items: center; gap: 7px; padding: 0; border: 0; } .lg-extra i { width: 15px; height: 15px; margin: 0; }
 }
-@container dock (min-width: 480px) and (max-width: 660px) { .danger-legend .lg-levels { align-items: start; gap: 8px; } .lg-levels > li { min-width: 92px; } .lg-levels .lg-name { white-space: normal; } }
+@container dock (min-width: 480px) and (max-width: 660px) { .danger-legend .lg-levels { align-items: start; gap: 8px; } .lg-levels > li { min-width: 92px; } .lg-levels .lg-name { white-space: normal; } .lg-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* Right: the country panel */
 .ws-panel { justify-self: end; z-index: 7; display: flex; flex-direction: column; width: var(--aside); height: 100%; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--panel-shadow); transition: transform .26s cubic-bezier(.2, .7, .2, 1); --bg: var(--panel); }
