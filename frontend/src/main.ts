@@ -250,7 +250,7 @@ function mapTip(c: CountryEntry): MapTip | undefined {
       ...(d.travel ? [{ label: a.visitors, text: visitors }] : []),
       ...(d.regional && d.regional.max > d.level ? [{ text: regionsText(d) }] : []),
       levelChanged(c.iso3) ? { label: hl().changesTitle, text: `${before} → ${now}`, mark: now > before! ? 'up' as const : 'down' as const }
-        : { label: lang === 'ru' ? 'Что изменилось' : 'What changed', text: brief.trend.replace(/^\S+ /, ''), mark: d.trend.direction === 'flat' ? undefined : d.trend.direction },
+        : { label: lang === 'ru' ? 'Что изменилось' : 'What changed', text: brief.trend.replace(/^[^\p{L}]+/u, ''), mark: d.trend.direction === 'flat' ? undefined : d.trend.direction },
       ...(update ? [{ text: `${typeLabel(typeEntry(update.event_type))}, ${horizonLabel(update.horizon ?? '').toLowerCase()}: ${pct(Number(update.from))} → ${pct(Number(update.to))}` }] : []),
     ] };
   }
@@ -1119,7 +1119,7 @@ function historyCard(d: DangerInfo) {
   if (!d.history) return '';
   const ru = lang === 'ru', title = ru ? 'Как менялся уровень' : 'How the level has moved';
   const chart = levelHistory(d.history, { label: title, day: (iso) => dayText(iso, lang).replace(/ \d{4}.*$/, ''), none: ru ? 'нет данных' : 'no data',
-    level: (n) => `${hl().levelWord} ${n} — ${dangerName(n, lang).toLowerCase()}`, version: (v) => (ru ? `новая версия модели ${v}: скачок в этот день может быть от методики` : `new model version ${v}: a jump on this day may come from the method`) });
+    level: (n) => `${ru ? 'уровень' : 'level'} ${n} — ${dangerName(n, lang).toLowerCase()}`, version: (v) => (ru ? `новая версия модели ${v}: скачок в этот день может быть от методики` : `new model version ${v}: a jump on this day may come from the method`) });
   return chart && `<div class="card gi-history-card"><div><h2>${title}</h2>${d.history.versions?.length ? `<p class="muted-text small gi-version-key">${ru ? 'новая версия модели' : 'new model version'}</p>` : ''}</div>${chart}</div>`;
 }
 

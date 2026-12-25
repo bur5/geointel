@@ -3,7 +3,7 @@
 // colours themselves come from the theme's CSS variables.
 import { coarseLayer, detailLayer, GRID, placeOf, places, territoryName, type Layer } from './geo';
 import { inkOn } from './ink';
-import { wireLegend } from './legend';
+import { scopeOf, wireLegend } from './legend';
 import { dotPlaces, Names } from './names';
 import { HEIGHT, project, WIDTH } from './project';
 import { mapTable } from './table';
@@ -215,11 +215,17 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const path = paths.get(key);
     return !!path?.isPointInFill?.(new DOMPoint(((x - nav.view.x) / nav.view.s) * GRID, ((y - nav.view.y) / nav.view.s) * GRID));
   };
-  const arrange = (still = false) => labels.layout(nav.view, nav.zoom, width, height, covered(), dotAt, selected, still ? inside : undefined);
-  const covered = () => {
-    if (!controls || getComputedStyle(controls).position !== 'absolute') return [];
-    return [{ x0: controls.offsetLeft - 4, y0: controls.offsetTop - 4, x1: controls.offsetLeft + controls.offsetWidth + 4, y1: controls.offsetTop + controls.offsetHeight + 4 }];
-  };
+  const arrange = (still = false) => labels.layout(nav.view, nav.zoom, width, height, covers, dotAt, selected, still ? inside : undefined);
+  /** What lies over the map (its buttons, anything a page marks with data-map-cover): no names under it. */
+  let covers: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  function look() {
+    const m = svg.getBoundingClientRect();
+    covers = [controls, ...scopeOf(stage).querySelectorAll<HTMLElement>('[data-map-cover]')].flatMap((el) => {
+      const b = el?.getBoundingClientRect();
+      if (!b?.width || b.right <= m.left || b.left >= m.right || b.bottom <= m.top || b.top >= m.bottom) return [];
+      return [{ x0: b.left - m.left - 4, y0: b.top - m.top - 4, x1: b.right - m.left + 4, y1: b.bottom - m.top + 4 }];
+    });
+  }
   let lastScale = 0;
   function draw() {
     const v = nav.view;
@@ -245,6 +251,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   }
   function settled() {
     if (!stage.isConnected) return;
+    look();
     // The map moved under a resting pointer: point again at what is there now.
     if (last && !fingers.size && performance.now() - engaged < 1500) {
       const { clientX, clientY } = last, target = document.elementFromPoint(clientX, clientY);
@@ -253,6 +260,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const home = nav.atHome;
     svg.style.touchAction = home ? 'pan-y' : 'none';
     svg.classList.toggle('is-zoomed', !home);
+    stage.classList.toggle('is-zoomed', !home); // for a page that lays something over the map
     if (reset) reset.disabled = home;
     if (less) less.disabled = home;
     const v = nav.view;
@@ -270,6 +278,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
     const first = !width;
     width = box.width; height = box.height;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    look();
     nav.resize({ width, height, worldWidth: WIDTH, worldHeight: HEIGHT }, width < 560 ? 4 : 14);
     if (first) {
       const start = kept && kept.zoom > 1.01 ? nav.centred(kept.at, kept.zoom) : o.focus && !kept ? nav.centred(project(o.focus[0], o.focus[1]), o.focus[2]) : undefined;
@@ -278,12 +287,18 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   }
 
   // ---------------------------------------------------------------- colours, filter
+  // Colours are read from a hidden shape beside the map, so a page may fade or veil the map itself.
+  const probe = svgEl('svg'), sample = svgEl('path');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.display = 'none';
+  probe.append(sample);
   function theme() {
     if (!stage.isConnected) return;
+    if (!probe.isConnected) scopeOf(stage).append(probe);
     const seen = new Map<string, { ink: string; halo: string } | undefined>();
     labels.paint((key) => {
-      const cls = classOf(key), el = paths.get(key);
-      if (!seen.has(cls)) seen.set(cls, el && cls ? inkOn(getComputedStyle(el).fill) : undefined);
+      const cls = classOf(key);
+      if (!seen.has(cls)) { sample.setAttribute('class', `country ${cls}`); seen.set(cls, cls ? inkOn(getComputedStyle(sample).fill) : undefined); }
       return seen.get(cls);
     });
     arrange(true);
@@ -465,7 +480,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
 
   // ---------------------------------------------------------------- legend and table
   wireLegend(stage, words, count, (next) => { only = next; const m = memory.get(id); if (m) m.only = next; filter(); }, (token) => { peek = token; filter(); }, only);
-  const card = stage.closest<HTMLElement>('.map-card, .affected-layout') ?? stage.parentElement!;
+  const card = scopeOf(stage);
   card.querySelectorAll('.gi-table, .gi-borders').forEach((n) => n.remove());
   const under = document.createElement('p');
   under.className = 'gi-borders';
@@ -488,6 +503,6 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   if (only.size) filter();
   const sizes = new ResizeObserver(resize);
   sizes.observe(svg);
-  alive.add({ stage, theme, fonts: () => { labels.measureAgain(); arrange(true); }, end: () => { sizes.disconnect(); outside.disconnect(); nav.stop(); } });
+  alive.add({ stage, theme, fonts: () => { labels.measureAgain(); arrange(true); }, end: () => { sizes.disconnect(); outside.disconnect(); nav.stop(); probe.remove(); } });
   return (key: string) => { pick(key); reveal(key); };
 }

@@ -14,10 +14,13 @@ function meaning(item: Element): string | undefined {
   return [...(item.querySelector('i')?.classList ?? [])].map((c) => FROM_SWATCH[c]).find(Boolean);
 }
 
+/** The block a map shares with its legend, notes and table; a page can name it with data-map-scope. */
+export const scopeOf = (stage: HTMLElement) => stage.closest<HTMLElement>('[data-map-scope], .map-card, .affected-layout') ?? stage.parentElement!;
+
 export interface LegendWords { only: string; all: string }
 /** Wires every legend next to the map; `present` hides the button role of steps with no countries. */
 export function wireLegend(stage: HTMLElement, words: LegendWords, present: (token: string) => number, change: (tokens: Set<string>) => void, preview: (token?: string) => void, initial: Set<string>) {
-  const home = stage.closest('.map-card, .affected-layout') ?? stage.parentElement;
+  const home = scopeOf(stage);
   const chosen = new Set(initial);
   const buttons: HTMLButtonElement[] = [];
   let reset: HTMLButtonElement | undefined;
@@ -27,7 +30,29 @@ export function wireLegend(stage: HTMLElement, words: LegendWords, present: (tok
     if (reset) reset.hidden = !chosen.size;
   };
   const set = (tokens: Iterable<string>) => { chosen.clear(); for (const x of tokens) chosen.add(x); mark(); change(new Set(chosen)); };
-  home?.querySelectorAll<HTMLElement>('.danger-legend, .legend').forEach((legend) => {
+  const wire = (button: HTMLButtonElement, token: string) => {
+    button.title = words.only;
+    buttons.push(button);
+    button.addEventListener('click', () => { const next = new Set(chosen); if (!next.delete(token)) next.add(token); set(next); });
+    button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') preview(token); });
+    button.addEventListener('pointerleave', () => preview());
+  };
+  const addReset = (after: Element) => {
+    if (!buttons.length || reset) return;
+    reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'gi-legend-all';
+    reset.textContent = words.all;
+    reset.addEventListener('click', () => { set([]); buttons[0]?.focus(); });
+    after.after(reset);
+  };
+  // A legend of another make brings its own buttons: <… data-map-legend> with <button data-map-step="d-4">.
+  home?.querySelectorAll<HTMLElement>('[data-map-legend]').forEach((legend) => {
+    legend.classList.add('gi-legend');
+    legend.querySelectorAll<HTMLButtonElement>('button[data-map-step]').forEach((b) => (present(b.dataset.mapStep!) ? wire(b, b.dataset.mapStep!) : (b.disabled = true)));
+    addReset(legend);
+  });
+  home?.querySelectorAll<HTMLElement>('.danger-legend:not([data-map-legend]), .legend:not([data-map-legend])').forEach((legend) => {
     const items = legend.querySelectorAll<HTMLElement>('li, .legend-key, .ramp > span:not(.ramp-end)');
     legend.classList.add('gi-legend');
     items.forEach((item) => {
@@ -37,22 +62,11 @@ export function wireLegend(stage: HTMLElement, words: LegendWords, present: (tok
       button.type = 'button';
       button.className = 'gi-step';
       button.dataset.mapStep = token;
-      button.title = words.only;
       button.append(...item.childNodes);
       item.append(button);
-      buttons.push(button);
-      button.addEventListener('click', () => { const next = new Set(chosen); if (!next.delete(token)) next.add(token); set(next); });
-      button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') preview(token); });
-      button.addEventListener('pointerleave', () => preview());
+      wire(button, token);
     });
-    if (buttons.length && !reset) {
-      reset = document.createElement('button');
-      reset.type = 'button';
-      reset.className = 'gi-legend-all';
-      reset.textContent = words.all;
-      reset.addEventListener('click', () => { set([]); buttons[0]?.focus(); });
-      legend.after(reset);
-    }
+    addReset(legend);
   });
   mark();
 }
