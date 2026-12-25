@@ -139,7 +139,8 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   const land = svgEl('g', 'gi-land');
   const top = svgEl('g', 'gi-top'); // lines and dots: their sizes in map.css are in em of its font size
   const paths = new Map<string, SVGPathElement>();
-  const [coast, border, casing, disputed] = ['gi-coast', 'gi-border', 'gi-disputed-case', 'gi-disputed'].map((c) => svgEl('path', c));
+  const [coast, border] = ['gi-coast', 'gi-border'].map((c) => svgEl('g', c));
+  const [casing, disputed] = ['gi-disputed-case', 'gi-disputed'].map((c) => svgEl('path', c));
   const marks = svgEl('g', 'gi-changed');
   const dots = svgEl('g', 'gi-dots');
   const [hoverCase, hoverLine, pickCase, pickLine] = ['gi-case', 'gi-hover', 'gi-case', 'gi-picked'].map((c) => svgEl('path', c));
@@ -169,7 +170,7 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   };
   function lines(next: Layer) {
     detail = next;
-    coast.setAttribute('d', next.coast); border.setAttribute('d', next.border);
+    for (const [g, blocks] of [[coast, next.coast], [border, next.border]] as const) g.replaceChildren(...blocks.map((d) => { const e = svgEl('path'); e.setAttribute('d', d); return e; }));
     casing.setAttribute('d', next.disputed); disputed.setAttribute('d', next.disputed);
   }
   /** Detailed borders for the countries in sight; the others wait until they are. */
