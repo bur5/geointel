@@ -405,6 +405,20 @@ If decision 1 fails, the split stays and the log says so. No second run with oth
 **Reported, not used to decide.** Observed / expected by months since the last event for the
 even split and the variant; the same for units with exactly one event-month in 24.
 
+**Clarification (written 2026-12-24 after the tests on simulated data, before any run on real
+data).** On a simulated world with real bursts the check rejected the right split. The yearly
+number shared by the methods knew how many event-months there had been, but not how recent they
+were: right after an event the split got its share of a year that was too low (month forecast
+0.25, observed 0.59), so test 3 failed because of the year and not because of the split.
+Therefore:
+- the *yearly forecast shared by all methods* is the past share by **months since the last
+  event-month** (the five classes and weight 24 of variant T), not by the number of event-months.
+  The even split gets the same better yearly number, so tests 1, 2 and 4 become harder and only
+  test 3 becomes fairer. No other constant, period or criterion changes;
+- the first version (yearly number by the count) is still computed and reported, not used to
+  decide: the scenarios' expert numbers do not know when the last event was either, so it shows
+  how far the month stays off when the yearly number is outdated.
+
 **Two definitions fixed at the same time (no data needed).**
 - *Conditions "30 days in a row"* (Ukraine ceasefire, Hormuz): the event happens on the **30th
   consecutive day**, not on the first, because only then are all conditions met; the window
