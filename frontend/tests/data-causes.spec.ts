@@ -66,3 +66,17 @@ test('no banner when every source answered', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('.source-gaps')).toHaveCount(0);
 });
+
+test('a ministry whose advice was not read is "no data", not level 1', async ({ page }) => {
+  const signals = JSON.parse(read('signals'));
+  const danger = { level: 1, model_level: 1, drivers: [], ministry_median: 3, raised_by_ministries: false, divergence: 2, foreigners: [],
+    ministries: [{ key: 'us', level: 3, url: null }, { key: 'uk', level: 1, url: null }, { key: 'ca', level: 3, url: null }], ministries_missing: ['de'],
+    trend: { direction: 'flat', ratio: 1 }, travel: { level: 3, ministries: 3, updated: '2026-12-24', status: 'ok' }, map_level: 3, map_by: 'ministries' };
+  signals.countries.UKR = { ...signals.countries.UKR, danger };
+  await page.route('**/data/signals.json', (route) => route.fulfill({ body: JSON.stringify(signals), contentType: 'application/json' }));
+  await page.goto('/#country/UKR');
+  const card = page.locator('.mfa-card');
+  await expect(card.locator('.mfa')).toHaveCount(4);
+  await expect(card.locator('.mfa-none')).toHaveText('МИД Германиинет данных');
+  await expect(card).toContainText('«Нет данных» не значит «безопасно»');
+});

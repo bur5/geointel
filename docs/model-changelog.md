@@ -3,14 +3,22 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
-## 1.25.0 (2026-12-24): data errors found by the audit of 24 December
+## 1.26.0 (2026-12-24): data errors found by the audit of 24 December
 Before/after with the list of countries: `docs/data-fixes-2026-12-24.md`.
+- **Germany's level is read from the text of its pages** (moves "for visitors" and the map
+  colour). The open data flags mark only a formal warning; without a flag the level was 1, also
+  where the ministry writes "wird dringend abgeraten". Rule and its checks:
+  `docs/germany-advice-rule.md`. Map colour: Bahrain and Kuwait 1 → 3, Eritrea 2 → 3, United Arab
+  Emirates, Qatar, Oman and Morocco 1 → 2. "For visitors" only: Israel, Cuba, DR Congo, Nigeria,
+  Venezuela 2 → 3; Uganda, Guinea, Indonesia, Rwanda, Tajikistan 1 → 2. A page that was not read
+  and has no flag is "no data": it is left out of the median and the country page says so. The
+  same now holds for a UK page without its `alert_status` field.
 - **Ministries' levels that were lost** (moves "for visitors" and the map colour). Country names
   are matched in more spellings, only for travel advice; the US list is completed from the
   public summary table. Back: the US level of 7 countries (Mexico, Kyrgyzstan, Bahamas, Monaco,
   Nauru, San Marino, Sao Tome and Principe) and the UK level of 7 (North Korea, Bahamas, Nauru,
-  St Kitts and Nevis, St Lucia, St Vincent and the Grenadines, Sao Tome and Principe). **One map
-  colour changes: North Korea 4 → 3** (the UK level is 3, the lower median of 4, 3, 4, 1 is 3).
+  St Kitts and Nevis, St Lucia, St Vincent and the Grenadines, Sao Tome and Principe). One map
+  colour changes: North Korea 4 → 3 (US 4, UK 3, Canada 4, Germany 3 by its text; lower median 3).
 - **A ministry that becomes known is not a raised warning.** The sign "travel advice raised in 30
   days" (`advisory_raised`) read a missing level as 0; from 26 December it would have lit for the
   Bahamas, Monaco, San Marino, Nauru and Sao Tome. Only ministries known in both periods count.

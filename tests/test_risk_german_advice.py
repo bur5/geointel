@@ -14,7 +14,8 @@ LISTED = {
     "BEN": "Benin", "BFA": "Burkina Faso", "BHR": "Bahrain", "BIH": "Bosnien und Herzegowina",
     "CMR": "Kamerun", "COD": "Demokratische Republik Kongo", "COG": "Republik Kongo",
     "COL": "Kolumbien", "CUB": "Kuba", "DNK": "Dänemark", "DOM": "Dominikanische Republik",
-    "DZA": "Algerien", "ERI": "Eritrea", "ETH": "Äthiopien", "GAB": "Gabun", "GIN": "Guinea",
+    "DZA": "Algerien", "ECU": "Ecuador", "ERI": "Eritrea", "ETH": "Äthiopien", "GAB": "Gabun",
+    "GEO": "Georgien", "GIN": "Guinea",
     "GNB": "Guinea-Bissau", "GTM": "Guatemala", "HTI": "Haiti", "IDN": "Indonesien",
     "IRN": "Iran", "IRQ": "Irak", "ISR": "Israel", "JOR": "Jordanien",
     "KOR": "Republik Korea (Südkorea)", "KWT": "Kuwait", "LBN": "Libanon", "LKA": "Sri Lanka",
@@ -23,6 +24,7 @@ LISTED = {
     "PAK": "Pakistan", "PNG": "Papua-Neuguinea",
     "PRK": "Demokratische Volksrepublik Korea (Nordkorea)", "QAT": "Katar", "RWA": "Ruanda",
     "SWE": "Schweden", "TCD": "Tschad", "TJK": "Tadschikistan", "TLS": "Timor-Leste",
+    "TUN": "Tunesien",
     "UGA": "Uganda", "USA": "USA/Vereinigte Staaten", "VEN": "Venezuela", "ZAF": "Südafrika",
 }  # fmt: skip
 
@@ -102,6 +104,17 @@ PAGES = [
      ["Vor Ein- und Ausreisen auf dem Landweg von und nach Iran sowie Afghanistan wird gewarnt.",
       "Von Reisen in den pakistanisch verwalteten Teil Kaschmirs (Azad Jammu and K…rnung gilt, "
       "wird derzeit abgeraten."]),
+    ("ECU", 2, True,
+     ["Von nicht notwendigen Reisen in das unmittelbare Grenzgebiet zu Kolumbien wird, mit "
+      "Ausnahme des Grenzübergangs Tulcán, abgeraten.",
+      "Von nicht notwendigen Reisen nach Esmeraldas (Stadt), Guayaquil südlich … sowie Durán wird "
+      "weiterhin abgeraten."]),
+    ("GEO", 2, True,
+     ["Von Reisen nach Abchasien, Südossetien und in die unmittelbare Nähe der Konfliktregionen "
+      "wird dringend abgeraten."]),
+    ("DZA", 2, True,
+     ["Von nicht notwendigen Reisen in alle sonstigen algerischen Saharagebiete … in ländliche "
+      "Gebiete und Bergregionen wird abgeraten."]),
     # Nothing about travelling to the country: another country, food, papers, cars, beaches.
     ("DOM", 1, False, ["Von Reisen auf dem Landweg nach Haiti wird dringend abgeraten."]),
     ("DNK", 1, False, ["Von Individualreisen außerhalb der größeren Städte wird abgeraten."]),
@@ -161,6 +174,12 @@ CAMEROON = """<h2>Sicherheit</h2><p><strong>Vor Reisen </strong></p>
 abgeraten.</strong></span></p><h2>Reiseinfos</h2>
 <p>Von ihrer Nutzung wird dringend abgeraten.</p>"""
 
+TUNISIA = """<h2>Sicherheit</h2><p><strong>Von Reisen</strong></p><ul class="rte--list">
+<li><strong>in das Gebiet südlich bzw. südöstlich einer Linie, die … Ghilane – Tataouine bis Zarzis
+führt,</strong></li><li><strong>das unmittelbare Grenzgebiet zu Algerien und insbesondere in …
+einschließlich der Provinz Kasserine sowie</strong></li><li><strong>individuellen, nicht
+organisierten Wüstentouren</strong></li></ul><p><strong>wird abgeraten</strong>.</p>"""
+
 BENIN = """<h2>Sicherheit - Teilreisewarnung</h2><p><strong>Von Reisen</strong></p>
 <ul><li>in die Departements Atakora und Alibori nördlich der Linie … (und Umgebung), Segbana und
 Kandi),</li><li>im gesamten Grenzgebiet zu Nigeria im Departement Borgou (einschließlich … der Orte
@@ -179,6 +198,7 @@ def _page(html: str) -> str:
         ("MOZ", MOZAMBIQUE, 2, True),
         ("CMR", CAMEROON, 2, True),
         ("BEN", BENIN, 2, True),
+        ("TUN", TUNISIA, 2, True),
     ],
 )
 def test_level_from_a_real_page(iso3, html, level, partial):
