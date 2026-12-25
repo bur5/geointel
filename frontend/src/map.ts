@@ -223,7 +223,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     add(state, node, true);
   }
   const free = () => ({ x0: inset.left, y0: inset.top, x1: Math.max(inset.left + 60, width - inset.right), y1: Math.max(inset.top + 60, height - inset.bottom) });
-  let zoomed: { k: number; lon: number; lat: number } | undefined;
+  /** Where the running flight ends: panels and data that arrive on the way must not send the map back. */
+  let goal: View | undefined;
 
   /** Fits the world into the free part of the box: arithmetic only, the outlines stay as they are. */
   function fit() {
@@ -256,13 +257,13 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     for (const item of items.values()) if (item.dot) item.node.setAttribute('transform', `translate(${(item.cx * view.k + view.x).toFixed(1)} ${(item.cy * view.k + view.y).toFixed(1)}) scale(${size.toFixed(2)})`);
     for (const l of labelNodes) l.node.setAttribute('transform', `translate(${(l.item.ax * view.k + view.x + l.dx).toFixed(1)} ${(l.item.ay * view.k + view.y + l.dy).toFixed(1)})`);
   }
-  function remember() {
+  /** Middle of the free part of the box in degrees: a view that survives new panels and window sizes. */
+  function where(v: View) {
     const f = free();
-    const at = projection.invert?.([(((f.x0 + f.x1) / 2 - view.x) / view.k - base.x) / base.s, (((f.y0 + f.y1) / 2 - view.y) / view.k - base.y) / base.s]);
-    if (!at) return;
-    zoomed = { k: view.k, lon: at[0], lat: at[1] };
-    if (options.memory) views.set(options.memory, zoomed);
+    const at = projection.invert?.([(((f.x0 + f.x1) / 2 - v.x) / v.k - base.x) / base.s, (((f.y0 + f.y1) / 2 - v.y) / v.k - base.y) / base.s]);
+    return at ? { k: v.k, lon: at[0], lat: at[1] } : undefined;
   }
+  function remember() { const at = where(view); if (at && options.memory) views.set(options.memory, at); }
   const centred = (k: number, px: number, py: number): View => {
     const f = free();
     return limit({ k, x: (f.x0 + f.x1) / 2 - px * k, y: (f.y0 + f.y1) / 2 - py * k });
@@ -274,10 +275,12 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   }
   function settle() { remember(); nameCountries(); }
 
+  function stop() { cancelAnimationFrame(frame); goal = undefined; }
   function move(to: View, animate = true) {
-    cancelAnimationFrame(frame);
+    stop();
     const target = limit(to);
     if (!animate || calm() || !width) { view = target; paint(); settle(); return; }
+    goal = target;
     const f = free();
     const mx = (f.x0 + f.x1) / 2, my = (f.y0 + f.y1) / 2;
     const at = (v: View): [number, number, number] => [(mx - v.x) / v.k, (my - v.y) / v.k, width / v.k];
@@ -290,7 +293,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       view = { k, x: mx - px * k, y: my - py * k };
       paint();
       if (t < 1) frame = requestAnimationFrame(step);
-      else { view = target; paint(); settle(); }
+      else { goal = undefined; view = target; paint(); settle(); }
     };
     labels.replaceChildren(); labelNodes = [];
     frame = requestAnimationFrame(step);
@@ -411,7 +414,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   const zoomAt = (px: number, py: number, factor: number, animate = false) => {
     const k = Math.max(1, Math.min(MAX_ZOOM, view.k * factor));
     const next = { k, x: px - ((px - view.x) / view.k) * k, y: py - ((py - view.y) / view.k) * k };
-    if (animate) move(next); else { cancelAnimationFrame(frame); view = limit(next); paint(); }
+    if (animate) move(next); else { stop(); view = limit(next); paint(); }
   };
   let nameTimer = 0;
   const nameSoon = () => { window.clearTimeout(nameTimer); nameTimer = window.setTimeout(settle, 120); };
@@ -429,7 +432,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   on('dblclick', (event) => { const [x, y] = local(event); zoomAt(x, y, 1.8, true); });
   on('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    cancelAnimationFrame(frame);
+    if (goal) { stop(); settle(); }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 1) { moved = false; swallow = false; }
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); moved = true; }
@@ -503,12 +506,12 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   function resize() {
     const w = svg.clientWidth, h = svg.clientHeight;
     if (!w || !h || (w === width && h === height)) return;
-    const had = !!width;
+    const had = !!width, from = goal ?? view;
+    const start = had ? where(from) : options.memory ? views.get(options.memory) : undefined;
+    stop();
     width = w; height = h;
     if (tooltip) hideTip();
-    cancelAnimationFrame(frame);
     fit();
-    const start = had ? zoomed : options.memory ? views.get(options.memory) : undefined;
     view = start && start.k > 1.001 ? place(start.lon, start.lat, start.k) : options.focus && !had ? place(...options.focus) : limit({ k: 1, x: 0, y: 0 });
     paint();
     settle();
@@ -526,19 +529,23 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     insets(value, moveNow = true) {
       const same = (Object.keys(value) as (keyof Insets)[]).every((k) => value[k] === inset[k]);
       if (same) return;
-      const wide = view.k <= 1.001;
+      if (!width) { inset = value; return; }
+      const from = goal ?? view;
+      const keep = from.k > 1.001 ? where(from) : undefined;
+      const now = { s: view.k * base.s, x: view.x + base.x * view.k, y: view.y + base.y * view.k };
       inset = value;
-      if (!width) return;
-      const keep = zoomed;
       fit();
-      if (moveNow) move(wide || !keep ? { k: 1, x: 0, y: 0 } : place(keep.lon, keep.lat, keep.k), false);
+      if (moveNow) { move(keep ? place(keep.lon, keep.lat, keep.k) : { k: 1, x: 0, y: 0 }, false); return; }
+      // The next flight starts from what is on the screen now.
+      const k = now.s / base.s;
+      view = { k, x: now.x - base.x * k, y: now.y - base.y * k };
     },
     only(keys) { shown = keys; colour(); nameCountries(); },
     frame: frameOn,
     hover(key) { svg.querySelectorAll('.hover').forEach((n) => n.classList.remove('hover')); if (key) items.get(key)?.node.classList.add('hover'); },
     world,
     home() { if (options.focus) move(place(...options.focus)); else world(); },
-    destroy() { cancelAnimationFrame(frame); window.clearTimeout(nameTimer); observer.disconnect(); abort.abort(); },
+    destroy() { stop(); window.clearTimeout(nameTimer); observer.disconnect(); abort.abort(); },
   };
 }
 

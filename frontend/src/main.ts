@@ -364,6 +364,8 @@ function countryOptions() {
 // Wide screens: overview on the left, the map over the rest of the screen, a country in a panel on the
 // right. Phones: the map on top, everything else in a sheet below it, actions under the thumb.
 const wide = window.matchMedia('(min-width: 901px)');
+/** A low window: the note under the scale folds, so that the map keeps its height. */
+const low = window.matchMedia('(min-width: 901px) and (max-height: 760px)');
 type ListFilter = 'all' | 'worse' | 'mine';
 let listFilter: ListFilter = 'all';
 let levelFilter = 0;
@@ -414,7 +416,8 @@ function mapTip(country: CountryEntry | undefined, fallback: string): string {
 
 /** Colour is never the only sign: the level is written after the name, level 1 too. */
 const figureNote = () => (lang === 'ru' ? 'Цифра после названия страны — её уровень.' : 'The figure after a country name is its level.');
-const layerNote = () => (eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? `${figureNote()} ${dangerNote()}` : eventType === 'view_travel' ? `${figureNote()} ${t().viewTravelNote}` : eventType === 'view_business' ? `${figureNote()} ${t().viewBusinessNote}` : (snapshot?.countries ?? []).some((c) => c.risks[eventType]?.display?.mode === 'group') ? cp().groupNote : t().rankingHint);
+const tickNote = () => (lang === 'ru' ? 'Засечка на шкале — одна страна; высокая — хуже обычного.' : 'Each mark on the scale is one country; a tall one is worse than usual.');
+const layerNote = () => (eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? `${figureNote()} ${tickNote()} ${dangerNote()}` : eventType === 'view_travel' ? `${figureNote()} ${t().viewTravelNote}` : eventType === 'view_business' ? `${figureNote()} ${t().viewBusinessNote}` : (snapshot?.countries ?? []).some((c) => c.risks[eventType]?.display?.mode === 'group') ? cp().groupNote : t().rankingHint);
 
 // Every country is one tick of the scale: its colour is the level, a taller tick is a country that
 // looks worse than usual (or, on probability layers, a higher probability).
@@ -837,7 +840,7 @@ const sideList = () => (eventType === 'view_danger' ? countryList() : groupOpen(
 /** The panel over the map: a country (its code is in the address), a group of countries, or nothing. */
 function panelAttrs() { const iso = openIso(); return iso ? ` data-open="country" data-iso="${iso}" aria-labelledby="brief-heading"` : groupOpen() ? ' data-open="group" data-iso=""' : ' data-open="" data-iso="" inert'; }
 const panelBody = () => { const iso = openIso(); return iso ? countryPanel(iso) : groupOpen() ? groupPanel() : ''; };
-const dockBody = () => (snapshot ? `${legend()}<details class="layer-note"${wide.matches ? ' open' : ''}><summary>${ss(lang).legend}</summary>${!wide.matches && eventType === 'view_danger' ? rareLevels() : ''}<p>${layerNote()}</p></details>` : '');
+const dockBody = () => (snapshot ? `${legend()}<details class="layer-note"${wide.matches && !low.matches ? ' open' : ''}><summary>${ss(lang).legend}</summary>${!wide.matches && eventType === 'view_danger' ? rareLevels() : ''}<p>${layerNote()}</p></details>` : '');
 
 const MAP_DEFS = `<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
     <rect class="hatch-bg" width="6" height="6"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="6" stroke-width="2.2"/></pattern>
@@ -1660,7 +1663,7 @@ function syncHome() {
   else if (inside && had) root.querySelector<HTMLElement>(`.ws-side [data-iso="${had}"]`)?.focus({ preventScroll: true });
   refreshAssistant();
 }
-wide.addEventListener?.('change', () => { if (currentPage() === 'overview') render(); });
+for (const query of [wide, low]) query.addEventListener?.('change', () => { if (currentPage() === 'overview') render(); });
 
 /** "On this page": the section being read is marked in the list. */
 let sectionWatch: IntersectionObserver | undefined;
