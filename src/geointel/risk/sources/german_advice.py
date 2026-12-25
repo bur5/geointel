@@ -57,11 +57,46 @@ _ABBREVIATION = re.compile(
 )
 
 
+# An advice whose places stand in a list: "Vor Reisen in die" / "Provinz Niassa" / "wird gewarnt."
+_START = re.compile(
+    r"\b(?:von|vor)\s+(?:(?!(?:reisen|von|vor)\b)[\w,/()-]+\s+){0,10}?reisen\b", re.I
+)
+_VERB = re.compile(r"\b(?:abgeraten|abzuraten|gewarnt)\b", re.I)
+_END_OF_LIST = re.compile(r"^\W*(?:wird|werden)\b", re.I)
+_NEW_CLAUSE = re.compile(r"^\W*(?:von|vor|vom|es|das|davon|davor|hiervon|hiervor|daher)\b", re.I)
+_FULL_STOP = (".", "!", "?")
+MAX_LIST = 60
+
+
+def _joined(text: str) -> list[str]:
+    """Lines of the safety part; an advice broken by a list is one line, a heading its own."""
+    lines = text.split("\n")
+    result: list[str] = []
+    at = 0
+    while at < len(lines):
+        line, at = lines[at], at + 1
+        if line.startswith("#"):
+            result.append(line[3:])
+            continue
+        starts = list(_START.finditer(line))
+        if starts and not _VERB.search(line, starts[-1].end()) and not line.endswith(_FULL_STOP):
+            finished = False
+            for end in range(at, min(at + MAX_LIST, len(lines))):
+                item = lines[end]
+                if item.startswith("#") or _START.search(item):
+                    break
+                if _VERB.search(item):
+                    if _END_OF_LIST.match(item) or not (finished or _NEW_CLAUSE.match(item)):
+                        line, at = " ".join([line, *lines[at : end + 1]]), end + 1
+                    break
+                finished = finished or item.endswith(_FULL_STOP)
+        result.append(line)
+    return result
+
+
 def sentences(text: str) -> list[str]:
     result: list[str] = []
-    for line in text.split("\n"):
-        if line.startswith("#"):
-            continue
+    for line in _joined(text):
         start = len(result)
         for piece in re.split(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ„\"(])", line):
             if len(result) > start and _ABBREVIATION.search(result[-1]):
@@ -282,3 +317,13 @@ def read(text: str, iso3: str, listed: Mapping[str, str]) -> tuple[int, bool, st
     """Level of ``iso3`` from its safety text; ``listed``: ISO3 → name in the ministry's list."""
     others = tuple(names(code, name) for code, name in listed.items() if code != iso3)
     return level(advice(text, names(iso3, listed.get(iso3, "")), others))
+
+
+def uncounted(text: str, iso3: str, listed: Mapping[str, str]) -> list[str]:
+    """Sentences that advise against something, name the country and are not travel advice by the
+    rule. They go to the log, so that a wording the rule does not know is noticed."""
+    own = names(iso3, listed.get(iso3, ""))
+    counted = {item.sentence for item in advice(text, own)}
+    name = re.compile(rf"\b{_any_name(own)}", re.I)
+    found = (s for s in sentences(text) if _VERB.search(s) and name.search(s))
+    return [s for s in dict.fromkeys(found) if s not in counted]

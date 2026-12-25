@@ -15,6 +15,8 @@ export interface DangerDriver {
 export interface DangerInfo {
   level: DangerLevel; model_level: number; drivers: DangerDriver[];
   ministries: { key: string; level: number; url?: string | null }[];
+  /** Ministries that have a page about the country but no level today; never counted as level 1. */
+  ministries_missing?: string[];
   ministry_median: number | null; raised_by_ministries: boolean; divergence: number | null;
   foreigners: { key: string; ru: string; en: string }[];
   trend: { direction: 'up' | 'flat' | 'down'; ratio: number; risk?: string | null };
@@ -276,6 +278,7 @@ const W = {
     ministriesTitle: 'Что говорят министерства иностранных дел',
     of4: (n: number) => `${n} из 4`,
     noMinistries: 'Рекомендаций министерств для этой страны нет.',
+    missingNote: '«Нет данных» не значит «безопасно»: совет этого министерства сегодня не прочитан и в общую оценку не входит.',
     regionChip: (names: string, l: number, share: string) => `В отдельных регионах до ${l}: ${names}${share ? ` (там живёт ${share} населения)` : ''}`,
   },
   en: {
@@ -295,6 +298,7 @@ const W = {
     ministriesTitle: 'What foreign ministries say',
     of4: (n: number) => `${n} of 4`,
     noMinistries: 'No foreign-ministry advice for this country.',
+    missingNote: '"No data" does not mean "safe": this ministry\'s advice was not read today and is not part of the overall rating.',
     regionChip: (names: string, l: number, share: string) => `In some regions up to ${l}: ${names}${share ? ` (home to ${share} of the population)` : ''}`,
   },
 };
@@ -380,9 +384,10 @@ export function ministriesCard(info: DangerInfo, lang: Lang, esc: (s: string) =>
     const inner = `<span>${esc(h.ministryNames[m.key] ?? m.key)}</span><b>${w.of4(m.level)}</b>`;
     return m.url ? `<a class="mfa" href="${esc(m.url)}" rel="noreferrer">${inner}</a>` : `<span class="mfa">${inner}</span>`;
   }).join('');
+  const gaps = (info.ministries_missing ?? []).map((key) => `<span class="mfa mfa-none"><span>${esc(h.ministryNames[key] ?? key)}</span><span class="muted-text">${w.noData}</span></span>`).join('');
   const foreigners = info.foreigners.length
     ? `<p><b>${h.foreigners}:</b> ${info.foreigners.map((f) => esc(lang === 'ru' ? f.ru : f.en)).join(', ')}.</p>` : '';
   return `<section class="card mfa-card" aria-labelledby="mfa-h"><h2 id="mfa-h">${w.ministriesTitle}</h2>
-    ${tiles ? `<div class="mfa-grid">${tiles}</div><p class="muted-text">${esc(h.ministries(String(info.ministry_median ?? '—'), info.ministries.length))}</p>` : `<p class="muted-text">${w.noMinistries}</p>`}
+    ${tiles || gaps ? `<div class="mfa-grid">${tiles}${gaps}</div><p class="muted-text">${tiles ? esc(h.ministries(String(info.ministry_median ?? '—'), info.ministries.length)) : ''}${gaps ? ` ${esc(w.missingNote)}` : ''}</p>` : `<p class="muted-text">${w.noMinistries}</p>`}
     ${foreigners}</section>`;
 }

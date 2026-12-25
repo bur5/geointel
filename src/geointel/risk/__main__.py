@@ -137,8 +137,10 @@ def load_histories(
         }
         parsed = {
             "ca": ax.parse_canada(payloads.get("ca") or {}),
-            "de": ax.parse_germany(payloads.get("de") or {}),
+            "de": ax.parse_germany(payloads.get("de") or {}, answer.get("texts")),
         }
+        for line in ax.german_log(payloads.get("de") or {}, answer.get("texts")):
+            print(f"[advisories] de {line}")
         merged: dict[str, dict] = {}
         for key, items in parsed.items():
             for iso3, item in items.items():

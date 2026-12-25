@@ -19,6 +19,8 @@ import re
 from collections.abc import Mapping
 from datetime import date
 
+from geointel.risk import danger
+
 MIN_BYTES = 200
 DROP = 0.5
 # Incremental sources (GDELT, GPSJam, FIRMS) fetch only days missing from their cache, so a
@@ -97,13 +99,12 @@ def values(snapshot: Mapping) -> dict[str, list[str]]:
     return out
 
 
-# Countries a ministry is known to have no page for: its own, and Palestine at Global Affairs
-# Canada (one page with Israel).
+# source → countries its ministry is known to have no page for (danger.NO_PAGE).
 NO_PAGE = {
-    "advisories": {"USA"},
-    "fcdo": {"GBR"},
-    "advisories_extra:ca": {"CAN", "PSE"},
-    "advisories_extra:de": {"DEU"},
+    "advisories": danger.NO_PAGE["us"],
+    "fcdo": danger.NO_PAGE["uk"],
+    "advisories_extra:ca": danger.NO_PAGE["ca"],
+    "advisories_extra:de": danger.NO_PAGE["de"],
 }
 
 

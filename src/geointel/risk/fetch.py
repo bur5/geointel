@@ -377,14 +377,53 @@ def _gvp(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     return response.content, gvp.URL, f"{count} volcanoes"
 
 
+GERMAN_TEXTS_SECONDS = 330  # from the start of the job, below its 420 s limit
+GERMAN_TEXT_TIMEOUT = httpx.Timeout(20.0, connect=10.0)
+GERMAN_MAX_FAILURES_IN_ROW = 5
+
+
+def _german_texts(
+    client: httpx.Client, listing: dict, earlier: dict, now: datetime, deadline: float
+) -> tuple[dict, str]:
+    """Texts of Germany's country pages and a note for the log. Only pages whose date changed in
+    the list are downloaded: all of them on the first run, a few a day later."""
+    from geointel.risk.sources import advisories_extra as ax
+
+    texts = dict(earlier)
+    todo = ax.german_texts_to_read(listing, texts)
+    new = failed = in_row = 0
+    for key, modified in todo:
+        if time.monotonic() > deadline or in_row >= GERMAN_MAX_FAILURES_IN_ROW:
+            break
+        try:
+            url = ax.german_text_url(key, modified)
+            answer = _get(client, url, retries=1, timeout=GERMAN_TEXT_TIMEOUT).json()
+            text = ax.german_text(answer, key)
+            if text["modified"] < modified:
+                raise ValueError("an earlier version of the page")
+            texts[key] = text
+            new, in_row = new + 1, 0
+        except Exception as exc:  # noqa: BLE001 - this country keeps its earlier text or has none
+            failed, in_row = failed + 1, in_row + 1
+            print(f"[advisories] de {key}: {type(exc).__name__}: {str(exc)[:120]}")
+    texts = ax.usable_german_texts(listing, texts, now, last_good.MAX_AGE_DAYS["advisories_extra"])
+    left = len(ax.german_texts_to_read(listing, texts))
+    note = f"{len(texts)} texts ({new} new, {failed} failed, {left} still to load)"
+    print(f"[advisories] de: {note}", flush=True)
+    return texts, note
+
+
 def _advisories_extra(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
     from geointel.risk.sources import advisories_extra as ax
 
-    now = datetime.now(UTC)
+    now, deadline = datetime.now(UTC), time.monotonic() + GERMAN_TEXTS_SECONDS
     result, errors, as_of = {}, {}, {}
     for key, url in (("ca", ax.CANADA_URL), ("de", ax.GERMANY_URL)):
         try:
-            result[key] = _get(client, url).json()
+            answer = _get(client, url).json()
+            if not ax.answered(key, answer):
+                raise ValueError("an answer without the list of countries")
+            result[key] = answer
             as_of[key] = now.isoformat()
         except Exception as exc:  # noqa: BLE001 - one ministry failing is not fatal
             errors[key] = f"{type(exc).__name__}: {str(exc)[:160]}"
@@ -393,24 +432,24 @@ def _advisories_extra(client: httpx.Client, _year: int) -> tuple[bytes, str, str
     # One ministry missing changes the median of the others (Germany failed on 14, 20 and 21
     # December 2026 and 21 countries changed colour, Bahrain from 1 to 3): its last advice is
     # kept, with its own date, for a few days.
-    if errors:
-        copy = last_good.load(_last_good_dir(), "advisories_extra", "one ministry missing", now)
-        earlier = json.loads(copy[0]) if copy else {}
-        for key in errors:
-            stamp = (earlier.get("as_of") or {}).get(key)
-            part = (earlier.get("payloads") or {}).get(key)
-            limit = last_good.MAX_AGE_DAYS["advisories_extra"]
-            if part and stamp and now - datetime.fromisoformat(stamp) <= timedelta(days=limit):
-                result[key], as_of[key] = part, stamp
-                print(f"[advisories] {key}: failed, using the copy of {stamp[:10]}", flush=True)
+    copy = last_good.load(_last_good_dir(), "advisories_extra", "one ministry missing", now)
+    earlier = json.loads(copy[0]) if copy else {}
+    for key in errors:
+        stamp = (earlier.get("as_of") or {}).get(key)
+        part = (earlier.get("payloads") or {}).get(key)
+        limit = last_good.MAX_AGE_DAYS["advisories_extra"]
+        if part and stamp and now - datetime.fromisoformat(stamp) <= timedelta(days=limit):
+            result[key], as_of[key] = part, stamp
+            print(f"[advisories] {key}: failed, using the copy of {stamp[:10]}", flush=True)
     version = "+".join(
         k if k not in errors else f"{k} (copy of {as_of[k][:10]})" for k in sorted(result)
     )
-    return (
-        json.dumps({"payloads": result, "errors": errors, "as_of": as_of}).encode(),
-        ax.CANADA_URL,
-        version,
-    )
+    texts = earlier.get("texts") or {}
+    if "de" in result and "de" not in errors:
+        texts, note = _german_texts(client, result["de"], texts, now, deadline)
+        version += f"; de: {note}"
+    payload = {"payloads": result, "errors": errors, "as_of": as_of, "texts": texts}
+    return json.dumps(payload, ensure_ascii=False).encode(), ax.CANADA_URL, version
 
 
 def _ged(client: httpx.Client, year: int) -> tuple[bytes, str, str]:
@@ -1335,6 +1374,7 @@ DEFAULT_JOB_LIMIT = 300
 # and a failure falls back to the last good snapshot instead of waiting.
 JOB_LIMIT_SECONDS = {
     "newswire": 900,
+    "advisories_extra": 420,
     "elections": 420,
     "gdacs": 480,
     "gdacs_tracks": 420,

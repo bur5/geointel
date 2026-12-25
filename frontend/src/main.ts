@@ -1238,7 +1238,7 @@ function assistantContext() {
   return {
     country: countryName(country), data_date: snapshot.generated_at.slice(0, 10), model_version: (snapshot as unknown as { model_version?: string }).model_version,
     danger_level: d ? { level: d.level, level_is: 'country threat level from the GeoIntel model (conflict, crises, regional alarms)', scale: '1 normal, 2 elevated, 3 high, 4 very high, 5 extreme (fighting in the region)',
-      drivers: d.drivers.slice(0, 5), ministries: d.ministries, ministry_median: d.ministry_median,
+      drivers: d.drivers.slice(0, 5), ministries: d.ministries, ministries_without_data: d.ministries_missing, ministry_median: d.ministry_median,
       regional: d.regional, foreigners: d.foreigners.map((f) => f.en), trend: d.trend,
       for_visitors_ministries_median: d.travel ? (d.travel.status === 'ok' ? { level: d.travel.level, of: 4, ministries: d.travel.ministries, updated: d.travel.updated,
         whose: 'advice of the US, UK, Canadian and German foreign ministries for their own citizens; for citizens of other countries (e.g. Russia, Belarus) the risks may differ, e.g. detention risk' } : 'no data') : undefined,

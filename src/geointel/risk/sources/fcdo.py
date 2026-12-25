@@ -57,7 +57,13 @@ def parse_country(page: Mapping) -> tuple[str | None, dict | None]:
     if not code:
         return None, None
     details = page.get("details") or {}
-    statuses = [s for s in details.get("alert_status") or [] if s in LEVELS]
+    # The field is required in the GOV.UK schema and empty for a country without advice against
+    # travel. A page without it, or with marks we do not know, is an unknown format and not
+    # "normal precautions": no level.
+    marks = details.get("alert_status")
+    statuses = [s for s in marks or [] if s in LEVELS]
+    if not isinstance(marks, list) or (marks and not statuses):
+        return code, None
     level = max((LEVELS[s] for s in statuses), default=1)
     restricted: list[str] = []
     for part in details.get("parts") or []:

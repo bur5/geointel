@@ -24,7 +24,9 @@ def test_every_country_of_the_us_table_is_recognised():
 def test_every_country_with_a_uk_page_is_recognised():
     codes = set()
     for title in LABELS["uk_titles"]:
-        code, entry = fcdo.parse_country({"title": f"{title} travel advice", "details": {}})
+        code, entry = fcdo.parse_country(
+            {"title": f"{title} travel advice", "details": {"alert_status": []}}
+        )
         assert (code is None) == (entry is None)
         codes.add(code)
     assert universe_codes() - codes == {"GBR"}
@@ -152,7 +154,7 @@ def test_a_uk_page_that_did_not_open_keeps_its_last_text(tmp_path, monkeypatch):
         return {
             "title": f"{title} travel advice",
             "base_path": f"/foreign-travel-advice/{slug}",
-            "details": {},
+            "details": {"alert_status": []},
             fcdo.READ_AT: read.isoformat(),
         }
 
@@ -176,7 +178,7 @@ def test_a_uk_page_that_did_not_open_keeps_its_last_text(tmp_path, monkeypatch):
             slugs = ("france", "north-korea", "peru")
             return Answer({"links": {"children": [{"api_url": base + s} for s in slugs]}})
         if url.endswith("/france"):
-            return Answer({"title": "France travel advice", "details": {}})
+            return Answer({"title": "France travel advice", "details": {"alert_status": []}})
         raise RuntimeError("503")
 
     monkeypatch.setattr(fetch, "_get", get)
