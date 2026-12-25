@@ -111,7 +111,7 @@ function syncAddress() {
   if (shown && location.hash !== `#${page}/${shown}`) history.replaceState(null, '', `${location.pathname}${location.search}#${page}/${shown}`);
 }
 
-// The world map code and its country shapes (d3-geo, topojson, world-atlas) are a separate
+// The world map code and its country shapes (src/map) are a separate
 // download, fetched only by pages that draw a map; text pages do not wait for them.
 type MapLib = typeof import('./map');
 const MAP_PAGES: Page[] = ['overview', 'country', 'scenarios', 'signals', 'migration'];
