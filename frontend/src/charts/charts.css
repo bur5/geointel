@@ -1,8 +1,9 @@
 /* Charts. Text is always in text colours; colour sits in the marks. */
 /* The one place where the map and the charts meet a design: names of its colours, with what other
    designs call the same thing. Everything below uses only these, the text colours (--ink, --ink-2,
-   --muted), the lines (--line, --line-strong), --land and the risk steps (--d1…--d5, --r-…). */
-:root {
+   --muted), the lines (--line, --line-strong), --land and the risk steps (--d1…--d5, --r-…).
+   A design may set any --gi-… itself. */
+:where(:root) {
   --gi-card: var(--surface, var(--panel, var(--paper, #fff)));
   --gi-accent: var(--accent, var(--new, #2457d6));
   --gi-new: var(--chg, var(--new, var(--accent, #2457d6)));   /* changed since the last visit */

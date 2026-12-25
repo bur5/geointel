@@ -1,6 +1,7 @@
 /* World map. Colours come from the theme's own variables (--d1…--d5, --r-…, --land, --ink…), so the
-   map looks at home in any design; the few --map-… variables below can be set by a design to taste. */
-:root {
+   map looks at home in any design. The few --map-… variables below are defaults: whatever a design
+   sets in its own :root wins (:where() weighs nothing). */
+:where(:root) {
   --map-water: var(--water, var(--well, var(--sea, var(--tint, #eaf0f2))));
   --map-border: rgb(16 24 32 / .62);
   --map-coast: rgb(16 24 32 / .42);
@@ -11,13 +12,13 @@
   --map-card: var(--gi-card);
   --map-pad: 18px;                       /* room at the sides of the lines under the map; 0 where the map is not in a card */
 }
-:root[data-theme="dark"], :root[data-theme="newyear"] {
+:where(:root[data-theme="dark"], :root[data-theme="newyear"]) {
   --map-border: rgb(4 8 14 / .9);
   --map-coast: rgb(255 255 255 / .16);
   --map-line: .7;
 }
-@media (max-resolution: 1.4dppx) { :root { --map-line: .75; } }
-@media (max-width: 760px) { :root { --map-pad: 14px; } }
+@media (max-resolution: 1.4dppx) { :where(:root) { --map-line: .75; } }
+@media (max-width: 760px) { :where(:root) { --map-pad: 14px; } }
 
 .map-stage { background: var(--map-water); overflow: hidden; }
 .map-stage > .gi-map { cursor: default; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; overflow: hidden; }
