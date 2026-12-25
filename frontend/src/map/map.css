@@ -1,14 +1,14 @@
 /* World map. Colours come from the theme's own variables (--d1…--d5, --r-…, --land, --ink…), so the
    map looks at home in any design; the few --map-… variables below can be set by a design to taste. */
 :root {
-  --map-water: var(--water, var(--well, #eaf0f2));
+  --map-water: var(--water, var(--well, var(--sea, var(--tint, #eaf0f2))));
   --map-border: rgb(16 24 32 / .62);
   --map-coast: rgb(16 24 32 / .42);
   --map-line: .55;                       /* width of a border, px */
   --map-off: color-mix(in srgb, var(--land) 62%, var(--map-water));
   --map-pick: var(--ink);
-  --map-case: var(--surface, #fff);
-  --map-card: var(--surface, #fff);
+  --map-case: var(--gi-card);
+  --map-card: var(--gi-card);
 }
 :root[data-theme="dark"], :root[data-theme="newyear"] {
   --map-border: rgb(4 8 14 / .9);
@@ -23,7 +23,7 @@
 .map-stage > .gi-map.is-over { cursor: pointer; }
 .map-stage > .gi-map.is-dragging { cursor: grabbing; }
 .map-stage > .gi-map:focus { outline: none; }
-.map-stage > .gi-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.map-stage > .gi-map:focus-visible { outline: 2px solid var(--gi-accent); outline-offset: -3px; }
 
 /* Countries: fill only; every border is drawn once, as a line of its own on top. */
 .gi-map path.country, .gi-map path.country:hover, .gi-map path.country.selected, .gi-map path.country.changed { stroke: none; }
@@ -36,7 +36,7 @@
 .gi-border { stroke: var(--map-border); stroke-width: calc(var(--map-line) * 1em); }
 .gi-disputed-case { stroke: var(--map-case); stroke-width: 1.5em; stroke-opacity: .85; }
 .gi-disputed { stroke: var(--map-pick); stroke-width: .9em; stroke-dasharray: 2.6em 2em; }
-.gi-changed path { stroke: var(--chg, var(--accent)); stroke-width: 1.7em; }
+.gi-changed path { stroke: var(--gi-new); stroke-width: 1.7em; }
 .gi-case { stroke: var(--map-case); stroke-width: 3em; stroke-opacity: .9; }
 .gi-hover { stroke: var(--map-pick); stroke-width: 1.3em; }
 .gi-picked { stroke: var(--map-pick); stroke-width: 1.5em; }
@@ -71,8 +71,8 @@
 .gi-tip-facts dt:first-child { margin-top: 0; }
 .gi-tip-facts dd { margin: 0; }
 .gi-tip-facts .is-up::before, .gi-tip-facts .is-down::before { content: ""; display: inline-block; width: 0; height: 0; margin-right: 6px; border: 4.5px solid transparent; }
-.gi-tip-facts .is-up::before { border-bottom: 7px solid var(--up, var(--bad)); border-top: 0; }
-.gi-tip-facts .is-down::before { border-top: 7px solid var(--down, var(--good)); border-bottom: 0; }
+.gi-tip-facts .is-up::before { border-bottom: 7px solid var(--gi-worse); border-top: 0; }
+.gi-tip-facts .is-down::before { border-top: 7px solid var(--gi-better); border-bottom: 0; }
 .gi-tip-close { position: absolute; top: 4px; right: 4px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink-2, var(--ink)); }
 .gi-tip-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .gi-tip-open { justify-self: start; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--ink); font-weight: 500; }
@@ -100,7 +100,7 @@
 .danger-legend.gi-legend i { margin-right: -10px; }
 .danger-legend .gi-step { display: grid; gap: 5px; }
 .gi-legend-all { justify-self: start; min-height: 36px; margin: 0 18px 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--ink); font-size: 13px; }
-.gi-legend-all:hover { background: var(--hover); }
+.gi-legend-all:hover { background: var(--gi-hover); }
 .gi-borders { margin: 0; padding: 0 18px 12px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 
 /* The map as a table */
