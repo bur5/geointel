@@ -323,6 +323,99 @@ months, while its Asir region was at level 4.
   violence. The check is repeated once with this definition and the same decision rule; the
   distance is a legal limit and is not tuned.
 
+## Month and year for events that come in series (written 2026-12-24, before any code or run)
+
+**Why.** Scenario numbers are yearly; the month is the year split evenly (50% a year is always
+5.6% a month), also the day after a strike. The AI council of 24 December
+(`docs/panel/2026-12-24.md` on branch `research/panel-2026-12-24`) pointed at this for Iran,
+US–Iran, Iraq and Hezbollah. Question: after an event, is the next one more likely in the
+coming month than the even split says, and by how much? **The council's numbers and market
+prices are not used in any step below**; they are compared with only after the decision.
+
+**Limit of experiments.** The rule of 28 November allows three experiments a month and
+December has used them (monthly model, experiment D, fresh fighting). This is the fourth, asked
+for on 24 December, and the first on the scenario layer. To pay for the extra look the bar is
+higher than usual: two scores, calibration and a check without the two largest units must all
+pass.
+
+**Events.** UCDP GED, state-based fighting, at least one death (best estimate), across a border:
+- both sides are governments: the unit is the pair of states;
+- a government fights a non-state group outside its own country: the unit is
+  "government > country where it happened" (Israel > Lebanon, Turkey > Iraq, USA > Pakistan).
+Units are formed by this rule only, none is added or dropped by hand. An event-month is a
+calendar month with such an event (start date).
+
+**Data.** The session has no access to ucdp.uu.se. A public copy of GED 21.1 (1989–2020) in the
+R package `ladata` (github.com/hail2thief/ladata, `data/ged.rda`) is used. Before this rule was
+written only its structure, the number of units and the number of rows per period were looked
+at, no forecast was scored. The copy is **incomplete**: 176,579 of the 261,864 events its page
+names; compared with the project's own counts from the full GED, long conflicts keep most
+event-months (India 370 of 431 up to 2025, Israel 251 of 311), Nepal almost none (10 of 116).
+Both methods are fitted and scored on the same record. The same check is added to the time
+machine so that it runs on the official file; a different answer there overrides this one. The
+control period 2021–2025 is not in the copy and is not opened.
+
+**Rows.** A unit-month *t* is **serial** if the unit had two or more event-months in
+*t* − 24 … *t* − 1. Only serial rows decide, because only serial scenarios would be changed.
+Tuning: issue months 2000–2015; validation: 2016 – January 2020 for the year, 2016–2020 for the
+month. Outcomes: an event in month *t*; an event in *t* … *t* + 11.
+
+**Forecasts.** For issue year *Y* everything is estimated from serial rows whose twelve-month
+outcome ended before *Y* began.
+- *Yearly forecast shared by all methods:* the past share of rows with an event within 12
+  months, by number of event-months in the last 24 (2–3, 4–8, 9+), shrunk to all serial rows
+  with weight 24. It already knows that the pair is active, as the scenario's expert number is
+  meant to; so the comparison is about the split only.
+- *Now (reference):* the month is the even split, 1 − (1 − p)^(1/12).
+- *Variant T, table:* the month takes the share *s* of the year's hazard, 1 − (1 − p)^*s*;
+  *s* = ln(1 − P1) / ln(1 − P12), counted in the past by months since the last event-month
+  (1, 2–3, 4–6, 7–12, 13–24), P1 and P12 shrunk to all serial rows with weight 24.
+- *Variant H, decay (Hawkes-like):* the monthly hazard is μ + Σ α·β^(age − 1) over event-months
+  of the last 24 months; μ, α, β by maximum likelihood on the past one-month outcomes. The
+  share *s* is the first month's part of the hazard summed over 12 months without a new event.
+  It also gives its own yearly number.
+Constants (24 months, two event-months, classes, weight 24) are fixed here and not tuned.
+
+**Decision 1, the month.** The variant with the lower one-month log loss on tuning is taken. It is
+adopted only if all of this holds against the even split:
+1. Brier skill has the lower end of its 95% interval above zero on tuning **and** validation;
+2. log-loss skill has its lower end above zero on tuning **and** validation;
+3. observed / expected one-month events on validation lie within 0.8–1.25;
+4. without the two units with the most serial rows, both skills on validation stay above zero
+   (point estimates).
+Intervals resample units and years together (1,000 draws).
+
+**Decision 2, the year.** The chosen variant's own yearly number (T: P12 by months since the last
+event; H: its hazard over 12 months) is compared with what the site does now for a pair's past
+(`history_component`: share of years with an event, half-life 15 years, here from 1989 and with
+years counted from one event, which favours it). Adopted only if Brier skill has its lower
+end above zero on both periods and observed / expected on validation lies within 0.8–1.25.
+
+**What changes if adopted.**
+- *Month only for serial scenarios:* two or more event-months of the scenario's own event in the
+  last 24 months, from a dated list with a public source for each entry. The pooled yearly
+  number is not changed by decision 1; only its distribution over the twelve months is. A list
+  not checked for 45 days is not used and the even split returns, with a note.
+- *Year, only if decision 2 passes:* the series becomes a component in place of `history`, with
+  the same weight (0.35); scenarios without a history component get it with that weight.
+  Expert numbers are not touched: outdated ones go to the owner as a table.
+- All other scenarios keep the even split.
+If decision 1 fails, the split stays and the log says so. No second run with other constants.
+
+**Reported, not used to decide.** Observed / expected by months since the last event for the
+even split and the variant; the same for units with exactly one event-month in 24.
+
+**Two definitions fixed at the same time (no data needed).**
+- *Conditions "30 days in a row"* (Ukraine ceasefire, Hormuz): the event happens on the **30th
+  consecutive day**, not on the first, because only then are all conditions met; the window
+  counts it if that day falls inside. If no such run is under way on the forecast day, it
+  can end inside a 30-day window only by starting that same day, so the first month carries
+  one day's hazard (1/30 of a month) instead of a full month. A broken run starts again
+  from day 1. (The seven days a coup must hold confirm the event; its date stays the day of
+  the coup, as in the coup datasets.)
+- *A market is used only if its question is about the scenario's own actor and event.* "Will any
+  country leave NATO" is not about the United States.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
