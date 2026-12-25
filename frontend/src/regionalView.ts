@@ -125,7 +125,9 @@ export async function fillRegional(
     country && country.level > data.level_max ? esc(t.above(country.level, country.reasons.join(', '))) : '',
     data.population_known ? '' : t.noPop,
   ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
-  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(hazardName(x.name, lang), x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))).join('; ')}</span></li>`).join('');
+  // One drought can bring nine identical alerts: the text is written once, with their number.
+  const once = (texts: string[]) => [...new Set(texts)].map((x) => { const n = texts.filter((y) => y === x).length; return n > 1 ? `${x} (×${n})` : x; }).join('; ');
+  const reasons = data.regions.filter((r) => r.reasons.length).sort((a, b) => b.level - a.level).slice(0, 8).map((r) => `<li>${dangerTile(r.level, lang)}<span><b>${esc(name(r))}</b>: ${once(r.reasons.map((x) => esc(x.kind === 'alert' ? t.alert(hazardName(x.name, lang), x.alert ?? '') : ruNumbers((lang === 'ru' ? x.reason_ru : x.reason_en) ?? '', lang))))}</span></li>`).join('');
   const hazards = (Object.entries(data.hazards) as [string, RegionalCountry['hazards'][string]][]).map(([key, h]) => {
     const rows = h.regions.slice(0, 4).filter((r) => r.years > 0).map((r) => {
       const reg = byCode.get(r.code);

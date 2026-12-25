@@ -72,8 +72,8 @@ export function mountAssistant(h: AssistantHost) {
   wrap.className = 'ai-chat';
   wrap.innerHTML = `<button type="button" class="ai-launcher" aria-haspopup="dialog" aria-expanded="false" aria-controls="ai-panel">${ICON_CHAT}<span class="ai-launcher-text"></span></button>
     <section class="ai-panel" id="ai-panel" role="dialog" aria-modal="false" aria-labelledby="ai-title" tabindex="-1" hidden>
-      <header class="ai-head"><div class="ai-head-text"><h2 id="ai-title"></h2><p class="ai-context"></p></div>
-        <button type="button" class="ai-close" data-ai-close>${ICON_CLOSE}</button></header>
+      <div class="ai-head"><div class="ai-head-text"><h2 id="ai-title"></h2><p class="ai-context"></p></div>
+        <button type="button" class="ai-close" data-ai-close>${ICON_CLOSE}</button></div>
       <div class="ai-scroll"><p class="ai-lead muted-text small"></p><div class="chat-log" aria-live="polite"></div><div class="chat-suggest"></div></div>
       <form class="chat-form" data-chat><textarea name="q" rows="2" maxlength="800" required></textarea>
         <div class="chat-actions"><button type="submit" class="button ai-send"></button><button type="button" class="link-button" data-chat-clear hidden></button></div>

@@ -1,6 +1,6 @@
 // The world map: an equal-area projection drawn to the size of its box, with names, zoom by wheel,
 // pinch and keys, and a dot for every small state the 1:110m atlas leaves out.
-import { geoEqualEarth, geoMercator, geoPath } from 'd3-geo';
+import { geoCentroid, geoEqualEarth, geoMercator, geoPath } from 'd3-geo';
 import { feature, neighbors } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
@@ -106,6 +106,76 @@ function flight(a: [number, number, number], b: [number, number, number]) {
   };
 }
 
+// Every map shows the same shapes: they are projected once, for a box of 1000 px; panels, windows and zoom
+// only scale and move them. The seam runs through the Bering Strait, so Chukotka stays with the rest of Russia.
+const projection = geoEqualEarth().rotate([-11, 0]);
+type Ring = [number, number][];
+interface Measure { cx: number; cy: number; left: number; top: number; w: number; h: number; area: number; ax: number; ay: number; span: number }
+interface Drawn { key: string; name: string; d: string; at: Measure }
+let world1000: { edges: [number, number, number, number]; shapes: Drawn[]; dots: Drawn[] } | undefined;
+
+/** Twice the area of a ring and its centre. */
+function centre(ring: Ring) {
+  let twice = 0, x = 0, y = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const cross = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+    twice += cross; x += (ring[j][0] + ring[i][0]) * cross; y += (ring[j][1] + ring[i][1]) * cross;
+  }
+  return { area: Math.abs(twice) / 2, x: x / (3 * twice || 1), y: y / (3 * twice || 1) };
+}
+/** Room for a name: the longest horizontal strip inside the outline, as near the middle as possible. */
+function nameLine(ring: Ring, cy: number, h: number) {
+  const cuts = (y: number) => {
+    const xs: number[] = [];
+    for (let i = 1; i < ring.length; i += 1) {
+      const [x1, y1] = ring[i - 1], [x2, y2] = ring[i];
+      if ((y1 > y) !== (y2 > y)) xs.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+    }
+    xs.sort((a, b) => a - b);
+    return xs.flatMap((x, i) => (i % 2 ? [] : [[x, xs[i + 1] ?? x] as [number, number]]));
+  };
+  let best = { ax: 0, ay: cy, span: 0 }, score = -1;
+  const half = Math.min(5, h * 0.2); // half of the text height
+  for (let step = -4; step <= 4; step += 1) {
+    const y = cy + (step / 4) * h * 0.3;
+    const above = cuts(y - half), below = cuts(y + half);
+    for (const [a, b] of cuts(y)) {
+      // Only the part that is inside at the top and at the bottom of the letters counts.
+      const clip = (row: [number, number][], [p, q]: [number, number]) => row.map(([c, d]) => [Math.max(p, c), Math.min(q, d)] as [number, number]).sort((m, n) => (n[1] - n[0]) - (m[1] - m[0]))[0] ?? [p, p];
+      const [p, q] = clip(below, clip(above, [a, b]));
+      const span = q - p, value = Math.min(span, 105) * (1 - 0.1 * Math.abs(step));
+      if (value > score) { score = value; best = { ax: (p + q) / 2, ay: y, span }; }
+    }
+  }
+  return best;
+}
+/** Middle, size and place for the name, by the main island or mainland: far-off territories are ignored. */
+function measure(shape: Shape): Measure {
+  const parts = (shape.geometry.type === 'MultiPolygon' ? shape.geometry.coordinates : [(shape.geometry as { coordinates: Position[][] }).coordinates]) as Position[][][];
+  let ring: Ring = [], main = { area: -1, x: 0, y: 0 };
+  for (const part of parts) {
+    const projected = part[0].map((c) => projection([c[0], c[1]]) as [number, number]);
+    const c = centre(projected);
+    if (c.area > main.area) { main = c; ring = projected; }
+  }
+  const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
+  const left = Math.min(...xs), top = Math.min(...ys), h = Math.max(...ys) - top;
+  return { cx: main.x, cy: main.y, left, top, w: Math.max(...xs) - left, h, area: main.area, ...nameLine(ring, main.y, h) };
+}
+function theWorld() {
+  if (world1000) return world1000;
+  projection.fitExtent([[0, 0], [1000, 1000]], EDGES as never);
+  const path = geoPath(projection);
+  const [[x0, y0], [x1, y1]] = path.bounds(EDGES as never);
+  const shapes = land.map((country): Drawn => ({ key: shapeKey(country), name: country.properties.name, d: path(country) ?? '', at: measure(country) }));
+  const known = new Set(shapes.map((x) => x.key));
+  const dots = SMALL_STATES.filter(([key]) => !known.has(key)).map(([key, name, lon, lat]): Drawn => {
+    const [x, y] = projection([lon, lat])!;
+    return { key, name, d: '', at: { cx: x, cy: y, left: x, top: y, w: 0, h: 0, area: 0, ax: x, ay: y, span: 0 } };
+  });
+  return (world1000 = { edges: [x0, y0, x1, y1], shapes, dots });
+}
+
 export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   let options = first;
   const svg = container.querySelector<SVGSVGElement>('svg')!;
@@ -124,9 +194,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   const labels = make('g', 'labels', root);
   labels.setAttribute('aria-hidden', 'true');
 
-  // The seam runs through the Bering Strait, so Chukotka stays with the rest of Russia.
-  const projection = geoEqualEarth().rotate([-11, 0]);
-  const path = geoPath(projection);
+  const all = theWorld();
+  let base = { s: 1, x: 0, y: 0 }; // from the reference box to this one, at zoom 1
   let width = 0, height = 0;
   let view: View = { k: 1, x: 0, y: 0 };
   let box: [number, number, number, number] = [0, 0, 1, 1];
@@ -137,79 +206,31 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   let labelNodes: { node: SVGTextElement; item: Item; dx: number }[] = [];
 
   const items = new Map<string, Item>();
-  const blank = (key: string, name: string, node: SVGElement, dot: boolean): Item => ({ key, name, node, dot, area: 0, cx: 0, cy: 0, w: 0, h: 0, left: 0, top: 0, ax: 0, ay: 0, span: 0 });
-  for (const country of land) {
-    const key = shapeKey(country);
+  const add = ({ key, name, at }: Drawn, node: SVGElement, dot: boolean) => { node.dataset.country = key; items.set(key, { key, name, node, dot, ...at }); };
+  for (const shape of all.shapes) {
     const node = make('path', 'country', lands);
-    node.dataset.country = key;
-    items.set(key, blank(key, country.properties.name, node, false));
+    node.setAttribute('d', shape.d);
+    add(shape, node, false);
   }
-  for (const [key, name] of SMALL_STATES) {
-    if (items.has(key)) continue;
+  for (const state of all.dots) {
     const node = make('g', 'country-dot', dots);
-    node.dataset.country = key;
     make('circle', 'hit', node).setAttribute('r', '9');
     make('circle', 'mark', node).setAttribute('r', '3.4');
-    items.set(key, blank(key, name, node, true));
-  }
-
-  /** Main island or mainland of a country: names and flights ignore far-off territories. */
-  function mainPart(shape: Shape): Geometry {
-    if (shape.geometry.type !== 'MultiPolygon') return shape.geometry;
-    let best = shape.geometry.coordinates[0], size = -1;
-    for (const part of shape.geometry.coordinates as Position[][][]) {
-      const a = path.area({ type: 'Polygon', coordinates: part });
-      if (a > size) { size = a; best = part; }
-    }
-    return { type: 'Polygon', coordinates: best };
-  }
-  /** Room for a name: the longest horizontal strip inside the outline, as near the middle as possible. */
-  function nameLine(shape: Geometry, cy: number, h: number) {
-    const ring = (shape as { coordinates: Position[][] }).coordinates[0].map((c) => projection([c[0], c[1]])).filter((c): c is [number, number] => !!c);
-    const cuts = (y: number) => {
-      const xs: number[] = [];
-      for (let i = 1; i < ring.length; i += 1) {
-        const [x1, y1] = ring[i - 1], [x2, y2] = ring[i];
-        if ((y1 > y) !== (y2 > y)) xs.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
-      }
-      xs.sort((a, b) => a - b);
-      return xs.flatMap((x, i) => (i % 2 ? [] : [[x, xs[i + 1] ?? x] as [number, number]]));
-    };
-    let best = { ax: 0, ay: cy, span: 0 }, score = -1;
-    const half = Math.min(5, h * 0.2); // half of the text height
-    for (let step = -4; step <= 4; step += 1) {
-      const y = cy + (step / 4) * h * 0.3;
-      const above = cuts(y - half), below = cuts(y + half);
-      for (const [a, b] of cuts(y)) {
-        // Only the part that is inside at the top and at the bottom of the letters counts.
-        const clip = (row: [number, number][], [p, q]: [number, number]) => row.map(([c, d]) => [Math.max(p, c), Math.min(q, d)] as [number, number]).sort((m, n) => (n[1] - n[0]) - (m[1] - m[0]))[0] ?? [p, p];
-        const [p, q] = clip(below, clip(above, [a, b]));
-        const span = q - p, value = Math.min(span, 105) * (1 - 0.1 * Math.abs(step));
-        if (value > score) { score = value; best = { ax: (p + q) / 2, ay: y, span }; }
-      }
-    }
-    return best;
+    add(state, node, true);
   }
   const free = () => ({ x0: inset.left, y0: inset.top, x1: Math.max(inset.left + 60, width - inset.right), y1: Math.max(inset.top + 60, height - inset.bottom) });
   let zoomed: { k: number; lon: number; lat: number } | undefined;
 
+  /** Fits the world into the free part of the box: arithmetic only, the outlines stay as they are. */
   function fit() {
     const f = free();
-    projection.fitExtent([[f.x0, f.y0], [f.x1, f.y1]], EDGES as never);
-    const [[x0, y0], [x1, y1]] = path.bounds(EDGES as never);
-    box = [x0, y0, x1, y1];
-    for (const country of land) {
-      const item = items.get(shapeKey(country))!;
-      item.node.setAttribute('d', path(country) ?? '');
-      const main = mainPart(country);
-      const [cx, cy] = path.centroid(main as never);
-      const [[a, b], [c, d]] = path.bounds(main as never);
-      Object.assign(item, { cx, cy, left: a, top: b, w: c - a, h: d - b, area: path.area(main as never), ...nameLine(main, cy, d - b) });
-    }
-    for (const [key, , lon, lat] of SMALL_STATES) {
-      const item = items.get(key);
-      const at = projection([lon, lat]);
-      if (item?.dot && at) Object.assign(item, { cx: at[0], cy: at[1], left: at[0], top: at[1], ax: at[0], ay: at[1] });
+    const [x0, y0, x1, y1] = all.edges;
+    const s = Math.min((f.x1 - f.x0) / (x1 - x0), (f.y1 - f.y0) / (y1 - y0));
+    base = { s, x: (f.x0 + f.x1 - (x0 + x1) * s) / 2, y: (f.y0 + f.y1 - (y0 + y1) * s) / 2 };
+    const X = (v: number) => v * s + base.x, Y = (v: number) => v * s + base.y;
+    box = [X(x0), Y(y0), X(x1), Y(y1)];
+    for (const { key, at } of [...all.shapes, ...all.dots]) {
+      Object.assign(items.get(key)!, { cx: X(at.cx), cy: Y(at.cy), left: X(at.left), top: Y(at.top), w: at.w * s, h: at.h * s, area: at.area * s * s, ax: X(at.ax), ay: Y(at.ay), span: at.span * s });
     }
   }
 
@@ -225,7 +246,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     return { k, x: axis(v.x, box[0], box[2], f.x0, f.x1), y: axis(v.y, box[1], box[3], f.y0, f.y1) };
   }
   function paint() {
-    lands.setAttribute('transform', `translate(${view.x.toFixed(2)} ${view.y.toFixed(2)}) scale(${view.k.toFixed(4)})`);
+    lands.setAttribute('transform', `translate(${(view.x + base.x * view.k).toFixed(2)} ${(view.y + base.y * view.k).toFixed(2)}) scale(${(view.k * base.s).toFixed(5)})`);
     // Dots grow with the map, so they do not crowd Europe on a phone.
     const size = Math.min(1.15, Math.max(0.52, (view.k * width) / 1500));
     for (const item of items.values()) if (item.dot) item.node.setAttribute('transform', `translate(${(item.cx * view.k + view.x).toFixed(1)} ${(item.cy * view.k + view.y).toFixed(1)}) scale(${size.toFixed(2)})`);
@@ -233,7 +254,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   }
   function remember() {
     const f = free();
-    const at = projection.invert?.([((f.x0 + f.x1) / 2 - view.x) / view.k, ((f.y0 + f.y1) / 2 - view.y) / view.k]);
+    const at = projection.invert?.([(((f.x0 + f.x1) / 2 - view.x) / view.k - base.x) / base.s, (((f.y0 + f.y1) / 2 - view.y) / view.k - base.y) / base.s]);
     if (!at) return;
     zoomed = { k: view.k, lon: at[0], lat: at[1] };
     if (options.memory) views.set(options.memory, zoomed);
@@ -245,7 +266,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   function place(lon: number, lat: number, k: number): View {
     const p = projection([lon, lat]);
     if (!k) { const f = free(); k = Math.max(1, Math.min(2.4, (1.13 * (f.y1 - f.y0)) / (box[3] - box[1]))); }
-    return p ? centred(k, p[0], p[1]) : limit({ k: 1, x: 0, y: 0 });
+    return p ? centred(k, p[0] * base.s + base.x, p[1] * base.s + base.y) : limit({ k: 1, x: 0, y: 0 });
   }
   function settle() { remember(); nameCountries(); }
 
@@ -293,7 +314,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       const y = item.ay * view.k + view.y;
       if (y < 0 || y > height - inset.bottom + 6) continue;
       const w = item.w * view.k, h = item.h * view.k;
-      const size = isSelected ? 15 : w > 210 ? 15 : w > 110 ? 13.5 : 12.5;
+      const size = isSelected || w > 210 ? 16 : w > 110 ? 14.5 : 14;
       const figure = options.figureOf?.(item.key) ?? '';
       const text = lines(name);
       const font = `600 ${size}px ${family}`;
@@ -509,7 +530,9 @@ export function drawCountryMap(svg: SVGSVGElement, key: string, points: MapPoint
     }] : [])],
   };
   type Extent = Parameters<ReturnType<typeof geoMercator>['fitExtent']>[1];
-  const projection = geoMercator().fitExtent([[16, 16], [584, 324]], extent as unknown as Extent);
+  // Turned to the country's own meridian: the Aleutians and Chukotka lie across the 180th one, and the
+  // map of the USA was a map of the world.
+  const projection = geoMercator().rotate([-geoCentroid(target)[0], 0]).fitExtent([[16, 16], [584, 324]], extent as unknown as Extent);
   const draw = geoPath(projection);
   svg.replaceChildren();
   for (const country of geography.features) {

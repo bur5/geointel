@@ -22,7 +22,7 @@ import { trainedSection, type TrainedFile } from './trainedView';
 import { explain } from './explain';
 import { ALIASES, SHORT_RU } from './aliases';
 import { applyFolds, labelTables, scrollRegions, toggleFold } from './layout';
-import { dayText, hazardName, lowerFirst, severityText, sourceVersion } from './plain';
+import { dayText, hazardName, lowerFirst, plural, severityText, sourceVersion } from './plain';
 import { skillOf, timeMachineSection, type HoldoutFile, type TimeMachineFile } from './timeMachineView';
 import { applyTheme, currentTheme, mapControls, picker, pins, setTheme, themeSwitch, togglePicker, togglePin } from './ui';
 import type { SearchItem, Theme } from './ui';
@@ -412,7 +412,9 @@ function mapTip(country: CountryEntry | undefined, fallback: string): string {
   return `${label}<span><strong>${pct(v.p)}</strong> (${pct(v.low)} – ${pct(v.high)})${risk.active ? ', ' + t().ongoing : ''}</span>${somewhere}`;
 }
 
-const layerNote = () => (eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? dangerNote() : eventType === 'view_travel' ? t().viewTravelNote : eventType === 'view_business' ? t().viewBusinessNote : (snapshot?.countries ?? []).some((c) => c.risks[eventType]?.display?.mode === 'group') ? cp().groupNote : t().rankingHint);
+/** Colour is never the only sign: the level is written after the name, level 1 too. */
+const figureNote = () => (lang === 'ru' ? 'Цифра после названия страны — её уровень.' : 'The figure after a country name is its level.');
+const layerNote = () => (eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? `${figureNote()} ${dangerNote()}` : eventType === 'view_travel' ? `${figureNote()} ${t().viewTravelNote}` : eventType === 'view_business' ? `${figureNote()} ${t().viewBusinessNote}` : (snapshot?.countries ?? []).some((c) => c.risks[eventType]?.display?.mode === 'group') ? cp().groupNote : t().rankingHint);
 
 // Every country is one tick of the scale: its colour is the level, a taller tick is a country that
 // looks worse than usual (or, on probability layers, a higher probability).
@@ -762,8 +764,10 @@ function changesBlock() {
   const wrap = (inner: string, since = '') => `<section class="side-block changes-block" aria-labelledby="changes-h"><div class="side-head"><h2 id="changes-h">${h.changesTitle}</h2>${since ? `<span class="side-since">${since}</span>` : ''}</div>${inner}</section>`;
   const probs = previousVisit && snapshot ? changesSince(previousVisit, snapshot).length : 0;
   const all = `<a class="more-link" href="#changes">${h.allChanges(probs)}</a>`;
-  if (!signalsData) return wrap(`<p class="muted-text">${t().loading}</p>`);
-  if (!dangerPrev) return wrap(`<p class="muted-text">${h.firstVisit}</p><p class="muted-text">${escape(h.lead(snapshot?.countries.length ?? 0))}</p>`);
+  const welcome = () => wrap(`<p class="muted-text">${h.firstVisit}</p><p class="muted-text">${escape(h.lead(snapshot?.countries.length ?? 0))}</p>`);
+  // Someone new gets the text at once: nothing in it waits for the danger levels.
+  if (!signalsData) return readMemory(DANGER_KEY) ? wrap(`<p class="muted-text">${t().loading}</p>`) : welcome();
+  if (!dangerPrev) return welcome();
   const prev = dangerPrev;
   const moved = movedNow();
   const first = 5;
@@ -841,14 +845,15 @@ const MAP_DEFS = `<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width=
     <rect class="nodata-bg" width="6" height="6"/><line class="nodata-line" x1="0" y1="0" x2="0" y2="6" stroke-width="1.4"/></pattern></defs>`;
 const footer = () => `<footer class="footer"><p>${t().brand}. ${t().summaryCaveat}</p>${snapshot ? `<p>${t().updated} ${formatDate(snapshot.generated_at)}${modelVersion() ? `, ${t().modelVersion} ${escape(modelVersion()!)}` : ''}</p>` : ''}</footer>`;
 
+/** Everything in the left column, replaced in one piece: no block jumps when the danger levels arrive. */
+const homeSide = () => `${changesBlock()}${sideList()}${signalsData ? trustBand() + footer() : ''}`;
 function overview() {
   const s = ss(lang);
   const h = hl();
   const status = loadError ? notice(t().loadError, `<button class="button" data-retry>${t().retry}</button>`, 'alert') : !snapshot ? `<div class="loading" role="status">${t().loading}</div>` : '';
   return `<header class="side-top"><h1>${t().heroTitle}</h1>${snapshot ? `<p class="updated-line">${t().updated} ${formatDate(snapshot.generated_at)}<span>, ${h.often}</span></p>` : ''}</header>
     <section class="ws-side" aria-label="${s.side}">
-      ${status || `<div id="home-changes">${changesBlock()}</div><div id="home-list">${sideList()}</div>${trustBand()}`}
-      ${footer()}
+      ${status ? status + footer() : `<div id="home-side">${homeSide()}</div>`}
     </section>
     <section class="ws-map" aria-labelledby="map-heading"><h2 id="map-heading" class="sr-only">${escape(mapTitle())}</h2>
       <div class="map-stage" id="map"><svg role="img" tabindex="0" aria-label="${escape(mapTitle())}. ${lang === 'ru' ? 'Все страны есть и в списке.' : 'Every country is also in the list.'}">${MAP_DEFS}</svg><div class="tooltip" hidden></div></div></section>
@@ -1464,7 +1469,7 @@ function topBar(page: Page) {
       <nav class="main-nav" aria-label="${t().navLabel}">${MAIN_NAV.map(link).join('')}
         <details class="nav-more"><summary${inMore ? ' class="is-current"' : ''}>${inMore ? pageLabel(page) : t().navMore}${ICON.down}</summary>
           <div class="nav-more-panel">${MORE_NAV.map(link).join('')}</div></details></nav>
-      <div class="topbar-meta"><button type="button" class="find" data-search aria-keyshortcuts="Control+K">${ICON.search}<span>${s.find}</span><kbd aria-hidden="true">${SHORTCUT}</kbd></button>
+      <div class="topbar-meta"><button type="button" class="find" data-search aria-keyshortcuts="Control+K">${ICON.search}<span class="find-long">${s.find}</span><span class="find-short">${s.search}</span><kbd aria-hidden="true">${SHORTCUT}</kbd></button>
         <button type="button" class="lang" data-lang lang="${lang === 'ru' ? 'en' : 'ru'}">${t().langSwitch}</button>
         <details class="nav-more view-menu"><summary aria-label="${s.view}" title="${s.view}">${ICON.view}</summary><div class="nav-more-panel">${themeSwitch(theme, lang)}${animationToggle(lang)}</div></details></div>
     </header>`;
@@ -1509,7 +1514,7 @@ function render() {
   if (page === 'country' && snapshot) {
     void fillHazards(selected);
     const iso = selected;
-    void import('./regionalView').then(({ fillRegional }) => fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share, countryLevelReasons(iso))).then(hideMissingSections).catch(() => undefined);
+    void import('./regionalView').then(({ fillRegional }) => fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share, countryLevelReasons(iso))).then(() => { hideMissingSections(); balanceCountry(); }).catch(() => undefined);
   }
   if (snapshot) applyFolds(root, lang);
   if (page === 'country' && snapshot) { hideMissingSections(); watchSections(); }
@@ -1538,7 +1543,7 @@ function keepFocus(update: () => void) {
   if (again && !(document.activeElement && root.contains(document.activeElement))) root.querySelector<HTMLElement>(again)?.focus({ preventScroll: true });
 }
 function refreshHome() {
-  if (!root.querySelector('#home-list') || !snapshot) {
+  if (!root.querySelector('#home-side') || !snapshot) {
     // First data (or a failed load): the frame is there, its contents are drawn for the first time.
     const next = document.createElement('main');
     next.innerHTML = body('overview');
@@ -1547,8 +1552,7 @@ function refreshHome() {
   } else {
     keepFocus(() => {
       const put = (sel: string, markup: string) => { const node = root.querySelector(sel); if (node) node.innerHTML = markup; };
-      put('#home-changes', changesBlock());
-      put('#home-list', sideList());
+      put('#home-side', homeSide());
       put('.ws-tools', mapTools());
       put('.ws-dock', dockBody());
       drawPanel();
@@ -1602,7 +1606,7 @@ function drawHomeMap() {
     tipOf: (key: string, name: string) => mapTip(of(key), name),
     nameOf: (key: string) => { const c = of(key); return c && mapClass(c) !== 'dimmed' ? MAP_NAMES[lang][c.iso3] ?? countryName(c) : ''; },
     rankOf: (key: string) => { const c = of(key); if (!c) return -1; return eventType === 'view_danger' ? mapLevelOf(c) : isView(eventType) ? (eventType === 'view_political' ? 0 : viewVerdict(c).level) : mapClass(c) === 'active' ? 4 : Math.max(0, order.indexOf(mapClass(c))); },
-    figureOf: (key: string) => { const c = of(key); return c && eventType === 'view_danger' && mapLevelOf(c) > 1 ? String(mapLevelOf(c)) : ''; },
+    figureOf: (key: string) => { const c = of(key); const level = !c ? 0 : eventType === 'view_danger' ? mapLevelOf(c) : eventType === 'view_travel' || eventType === 'view_business' ? viewVerdict(c).level : 0; return level ? String(level) : ''; },
     select: (key: string) => { const c = of(key); if (c) location.hash = `#overview/${c.iso3}`; },
   };
   if (homeMap) { homeMap.insets(mapInsets()); homeMap.refresh(options); }
@@ -1666,6 +1670,52 @@ function watchSections() {
   }, { rootMargin: '-80px 0px -55% 0px' });
   for (const id of links.keys()) { const section = root.querySelector(`#${id}`); if (section) sectionWatch.observe(section); }
 }
+
+/** The two columns at the top of a country page end together. "Why this level" and the ministries stand in the
+ * shorter column, the map of regions takes up the rest, and only then the last regions of a long list fold. */
+let balancedAt = 0;
+function balanceCountry() {
+  const lead = root.querySelector<HTMLElement>('.cp-lead'), side = root.querySelector<HTMLElement>('.cp-side');
+  if (!lead || !side) return;
+  balancedAt = window.innerWidth;
+  const why = root.querySelector<HTMLElement>('#why'), mfa = root.querySelector<HTMLElement>('.mfa-card');
+  const list = side.querySelector<HTMLElement>('.region-reasons'), map = side.querySelector<SVGSVGElement>('.regional-map svg');
+  const rest = side.querySelector<HTMLDetailsElement>('.region-rest');
+  if (rest) { list?.append(...rest.querySelectorAll('li')); rest.remove(); }
+  side.style.removeProperty('--region-map');
+  const place = (whySide: boolean, mfaLead: boolean) => { if (why) (whySide ? side : lead).append(why); if (mfa) (mfaLead ? lead : side).append(mfa); };
+  place(false, false);
+  if (getComputedStyle(lead.parentElement!).gridTemplateColumns.split(' ').length < 2) return; // one column: the plain reading order
+  const end = (el: HTMLElement) => (el.lastElementChild?.getBoundingClientRect().bottom ?? 0) - el.getBoundingClientRect().top;
+  const height = map?.getBoundingClientRect().height ?? 0;
+  const least = map ? Math.min(height, 280) - height : 0, most = map ? 150 : 0;
+  const rows = list ? [...list.children].slice(3) : [];
+  const spare = rows.length > 1 ? rows.reduce((sum, li) => sum + li.getBoundingClientRect().height, 0) - 40 : 0;
+  let best = { cost: Infinity, whySide: false, mfaLead: false, diff: 0 };
+  for (const [whySide, mfaLead] of [[false, false], [false, true], [true, false], [true, true]] as const) {
+    if ((whySide && !why) || (mfaLead && !mfa)) continue;
+    place(whySide, mfaLead);
+    const diff = end(lead) - end(side); // above zero: the right column is the shorter one
+    const left = diff > 0 ? Math.max(0, diff - most) : Math.max(0, least - diff);
+    const folded = diff > 0 ? 0 : Math.min(left, spare);
+    const cost = left - folded + folded * 0.4 + Math.abs(diff) * 0.05 + (whySide ? 20 : 0);
+    if (cost < best.cost) best = { cost, whySide, mfaLead, diff };
+  }
+  place(best.whySide, best.mfaLead);
+  if (map) side.style.setProperty('--region-map', `${Math.round(height + Math.max(least, Math.min(most, best.diff)))}px`);
+  let over = -best.diff + least;
+  if (over > 24 && spare > 0) {
+    const more = document.createElement('details');
+    more.className = 'region-rest';
+    const hidden: Element[] = [];
+    for (const li of [...rows].reverse()) { if (over <= -16) break; if (!hidden.length) over += 40; over -= li.getBoundingClientRect().height; hidden.unshift(li); }
+    more.innerHTML = `<summary>${lang === 'ru' ? `Ещё ${hidden.length} ${plural(hidden.length, 'регион', 'региона', 'регионов')}` : `${hidden.length} more region${hidden.length === 1 ? '' : 's'}`}</summary><ul class="region-reasons"></ul>`;
+    more.querySelector('ul')!.append(...hidden);
+    list!.after(more);
+  }
+}
+let balanceTimer = 0;
+window.addEventListener('resize', () => { window.clearTimeout(balanceTimer); balanceTimer = window.setTimeout(() => { if (currentPage() === 'country' && window.innerWidth !== balancedAt) balanceCountry(); }, 160); });
 
 // Initial map view per scenario: [longitude, latitude, zoom].
 const SCENARIO_FOCUS: Record<string, [number, number, number]> = {

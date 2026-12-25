@@ -30,7 +30,7 @@
   --sheet-shadow: 0 -10px 24px rgba(0, 0, 0, .22); --panel-shadow: -18px 0 36px rgba(0, 0, 0, .26); --veil: rgba(10, 12, 12, .62); --shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .42);
   --hatch-5: repeating-linear-gradient(45deg, var(--d5) 0 3px, var(--d5-stripe) 3px 5px);
   --hatch-none: repeating-linear-gradient(45deg, var(--line-strong) 0 1.5px, transparent 1.5px 5px);
-  --bar: 52px; --side: clamp(316px, 23.5vw, 392px); --aside: clamp(372px, 26vw, 452px); --r: 3px;
+  --bar: 52px; --side: clamp(328px, 24.6vw, 412px); --aside: clamp(384px, 27vw, 472px); --r: 3px;
 }
 :root[data-theme="light"] {
   color-scheme: light;
