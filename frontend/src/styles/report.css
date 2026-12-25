@@ -103,7 +103,6 @@ a.mfa:hover span { text-decoration: underline; text-underline-offset: .2em; }
 .events { display: grid; gap: 28px; scroll-margin-top: calc(var(--bar) + 28px); }
 .events-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 40px; }
 .events-head p { max-width: 62ch; margin-top: 10px; color: var(--ink-2); }
-.ev-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 44px; }
 .ev-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 40px clamp(28px, 3vw, 60px); }
 .ev-card { display: grid; align-content: start; gap: 12px; padding-top: 14px; border-top: 1.5px solid var(--ink); }
 .ev-wide { gap: 0; }
@@ -150,6 +149,7 @@ a.mfa:hover span { text-decoration: underline; text-underline-offset: .2em; }
 
 /* Signs */
 .signals-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 36px clamp(40px, 5vw, 104px); align-items: start; }
+@media screen and (min-width: 1100px) { .signals-layout > :first-child { position: sticky; top: calc(var(--bar) + 28px); } }
 .adjusted { border-bottom: 1.5px solid var(--ink); }
 .adjusted li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; padding: 13px 0; border-top: 1px solid var(--line); } .adjusted li:first-child, .sig-list > .sig:first-child { border-top: 1.5px solid var(--ink); }
 .adj-name { font-weight: 600; } .adj-factor { white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; } .adjusted li > :nth-child(n+3) { grid-column: 1 / -1; }

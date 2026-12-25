@@ -449,8 +449,8 @@ function briefPanel() {
   }).join('');
   const d = country ? dangerOf(country) : undefined;
   return `<aside class="brief" id="country-panel" aria-labelledby="brief-heading">
-    <label class="select compact"><span>${t().selectCountry}</span><select data-field="country">${countryOptions()}</select></label>
-    <h2 id="brief-heading">${escape(countryName(country, selected))}</h2>
+    <div class="brief-name"><h2 id="brief-heading">${escape(countryName(country, selected))}</h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      <select data-field="country" aria-label="${t().selectCountry}">${countryOptions()}</select></div>
     ${d ? `<div class="brief-level">${dangerTile(d.level, lang, 'md')}<div><span class="muted-text small">${d.travel ? assessLabels(lang).model : lang === 'ru' ? 'Уровень опасности' : 'Danger level'}</span><strong>${escape(dangerName(d.level, lang))}</strong>${trendChip(d, lang)}</div></div>
       ${d.travel ? `<p class="brief-travel"><span class="muted-text">${assessLabels(lang).visitors}${d.map_by === 'ministries' ? ` (${assessLabels(lang).colourByMinistries})` : ''}</span> ${d.travel.status === 'ok' && d.travel.level ? `<span class="brief-of4">${dangerTile(d.travel.level, lang)} <b>${assessLabels(lang).of4(d.travel.level)}</b></span>` : `<b>${assessLabels(lang).noData}</b>`}</p>` : ''}
       ${d.regional && d.regional.max > d.level ? `<p class="brief-travel brief-regions">${dangerTile(Math.min(d.regional.max, 5), lang)} ${escape(lang === 'ru'
@@ -675,7 +675,8 @@ function levelMoveList(moves: ReturnType<typeof levelMoves>) {
     <span class="chg-word">${m.to > m.from ? h.higher : h.lower}<small>${m.by === 'ministries' ? h.byMinistries : h.byModel}</small></span></li>`).join('')}</ul>`;
 }
 
-const ASIDE_ROWS = 5;
+// Seven rows fit beside the map on a wide screen, five on a smaller one (home.css hides the rest).
+const ASIDE_ROWS = 7, ASIDE_ROWS_SMALL = 5;
 function changesAside() {
   const h = hl();
   const head = (since = '') => `<div class="aside-head"><h2 id="changes-h">${h.changesTitle}</h2>${since ? `<p>${since}</p>` : ''}</div>`;
@@ -696,7 +697,7 @@ function changesAside() {
   const version = modelVersion();
   return `<aside class="changes-aside" aria-labelledby="changes-h">${head(h.since(formatDate(prev.at)))}
     ${moved.length ? levelMoveList(moved.slice(0, ASIDE_ROWS)) : `<p class="muted-text">${h.noLevelChanges}</p>`}
-    <p class="aside-more">${moved.length > ASIDE_ROWS ? `<span>${h.more(moved.length - ASIDE_ROWS)}</span>` : ''}${all}</p>
+    <p class="aside-more">${moved.length > ASIDE_ROWS ? `<span class="more-wide">${h.more(moved.length - ASIDE_ROWS)}</span>` : ''}${moved.length > ASIDE_ROWS_SMALL ? `<span class="more-small">${h.more(moved.length - ASIDE_ROWS_SMALL)}</span>` : ''}${all}</p>
     ${newUp.length ? `<p class="aside-text">${escape(h.newUp(newUp.length, newUp.slice(0, 8).map(nameOf).join(', ')))}</p>` : ''}
     ${version && prev.version && prev.version !== version ? `<p class="version-note">${escape(h.newVersion(version))} <a href="#method">${h.methodLink}</a></p>` : ''}</aside>`;
 }

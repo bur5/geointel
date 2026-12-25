@@ -14,7 +14,7 @@
     --pad: 0px; --gut: 0px; --bar: 0px; --gap-section: 9mm; --t-hero: 31pt; --t-title: 24pt; --t-answer: 17pt; --t-h2: 15pt; --t-h3: 10.5pt; --t-lead: 10.5pt; font-size: 9.6pt; line-height: 1.42;
   }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; transition: none !important; }
-  .topbar, .footer, .ai-chat, .skip, .section-nav, .ask-card, .cover-actions, .map-controls, .tooltip, .fold-button, .button, .pin-button, .picker-button svg, .picker-panel, .lens-switch, .events-head .segmented, .scenario-tabs, #country-links .segmented, .link-graph, .side .select, .brief-more, .aside-more .more-link, .mine.is-empty, details > summary::before, .crumbs a, .crumb-sep, .scenario-head .crumbs { display: none !important; }
+  .topbar, .footer, .ai-chat, .skip, .section-nav, .ask-card, .cover-actions, .map-controls, .tooltip, .fold-button, .button, .pin-button, .picker-button svg, .picker-panel, .lens-switch, .events-head .segmented, .scenario-tabs, #country-links .segmented, .link-graph, .brief-name :is(select, svg), .brief-more, .aside-more .more-link, .mine.is-empty, details > summary::before, .crumbs a, .crumb-sep, .scenario-head .crumbs { display: none !important; }
   main::before { content: 'GeoIntel'; display: block; padding-bottom: 5mm; font-family: var(--serif); font-weight: 600; font-size: 13pt; line-height: 1; letter-spacing: -.01em; }
   /* Nothing waits for scrolling on paper. */
   [data-reveal], [data-reveal] > span { transform: none !important; } .is-pending { visibility: visible; }

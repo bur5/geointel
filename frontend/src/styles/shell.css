@@ -87,7 +87,8 @@
 @media screen and (max-width: 760px) { .footer { grid-template-columns: minmax(0, 1fr); } .footer-nav { column-gap: 24px; } }
 
 /* The assistant ------------------------------------------------------------------------------
-   On a wide screen a tab in the right margin, where no data stand, opens a sheet along the edge. */
+   Its button never lies over the data: on a wide screen it is a tab in the right margin that opens
+   a sheet along the edge, on phones and tablets it stands in the header beside the search. */
 .ai-launcher { position: fixed; z-index: 28; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 0; background: var(--brand); color: var(--brand-ink); font-weight: 600; font-size: .9375rem; }
 .ai-launcher:hover { background: var(--ink); color: var(--paper); }
 .ai-launcher svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
@@ -100,9 +101,13 @@
   html.ai-open .ai-launcher { right: 460px; }
 }
 @media screen and (max-width: 1099px) {
-  .ai-launcher { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--paper), 0 8px 24px rgba(15, 28, 36, .3); }
+  .ai-launcher { z-index: 31; top: 8px; right: calc(var(--gut) + 91px); height: 44px; padding: 0 17px 0 13px; border-radius: 999px; }
+  .ai-launcher svg { width: 22px; height: 22px; }
+  .ai-panel { right: var(--gut); top: calc(var(--bar) + 10px); width: min(430px, calc(100vw - 28px)); height: min(660px, calc(100vh - 90px)); height: min(660px, calc(100dvh - 90px)); border: 1px solid var(--line-strong); box-shadow: var(--lift); z-index: 41; }
+}
+@media screen and (max-width: 560px) {
+  .ai-launcher { width: 44px; padding: 0; background-clip: content-box; border: 3px solid transparent; }
   .ai-launcher-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ai-panel { right: 14px; bottom: 80px; width: min(430px, calc(100vw - 28px)); height: min(660px, calc(100vh - 130px)); height: min(660px, calc(100dvh - 130px)); border: 1px solid var(--line-strong); box-shadow: var(--lift); z-index: 41; }
 }
 .ai-panel:focus { outline: none; }
 .ai-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 12px 16px 24px; border-bottom: 1.5px solid var(--ink); }

@@ -20,7 +20,7 @@
 
 /* The palette. Colour carries the danger level and nothing else; petrol is the one house colour
    (links, the footer), the pale "ledger" tint marks bands and the main column of a table.
-   Danger steps 1–5 keep a distance of 13+ (light) and 9+ (dark) between neighbours for normal
+   Danger steps 1–5 keep a distance of 12+ (light) and 9+ (dark) between neighbours for normal
    vision and three kinds of colour blindness (OKLab × 100, Machado 2009); the figure is always shown. */
 :root {
   color-scheme: light;

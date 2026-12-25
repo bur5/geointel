@@ -1,7 +1,7 @@
 /* The front page: the day's conclusion and the map in the wide column, what has moved and the
    selected country in the margin beside them. */
 .front { display: grid; grid-template-columns: minmax(0, 1fr) clamp(350px, 23.5vw, 440px); grid-template-rows: auto 1fr; padding-right: var(--gut); }
-.hero { grid-column: 1; display: grid; align-content: start; gap: 16px; padding: clamp(26px, 2vw, 38px) clamp(32px, 3vw, 58px) clamp(26px, 1.9vw, 34px) var(--gut); }
+.hero { grid-column: 1; display: grid; align-content: start; gap: 16px; padding: clamp(24px, 1.55vw, 34px) clamp(32px, 3vw, 58px) clamp(24px, 1.45vw, 32px) var(--gut); }
 .hero-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 32px; }
 .hero h1 { font-family: var(--sans); font-size: 1.125rem; font-weight: 600; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
 .verdict-line { max-width: 14em; font-family: var(--serif); font-weight: 600; font-size: var(--t-hero); line-height: 1; letter-spacing: -.028em; text-wrap: balance; }
@@ -11,7 +11,7 @@
 .live-dot { position: relative; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--good); vertical-align: 1px; }
 .live-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--good); opacity: 0; }
 
-.side { grid-column: 2; grid-row: 1 / span 2; display: grid; align-content: start; gap: 38px; padding: clamp(26px, 2vw, 38px) 0 44px clamp(26px, 2.1vw, 40px); border-left: 1px solid var(--line); }
+.side { grid-column: 2; grid-row: 1 / span 2; display: grid; align-content: start; gap: 38px; padding: clamp(24px, 1.55vw, 34px) 0 40px clamp(26px, 2.1vw, 40px); border-left: 1px solid var(--line); }
 .changes-aside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
 .aside-head { display: grid; gap: 2px; }
 .aside-head h2 { font-size: 1.625rem; }
@@ -31,9 +31,9 @@
 
 /* The atlas: a tinted sheet that runs off the left edge of the screen ------------------------- */
 .atlas { grid-column: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0 clamp(20px, 2vw, 40px) 0 var(--gut); background: var(--tint); }
-.atlas-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 36px; min-height: 66px; padding-top: 10px; }
+.atlas-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 36px; min-height: 60px; padding-top: 8px; }
 .atlas-stage { display: grid; grid-template-columns: minmax(0, 1fr); }
-.atlas .map-stage { grid-area: 1 / 1; margin-left: calc(-1 * var(--gut)); }
+.atlas .map-stage { grid-area: 1 / 1; margin: -14px 0 0 calc(-1 * var(--gut)); }
 .atlas .legend { padding-block: 12px; }
 .atlas-notes { display: grid; align-content: start; gap: 5px; padding: 14px 0 32px; }
 .atlas-notes p { max-width: 104ch; font-size: .9375rem; color: var(--muted); }
@@ -52,7 +52,7 @@
 .hatch-bg { fill: var(--r-active); } .hatch-line { stroke: var(--paper); stroke-opacity: .65; }
 .nodata-bg { fill: var(--paper); } .nodata-line { stroke: var(--line-strong); }
 .tooltip { position: absolute; z-index: 3; max-width: min(420px, 90%); padding: 9px 13px; pointer-events: none; background: var(--ink); color: var(--paper); font-size: .9375rem; line-height: 1.4; }
-.map-controls { position: absolute; right: 0; top: 14px; z-index: 2; display: grid; background: var(--paper); }
+.map-controls { position: absolute; right: 0; top: 26px; z-index: 2; display: grid; background: var(--paper); }
 .map-controls button { width: 42px; height: 42px; display: grid; place-items: center; border: 0; background: none; font-size: 1.25rem; line-height: 1; }
 .map-controls button + button { border-top: 1px solid var(--line); }
 .map-controls button:hover { background: var(--tint-2); }
@@ -94,7 +94,13 @@
 /* The selected country in the margin */
 .brief { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding-top: 16px; border-top: 4px solid var(--ink); }
 .brief > * { min-width: 0; }
-.brief h2 { font-size: clamp(2rem, 2.6vw, 3.125rem); line-height: 1.02; overflow-wrap: anywhere; hyphens: auto; }
+/* The name is the switch: the native list lies over it, unseen, so a tap anywhere on it opens the list. */
+.brief-name { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.brief h2 { min-width: 0; font-size: clamp(2rem, 2.6vw, 3.125rem); line-height: 1.04; overflow-wrap: anywhere; hyphens: auto; }
+.brief-name svg { width: 36px; height: 36px; margin-top: .35rem; padding: 6px; border-radius: 50%; background: var(--tint); fill: none; stroke: currentColor; stroke-width: 2; }
+.brief-name select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 1rem; }
+.brief-name:hover svg { background: var(--ink); color: var(--paper); }
+.brief-name:has(select:focus-visible) { outline: 3px solid var(--accent); outline-offset: 4px; }
 .brief-level { display: flex; align-items: stretch; gap: 18px; }
 .brief-level .danger-tile { width: 92px; height: 92px; font-size: 4.25rem; }
 .brief-level > div { display: grid; align-content: center; gap: 2px; }
@@ -171,13 +177,15 @@
 .political-list .plain { grid-column: 2; grid-row: 1 / span 2; font-size: .9375rem; } .political-list .muted-text { grid-column: 1; }
 
 /* Less room in the ocean: no bars, smaller type; then the key moves under the map. */
+.more-small { display: none; }
+@media screen and (max-width: 1699px) { .side { gap: 30px; } .brief { gap: 13px; } .brief-level .danger-tile { width: 80px; height: 80px; font-size: 3.75rem; } .brief-verdicts > div { min-height: 42px; } .changes-aside .level-changes li:nth-child(n+6), .more-wide { display: none; } .more-small { display: inline; } }
 @media screen and (max-width: 1699px) { .levels table { font-size: .875rem; } .levels td { width: 24%; font-size: 1.0625rem; } .levels th, .levels td { padding: 4px 0; } .lv-bar { display: none; } }
 @media screen and (max-width: 1330px) { .levels table { grid-area: 2 / 1; width: 100%; margin-top: 8px; font-size: .9375rem; } .levels-notes { grid-area: 3 / 1; } .levels td { width: 40%; } .lv-bar { display: block; } }
 @media screen and (max-width: 1099px) {
   /* One column: the conclusion, the map with its key, the country, what has moved. */
   .front { display: block; padding-right: 0; }
   .hero { padding-right: var(--gut); }
-  .atlas { padding-right: var(--gut); } .atlas .map-stage { margin-right: calc(-1 * var(--gut)); }
+  .atlas { padding-right: var(--gut); } .atlas .map-stage { margin: 6px calc(-1 * var(--gut)) 0; }
   .map-controls { right: var(--gut); }
   .side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 48px clamp(32px, 5vw, 64px); padding: 36px var(--gut) 0; border-left: 0; }
   .side .brief { order: -1; }
