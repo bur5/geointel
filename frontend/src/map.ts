@@ -64,6 +64,8 @@ export function drawMap(
     x = Math.max(900 * (1 - zoom), Math.min(0, x));
     y = Math.max(440 * (1 - zoom), Math.min(0, y));
     layer.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + zoom + ')');
+    // The whole world fits: a finger on the map scrolls the page. Zoomed in: it moves the map.
+    svg.style.touchAction = zoom > 1 ? 'none' : 'pan-y';
   };
   const changeZoom = (next: number) => {
     next = Math.max(1, Math.min(6, next));
