@@ -103,7 +103,7 @@
   --c2: #665315; --c2-ink: #ffffff;
   --c3: #8d4a14; --c3-ink: #ffffff;
   --c4: #8e211b; --c4-ink: #ffffff;
-  --r-minimal: #33474e; --r-low: #635114; --r-elevated: #c4671b; --r-high: #ff7a66; --r-critical: #ffd9ce; --r-active: #ff7a66;
+  --r-minimal: #33474e; --r-low: #635114; --r-elevated: #c4671b; --r-high: #ff7a66; --r-critical: #ffb8a6; --r-active: #ff7a66;
   --lift: 0 1px 2px rgba(0, 0, 0, .5), 0 16px 40px rgba(0, 0, 0, .5);
 }
 :root[data-theme="dark"] {
