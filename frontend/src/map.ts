@@ -270,19 +270,20 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     labels.replaceChildren();
     labelNodes = [];
     if (!options.nameOf || !width) return;
+    const f = free();
     const family = getComputedStyle(svg).fontFamily;
     const taken: [number, number, number, number][] = [];
     for (const item of items.values()) if (item.dot) { const x = item.cx * view.k + view.x, y = item.cy * view.k + view.y; taken.push([x - 4, y - 4, x + 4, y + 4]); }
     const order = [...items.values()].map((item) => ({ item, rank: options.rankOf?.(item.key) ?? 0 }))
       .sort((a, b) => Number(b.item.key === selected) - Number(a.item.key === selected) || (b.rank * 260 + b.item.area) - (a.rank * 260 + a.item.area));
-    const f = free();
     for (const { item, rank } of order) {
       const isSelected = item.key === selected;
       if (shown && !shown.has(item.key) && !isSelected) continue;
       const name = options.nameOf(item.key, item.name);
       if (!name) continue;
-      const x = item.ax * view.k + view.x, y = item.ay * view.k + view.y;
-      if (x < 0 || x > width || y < 0 || y > height) continue;
+      let x = item.ax * view.k + view.x;
+      const y = item.ay * view.k + view.y;
+      if (y < 0 || y > height) continue;
       const w = item.w * view.k, h = item.h * view.k;
       const size = isSelected ? 15 : w > 210 ? 15 : w > 110 ? 13.5 : 12.5;
       const figure = options.figureOf?.(item.key) ?? '';
@@ -290,14 +291,19 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       const font = `600 ${size}px ${family}`;
       const longest = Math.max(...text.map((l, i) => textWidth(l + (figure && i === text.length - 1 ? ' ' + figure : ''), font)));
       const tall = text.length * size * 1.08;
-      const inside = !item.dot && longest + 6 < item.span * view.k * (text.length > 1 ? 0.92 : 1) && tall < h * 0.72;
+      const inside = !item.dot && longest * 0.95 < item.span * view.k * (text.length > 1 ? 0.92 : 1) && tall < h * 0.72;
       // Outside its borders a name is written only for the most dangerous; for the others when close enough.
       const world = view.k * width;
       if (!inside && !isSelected && !(rank >= 4 && world > 900) && !(item.dot ? world > 5200 : w * 2.2 > longest && world > (rank >= 3 ? 1800 : 3600))) continue;
-      const dx = item.dot ? longest / 2 + 8 : 0;
+      if (inside) {
+        const room = Math.max(0, (item.span * view.k - longest) / 2 - 6);
+        x = Math.min(x + room, Math.max(x - room, Math.max(f.x0 - 8 + longest / 2, Math.min(f.x1 + 8 - longest / 2, x))));
+      }
+      const dx = (item.dot ? longest / 2 + 8 : 0) + x - (item.ax * view.k + view.x);
+      x = item.ax * view.k + view.x;
       const rect: [number, number, number, number] = [x + dx - longest / 2 - 3, y - tall / 2 - 1, x + dx + longest / 2 + 3, y + tall / 2 + 1];
       if (!isSelected && taken.some((t) => rect[0] < t[2] && rect[2] > t[0] && rect[1] < t[3] && rect[3] > t[1])) continue;
-      if (rect[2] < f.x0 || rect[0] > f.x1 || (rect[0] < f.x0 && !isSelected)) continue;
+      if (rect[0] < Math.min(f.x0, 6) - 4 || rect[2] > Math.max(f.x1, width - inset.right) + 4) continue; // cut by the edge or under the panel
       taken.push(rect);
       const node = make('text', `label ${inside ? 'in' : 'out'} ${item.node.getAttribute('class')?.replace(/\b(country|country-dot|selected|changed|hover)\b/g, '').trim() ?? ''}`, labels);
       node.style.fontSize = `${size}px`;

@@ -301,23 +301,24 @@ export function scenarioDetail(ctx: ViewContext, s: Scenario, horizonLabels: Rec
   const alert = s.alert ? alertCard(scenarioHidesNumber(s) ? { ...s.alert, p1m: null } : s.alert, lang, ctx.pct, esc) : '';
   const extra = ladderSection(ctx, s) + profileSection(ctx, s) + networkSection(ctx, s);
   return `<article class="scenario" id="scenario-detail">
-    <div class="scenario-head"><h2>${esc(title(s, lang))}</h2>
+    <div class="scenario-top"><div class="scenario-head"><h2>${esc(title(s, lang))}</h2>
       <p class="muted-text">${d.confidenceLabel}: ${d.confidence[s.confidence]}.${s.polarity < 0 ? ' ' + d.deescalation : ''}</p>${s.display ? `<p class="expert-note">${scenarioNote(ctx, s)}</p>` : ''}
       <details open><summary>${d.definition}</summary><p>${esc(lang === 'ru' ? s.event_ru : s.event_en)}</p>${s.resolution ? `<p class="muted-text"><b>${lang === 'ru' ? 'Кто решает, сбылось ли' : 'Who decides whether it happened'}:</b> ${esc(lang === 'ru' ? s.resolution.source_ru : s.resolution.source_en)}<br><b>${lang === 'ru' ? 'Окно проверки' : 'Resolution window'}:</b> ${Object.entries(s.resolution.window).map(([h, w]) => `${esc(horizonLabels[h as HorizonKey] ?? h)} — ${lang === 'ru' ? 'до' : 'until'} ${esc(dayText(w.to, lang))}`).join(' · ')}</p>` : ''}</details></div>
-    <div class="horizon-grid">${horizons}</div>
-    <section class="sub-section affected"><div class="section-head"><h3>${d.affectedTitle}</h3><p>${d.affectedLead}</p></div>
-      <div class="affected-layout"><div class="map-stage scenario-map" id="scenario-map"><svg role="img" tabindex="0" aria-label="${esc(d.affectedTitle)}"></svg>
+      <div class="scenario-figure"><div class="map-stage scenario-map" id="scenario-map"><svg role="img" tabindex="0" aria-label="${esc(d.affectedTitle)}"></svg>
         <div class="tooltip" hidden></div>
         ${mapControls(ctx.lang)}</div>
-      <div class="roles">${affected}</div></div></section>
+        <div class="legend">${ROLE_ORDER.map((r) => `<span class="legend-key"><i class="${roleClass(r)}"></i>${esc(d.role[r])}</span>`).join('')}</div></div></div>
+    <div class="horizon-grid">${horizons}</div>
+    <section class="sub-section affected"><div class="section-head"><h3>${d.affectedTitle}</h3><p>${d.affectedLead}</p></div>
+      <div class="roles">${affected}</div></section>
     ${alert}
     <div class="scenario-cols">
       <section class="sub-section"><h3>${d.componentsTitle}</h3><p class="muted-text">${d.componentsLead}</p>
         <div class="table-wrap"><table class="table comp stack"><thead><tr><th>${d.colSource}</th><th>${d.colAnnual}</th><th>${d.colRange}</th><th>${d.colWeight}</th></tr></thead>
         <tbody>${rows}${marketRow}${communityRow}<tr class="main-row pooled"><th scope="row">${d.pooled}</th><td class="numcell">${sv(ctx, s, s.annual.p)}</td><td class="numcell">${sr(ctx, s, s.annual.low, s.annual.high)}</td><td></td></tr>
-        <tr class="detail-row"><td colspan="4" class="detail">${esc(d.factor(num(s.indicator_factor, lang, 2)))}.${s.profile?.length ? ` ${esc(d.finalNote(scenarioText(s, '1y', lang).text))}` : ''}</td></tr></tbody></table></div>${candidates}</section>
-      <section class="sub-section"><h3>${d.indicatorsTitle}</h3><p class="muted-text">${d.indicatorsLead}</p><ul class="indicators">${indicators}</ul>${s.sign_combo ? `<p class="muted-text small">${d.combo}</p>` : ''}
+        <tr class="detail-row"><td colspan="4" class="detail">${esc(d.factor(num(s.indicator_factor, lang, 2)))}.${s.profile?.length ? ` ${esc(d.finalNote(scenarioText(s, '1y', lang).text))}` : ''}</td></tr></tbody></table></div>${candidates}
         ${warnings ? `<h3>${d.warningsTitle}</h3><ul class="warnings">${warnings}</ul>` : ''}</section>
+      <section class="sub-section"><h3>${d.indicatorsTitle}</h3><p class="muted-text">${d.indicatorsLead}</p><ul class="indicators">${indicators}</ul>${s.sign_combo ? `<p class="muted-text small">${d.combo}</p>` : ''}</section>
     </div>
     ${tree}${extra}
     <p class="caveat">${d.uncalibrated}</p>

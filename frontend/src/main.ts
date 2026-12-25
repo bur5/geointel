@@ -1137,9 +1137,8 @@ function countryPage() {
     </section>
     ${country ? sectionNav() : ''}
     <div class="cp-main">
-      <div class="cp-top"><div class="cp-lead">${top}${country ? audienceTiles(country) : ''}</div>
-        <section class="section" id="regional" aria-live="polite"></section></div>
-      ${country && d ? `<div class="why-grid">${dangerWhy(d, lang, labelOf, pct, escape, (risk, p12) => yearRangeOf(country, risk, p12))}${ministriesCard(d, lang, escape)}</div>` : ''}
+      <div class="cp-top"><div class="cp-lead">${top}${country ? audienceTiles(country) : ''}${country && d ? dangerWhy(d, lang, labelOf, pct, escape, (risk, p12) => yearRangeOf(country, risk, p12)) : ''}</div>
+        <div class="cp-side"><section class="section" id="regional" aria-live="polite"></section>${country && d ? ministriesCard(d, lang, escape) : ''}</div></div>
       ${country ? eventsSection(country) : ''}
       ${country ? humanitarianCard(country.humanitarian_severity, lang, escape) : ''}
       <section class="section" id="country-signals">${countrySignals(viewContext(), signalsData, country)}</section>
@@ -1581,7 +1580,7 @@ function drawPanel() {
 }
 /** Parts of the map covered by the tools, the scale and the panel: countries are kept clear of them. */
 function mapInsets() {
-  if (!wide.matches) return { top: 10, right: 10, bottom: 24, left: 10 };
+  if (!wide.matches) return { top: openIso() ? 14 : 58, right: 10, bottom: 26, left: 10 }; // the page title stands on the sea above the land
   const size = (sel: string, side: 'offsetHeight' | 'offsetWidth') => root.querySelector<HTMLElement>(sel)?.[side] ?? 0;
   return { top: size('.ws-tools', 'offsetHeight') + 24, right: (openIso() || groupOpen() ? size('.ws-panel', 'offsetWidth') : 0) + 28, bottom: size('.ws-dock', 'offsetHeight') + 14, left: 28 };
 }
@@ -1613,7 +1612,7 @@ function drawHomeMap() {
   flownTo = iso ?? '';
 }
 // A phone screen is taller than the world is: start where most of the red countries are, the rest is one swipe away.
-const PHONE_VIEW: [number, number, number] = [38, 21, 1.9];
+const PHONE_VIEW: [number, number, number] = [35, 17, 1.9];
 const keyOf = (iso3: string) => [...shapeToIso()].find(([, iso]) => iso === iso3)?.[0] ?? '';
 /** The list and the map show the same countries: the others are dimmed. */
 function onlyKeys(): Set<string> | null {
@@ -1660,8 +1659,8 @@ function watchSections() {
 
 // Initial map view per scenario: [longitude, latitude, zoom].
 const SCENARIO_FOCUS: Record<string, [number, number, number]> = {
-  russia_nato: [22, 56, 3], ukraine_ceasefire: [25, 50, 2.6], china_taiwan: [122, 26, 2.6],
-  iran_strikes: [48, 28, 2.6], india_pakistan: [74, 28, 3], korea: [128, 37, 3.2],
+  russia_nato: [21, 52, 3.8], ukraine_ceasefire: [28, 50, 3.6], china_taiwan: [122, 24, 3],
+  iran_strikes: [48, 29, 3.4], india_pakistan: [74, 28, 3], korea: [128, 37, 3.2],
   russia_nato_war: [22, 56, 2.6], moldova_transnistria: [29, 47, 5], belarus_front: [27, 53, 4],
   serbia_kosovo: [21, 43, 6], venezuela_guyana: [-61, 6, 4], turkey_greece: [27, 38, 4.5],
   sahel_coups: [5, 15, 3], us_guarantee: [10, 50, 1.6],
