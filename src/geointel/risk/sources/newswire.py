@@ -357,7 +357,7 @@ def parse_reply(text: str, batch: list[dict]) -> list[dict]:
         if str(item.get("relevance") or "medium").lower() == "low":
             continue
         # Talks are not war preparation; last-stage signs need their own words (1.23.0).
-        if news_rules.context_reject(sign, batch[i]["title"]):
+        if news_rules.context_reject(sign, batch[i]["title"], str(item.get("summary_en") or "")):
             continue
         if rejected_by_rules(sign, batch[i]["title"]) or rejected_by_rules(
             sign, str(item.get("quote") or "")
@@ -387,6 +387,8 @@ def merge(cache: Iterable[dict], new: Iterable[dict], keep_from: str) -> list[di
         e
         for e in news_rules.dedupe([*new, *cache])
         if e.get("date", "") >= keep_from
-        and not news_rules.context_reject(str(e.get("sign") or ""), str(e.get("headline") or ""))
+        and not news_rules.context_reject(
+            str(e.get("sign") or ""), str(e.get("headline") or ""), str(e.get("summary_en") or "")
+        )
     ]
     return sorted(result, key=lambda e: e["date"], reverse=True)
