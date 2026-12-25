@@ -279,7 +279,10 @@ def test_accuracy_scores_forecasts_after_thirty_days():
     }
     early = accuracy.build({"2026-11-01": day}, date(2026, 11, 20))
     assert early["status"] == "collecting" and early["first_score_on"] == "2026-12-01"
-    later = accuracy.build({"2026-11-01": day, "2026-11-20": day}, date(2026, 12, 2))
+    later = accuracy.build({"2026-11-01": day, "2026-11-20": day}, date(2026, 12, 2), "2026-12-02")
+    assert later["windows"] == [
+        {"from": "2026-11-01", "to": "2026-12-01", "scenarios": 1, "expected": 0.1, "happened": 0}
+    ]
     assert later["status"] == "scoring" and later["overall"]["n"] == 1
     assert later["summary"]["k"]["brier"] == 0.01 and len(later["series"]["k"]) == 2
 
@@ -298,6 +301,17 @@ def test_resolutions_name_real_scenarios_with_sources():
     # the Dhi Qar strike of 21 December falls in the window of a forecast made on 25 November
     assert accuracy._happened("iraq_strikes", date(2026, 11, 25), date(2026, 12, 25)) == 1
     assert accuracy._happened("iraq_strikes", date(2026, 12, 21), date(2027, 1, 20)) == 0
+
+
+def test_accuracy_does_not_score_a_window_nobody_checked():
+    from datetime import date
+
+    from geointel.risk import accuracy
+
+    day = {"scenarios": [{"key": "k", "horizons": {"1m": {"p": 0.4}, "1y": {"p": 0.5}}}]}
+    out = accuracy.build({"2026-11-01": day}, date(2026, 12, 2), "2026-11-25")
+    assert out["status"] == "waiting_check" and out["waiting_for_check"] == 1
+    assert out["overall"] is None and out["summary"] == {} and out["windows"] == []
 
 
 def test_metaculus_uses_history_when_latest_is_missing():
@@ -410,7 +424,8 @@ def test_monthly_profile_alerts_and_network():
     by_key = {s["key"]: s for s in result["scenarios"]}
     guyana = by_key["venezuela_guyana"]
     assert len(guyana["profile"]) == 12
-    assert guyana["profile"][0]["p"] > guyana["profile"][6]["p"]  # the ICJ ruling window
+    icj = [r for r in guyana["profile"] if any("ICJ" in w for w in r["why_en"])]
+    assert icj and icj[0]["p"] > guyana["profile"][6]["p"]  # the ICJ ruling window (early 2027)
     assert guyana["alert"]["level"] in ("green", "yellow", "orange", "red")
     assert by_key["hormuz_reopening"]["alert"] is None  # de-escalation: no alarm
     assert "us_iran" in by_key
@@ -524,3 +539,33 @@ def test_digest_reports_new_headlines_under_signs_that_stay_active():
     # An old headline (older than two days) is not news any more.
     stale = notify.build({}, None, signals("Старое", "2026-12-01"), history, today)
     assert stale is None
+
+
+def test_indicator_row_text_source_and_link_come_from_one_record():
+    signs = [
+        {
+            "key": "posture",
+            "lr": 1.6,
+            "strength": 0.5,
+            "value_ru": "слабая",
+            "value_en": "weak",
+            "source": "news: a.example",
+            "url": "https://a.example/1",
+            "country": "POL",
+        },
+        {
+            "key": "posture",
+            "lr": 1.6,
+            "value_ru": "сильная",
+            "value_en": "strong",
+            "source": "news: b.example",
+            "url": "https://b.example/2",
+            "country": "EST",
+        },
+    ]
+    row = scenarios.indicator_list(signs, None)[0]
+    assert row["value_en"] == row["value"] == "strong"
+    assert row["value_ru"] == "сильная"
+    assert row["source"] == "news: b.example"
+    assert row["url"] == "https://b.example/2"
+    assert row["countries"] == ["POL", "EST"]

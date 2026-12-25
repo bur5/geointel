@@ -12,8 +12,9 @@ on:
         default: "false"
 permissions:
   contents: write
+# A control-period run that waits for the owner's approval must not hold back the open runs.
 concurrency:
-  group: backtest-base
+  group: backtest-base-${{ inputs.holdout == 'true' && 'holdout' || github.ref }}
   cancel-in-progress: false
 jobs:
   run:

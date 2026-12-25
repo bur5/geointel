@@ -12,11 +12,9 @@ import { accuracyPage } from './accuracyView';
 import { lensesPage, surveyAnswer } from './lensesView';
 import type { ChainEvent } from './chains';
 import { dictionaries } from './i18n';
-import { drawCountryMap, drawMap, neighboursOf } from './map';
 import { businessVerdict, levelLabel, relocationHorizon, relocationLevelLabel, relocationNote, relocationRegional, relocationVerdict, spillover, travelVerdict } from './insights';
 import type { Ongoing } from './insights';
 import { alertCard } from './alerts';
-import { fillRegional } from './regionalView';
 import { humanitarianCard, humanitarianLine } from './humanitarian';
 import { mountAssistant, openAssistant, refreshAssistant } from './assistant';
 import { animationToggle, brandHat, garland, initMotion, introHeading, skyLayer, themeFade, toggleMotion } from './motion';
@@ -88,6 +86,21 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({
 }[c]!));
 // #assistant is no longer a page: the floating chat opens instead (old links keep working).
 const currentPage = (): Page => { const p = pages.find(([key]) => '#' + key === location.hash)?.[0]; return p && p !== 'assistant' ? p : 'overview'; };
+
+// The world map code and its country shapes (d3-geo, topojson, world-atlas) are a separate
+// download, fetched only by pages that draw a map; text pages do not wait for them.
+type MapLib = typeof import('./map');
+const MAP_PAGES: Page[] = ['overview', 'country', 'scenarios', 'signals', 'migration'];
+let mapLib: MapLib | undefined;
+let mapPromise: Promise<MapLib | undefined> | undefined;
+function loadMap(): Promise<MapLib | undefined> {
+  mapPromise ??= import('./map').then((lib) => {
+    mapLib = lib;
+    if (MAP_PAGES.includes(currentPage())) render();
+    return lib;
+  }).catch(() => { mapPromise = undefined; return undefined; });
+  return mapPromise;
+}
 const formatDate = (value: string, withTime = true) => new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', {
   day: 'numeric', month: 'long', year: 'numeric',
   ...(withTime ? { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' } : {}),
@@ -100,7 +113,8 @@ function countryName(country: CountryEntry | undefined, fallback = ''): string {
   if (!country) return fallback;
   try {
     regionNames ??= new Intl.DisplayNames([lang], { type: 'region' });
-    return regionNames.of(country.iso2) ?? country.name;
+    // ICU writes "Конго - Киншаса" / "Congo - Kinshasa": a hyphen with spaces that can start a line.
+    return (regionNames.of(country.iso2) ?? country.name).replace(' - ', '\u00a0– ');
   } catch {
     return country.name;
   }
@@ -131,12 +145,21 @@ const labelOf = (key: string) => typeLabel(typeEntry(key));
 // Advice must never contradict the danger level: verdicts are floored by it (capped at 4).
 const dangerOf = (c: CountryEntry) => signalsData?.countries[c.iso3]?.danger;
 const floorLevel = (level: number, c: CountryEntry) => Math.max(level, Math.min(4, dangerOf(c)?.level ?? 1)) as 1 | 2 | 3 | 4;
+/** The range behind a yearly figure in "Why this level": the sign-adjusted one where signs moved it, else the base one. */
+function yearRangeOf(c: CountryEntry, risk: string, p12: number) {
+  const close = (v?: Probability) => !!v && Math.abs(v.p - p12) < 0.0015;
+  const adj = signalsData?.countries[c.iso3]?.adjusted?.[risk];
+  const adjusted = adj?.horizons?.['1y'];
+  if (close(adjusted)) return { low: adjusted!.low, high: adjusted!.high, signs: Math.abs(adj!.factor - 1) > 0.001 };
+  const base = c.risks[risk]?.horizons?.['1y'];
+  return close(base) ? { low: base!.low, high: base!.high, signs: false } : undefined;
+}
 /** Ongoing events as the danger level sees them: conflict intensity and humanitarian severity. */
 const ongoingOf = (c: CountryEntry): Ongoing => {
   const drivers = dangerOf(c)?.drivers ?? [];
   const internal = drivers.find((d) => d.risk === 'internal_armed_conflict' && d.active);
   const humanitarian = drivers.find((d) => d.risk === 'humanitarian_crisis' && d.active);
-  const home = drivers.filter((d) => d.active && !d.abroad && (d.risk === 'internal_armed_conflict' || d.risk === 'interstate_conflict'));
+  const home = drivers.filter((d) => d.risk === 'fresh_fighting' || (d.active && !d.abroad && (d.risk === 'internal_armed_conflict' || d.risk === 'interstate_conflict')));
   return {
     warIntensity: internal ? internal.intensity ?? undefined : undefined, // unknown counts as war
     humanitarianLevel: humanitarian?.level,
@@ -146,7 +169,7 @@ const ongoingOf = (c: CountryEntry): Ongoing => {
 /** Visitor advice follows the ministries' median (the "for visitors" assessment, 1.20.0) and is
  * floored only by fighting on the country's own territory, not by its whole danger level. */
 const homeFloor = (c: CountryEntry) => Math.max(1, ...(dangerOf(c)?.drivers ?? [])
-  .filter((d) => d.active && !d.abroad && d.risk !== 'humanitarian_crisis').map((d) => Math.min(4, d.level)));
+  .filter((d) => d.risk === 'fresh_fighting' || (d.active && !d.abroad && d.risk !== 'humanitarian_crisis')).map((d) => Math.min(4, d.level)));
 const travelOf = (c: CountryEntry) => {
   const v = travelVerdict(c, labelOf, lang, hazardsData, t().months, undefined, ongoingOf(c));
   const tr = dangerOf(c)?.travel;
@@ -180,7 +203,8 @@ function neighbourCountries(country: CountryEntry): CountryEntry[] {
   const shapes = shapeToIso();
   const key = country.numeric ?? (country.iso3 === 'XKX' ? 'name:Kosovo' : '');
   const map = byIso();
-  return neighboursOf(key).map((k) => map.get(shapes.get(k) ?? '')).filter((c): c is CountryEntry => !!c);
+  if (!mapLib) return [];
+  return mapLib.neighboursOf(key).map((k) => map.get(shapes.get(k) ?? '')).filter((c): c is CountryEntry => !!c);
 }
 const questionText = (key: string, risk: Risk) =>
   risk.question === 'active_at_end' ? t().qActive : isConflict(key) ? t().qOnsetConflict : t().qEvent;
@@ -720,6 +744,7 @@ const CP = {
     hidden: (h: string) => `На срок «${h}» не показываем: такой прогноз нельзя проверить.`,
     hiddenShort: (h: string) => `на срок «${h}» не показываем`,
     notYet: 'Пока не считаем',
+    offToday: 'Сегодня без оценки — источник данных не загрузился, вернётся со следующим обновлением',
     details: 'Подробно по каждому событию — в разделе «Все риски» ниже.',
     neighbours: 'Соседи и последствия',
     background: 'фоновый', elevated: 'повышенный',
@@ -749,6 +774,7 @@ const CP = {
     hidden: (h: string) => `Not shown for "${h}": such a forecast cannot be checked.`,
     hiddenShort: (h: string) => `not shown for "${h}"`,
     notYet: 'Not estimated yet',
+    offToday: 'No estimate today: the data source failed to load; back with the next update',
     details: 'Details for every event are in "All risks" below.',
     neighbours: 'Neighbours and knock-on effects',
     background: 'background', elevated: 'elevated',
@@ -822,7 +848,7 @@ function eventsSection(country: CountryEntry) {
   const mc = country.monthly_conflict;
   const monthCard = mc ? `<div class="card ev-card"><h3>${escape(lang === 'ru' ? 'Бои в ближайший месяц' : 'Fighting this month')}</h3>
     <span class="ev-sub">${escape(lang === 'ru' ? 'Хотя бы один погибший в боях с участием государства (внутренний конфликт или война с другой страной)' : 'At least one death in fighting involving a state (internal conflict or war with another country)')}: <b>${pct(mc.p)}</b> (${range(mc)})</span>
-    <span class="ev-sub muted-text small">${escape(lang === 'ru' ? `Помесячная модель, проверена на 2000–2020 годах. Основа — сколько людей погибло в боях за последние известные три месяца (UCDP): ${mc.deaths_m2_m4 || 'никого'}.` : `Monthly model, checked on 2000–2020. Based on battle deaths in the last three known months (UCDP): ${mc.deaths_m2_m4 || 'none'}.`)}</span></div>` : '';
+    <span class="ev-sub muted-text small">${escape(lang === 'ru' ? `Помесячная модель, проверена на 2000–2020 годах. Основа — сколько людей погибло в боях за последние известные три месяца (UCDP): ${mc.deaths_m2_m4 ? mc.deaths_m2_m4.toLocaleString('ru-RU') : 'никого'}.` : `Monthly model, checked on 2000–2020. Based on battle deaths in the last three known months (UCDP): ${mc.deaths_m2_m4 ? mc.deaths_m2_m4.toLocaleString('en-GB') : 'none'}.`)}</span></div>` : '';
   // Going on now: the continuation question, plus the humanitarian situation.
   const ongoing = types.filter((e) => risk(e).question === 'active_at_end').map((e) => {
     const r = risk(e);
@@ -852,7 +878,7 @@ function eventsSection(country: CountryEntry) {
   };
   const onsetCard = onset.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${escape(c.onsetTitle(t().horizonGenitive[h]))}</h3><span class="muted-text small">${c.onsetHint}</span></div>
     ${shown.map(row).join('')}
-    ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(typeLabel(e).toLowerCase())} ${pct(risk(e).horizons[h].p)}`).join(', ')}.</p>` : ''}</div>` : '';
+    ${lower.length ? `<p class="ev-lower"><b>${c.lower}:</b> ${lower.map((e) => `${escape(typeLabel(e).toLowerCase())} ${pct(risk(e).horizons[h].p)} (${range(risk(e).horizons[h])})`).join(', ')}.</p>` : ''}</div>` : '';
   // Shown as a group only.
   const grouped = types.filter((e) => risk(e).question === 'onset_within' && risk(e).display?.mode === 'group');
   const groupCell = (e: EventTypeEntry) => {
@@ -865,10 +891,15 @@ function eventsSection(country: CountryEntry) {
   const groupCard = grouped.length ? `<div class="card ev-card ev-wide"><div class="ev-card-head"><h3>${c.groupTitle}</h3><span class="muted-text small">${c.groupHint}</span></div>
     <div class="ev-groups">${grouped.map(groupCell).join('')}</div><p class="muted-text small">${c.groupNote}</p></div>` : '';
   const missing = (snapshot?.event_types ?? []).filter((e) => !(e.available && country.risks[e.key]));
+  // A modelled type that is missing today lost its source (e.g. GDACS timed out): say so, not "not estimated yet".
+  const offToday = missing.filter((e) => e.modeled && !e.available);
+  const notYet = missing.filter((e) => !offToday.includes(e));
+  const typeList = (list: EventTypeEntry[]) => list.map((e) => escape(typeLabel(e).toLowerCase())).join(', ');
   return `<section class="events" id="events" aria-labelledby="ev-h">
     <div class="events-head"><div><h2 id="ev-h">${c.eventsTitle}</h2><p>${c.eventsLead}</p></div>${horizonSwitch()}</div>
     <div class="ev-grid">${nowCard}${monthCard}${warCards}${onsetCard}${groupCard}</div>
-    ${missing.length ? `<p class="muted-text small">${c.notYet}: ${missing.map((e) => escape(typeLabel(e).toLowerCase())).join(', ')}.</p>` : ''}
+    ${offToday.length ? `<p class="muted-text small">${c.offToday}: ${typeList(offToday)}.</p>` : ''}
+    ${notYet.length ? `<p class="muted-text small">${c.notYet}: ${typeList(notYet)}.</p>` : ''}
     <p class="muted-text small"><a href="#all-risks" data-jump="all-risks">${c.details}</a></p>
   </section>`;
 }
@@ -957,7 +988,7 @@ function countryPage() {
       ${country ? audienceTiles(country) : ''}
     </section>
     ${country ? sectionNav() : ''}
-    ${country && d ? `<div class="why-grid">${dangerWhy(d, lang, labelOf, pct, escape)}${ministriesCard(d, lang, escape)}</div>` : ''}
+    ${country && d ? `<div class="why-grid">${dangerWhy(d, lang, labelOf, pct, escape, (risk, p12) => yearRangeOf(country, risk, p12))}${ministriesCard(d, lang, escape)}</div>` : ''}
     ${country ? humanitarianCard(country.humanitarian_severity, lang, escape) : ''}
     <section class="section" id="regional" aria-live="polite"></section>
     ${country ? eventsSection(country) : ''}
@@ -1086,7 +1117,7 @@ function hazardCard(type: string, h: HazardSummary) {
 }
 
 async function fillHazards(iso3: string) {
-  const details = await loadHazards();
+  const [details, lib] = await Promise.all([loadHazards(), loadMap()]);
   const node = root.querySelector<HTMLElement>('#hazards');
   if (!node || currentPage() !== 'country' || selected !== iso3) return;
   const head = node.querySelector('.section-head')?.outerHTML ?? '';
@@ -1108,7 +1139,7 @@ async function fillHazards(iso3: string) {
   const svg = node.querySelector<SVGSVGElement>('.country-map svg');
   const country = byIso().get(iso3);
   const key = country?.numeric ?? (iso3 === 'XKX' ? 'name:Kosovo' : '');
-  if (svg && !drawCountryMap(svg, key, points)) svg.closest('.country-map')?.remove();
+  if (svg && (!lib || !lib.drawCountryMap(svg, key, points))) svg.closest('.country-map')?.remove();
 }
 
 function changeList(changes: Change[]) {
@@ -1210,9 +1241,14 @@ function generalContext() {
 
 function methodPage() {
   if (!snapshot) return '';
+  // A failed source: when it last loaded (signals.json keeps it), so the gap is visible.
+  const lastOk = (key: string) => {
+    const when = signalsData?.freshness?.[key]?.last_ok;
+    return when ? `<small>${escape(t().lastOk)} ${formatDate(when)}</small>` : '';
+  };
   const sources = snapshot.sources.map((s) => `<tr><th scope="row">${escape(s.name)}</th>
     <td><span class="status ${s.status}">${s.status === 'ok' ? t().ok : t().failed}</span></td>
-    <td>${s.version ? escape(t().version + ' ' + s.version) : ''}${s.retrieved_at ? '<br><small>' + formatDate(s.retrieved_at) + '</small>' : ''}</td></tr>`).join('');
+    <td>${s.version ? escape(t().version + ' ' + s.version) : ''}${s.retrieved_at ? '<br><small>' + formatDate(s.retrieved_at) + '</small>' : ''}${s.status !== 'ok' ? lastOk(s.key) : ''}</td></tr>`).join('');
   const types = snapshot.event_types.map((e) => `<tr><th scope="row">${escape(typeLabel(e))}</th>
     <td><span class="status ${e.available ? 'ok' : e.modeled ? 'failed' : 'pending'}">${!e.modeled ? t().inProgress : e.available ? t().ok : t().failed}</span></td>
     <td>${e.data_window ? `${t().window} ${e.data_window[0]}–${e.data_window[1]}` : ''}<br><small>${escape(lang === 'ru' ? e.resolution_ru : e.resolution_en)}</small></td></tr>`).join('');
@@ -1239,9 +1275,16 @@ function body(page: Page) {
 
 function render() {
   const page = currentPage();
+  if (MAP_PAGES.includes(page)) void loadMap();
+  if (snapshot) ensureData(page);
   document.documentElement.lang = lang;
   regionNames = undefined;
   const label = (key: Page) => t()[pages.find(([k]) => k === key)![1]];
+  // Tab title and skip link follow the language and the page (they were fixed Russian in index.html).
+  const where = page === 'country' && snapshot ? countryName(byIso().get(selected), selected) : page === 'overview' ? '' : label(page);
+  document.title = `${where ? where + ' — ' : ''}GeoIntel${lang === 'ru' ? ' — карта геополитических рисков' : ' — geopolitical risk map'}`;
+  const skip = document.querySelector<HTMLAnchorElement>('a.skip');
+  if (skip) skip.textContent = lang === 'ru' ? 'Перейти к содержимому' : 'Skip to content';
   const inMore = MORE_NAV.includes(page);
   root.innerHTML = `<header class="topbar">${skyLayer()}${garland()}
       <a class="brand" href="#overview" aria-label="${t().brand}">${brandHat()}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><path d="M2 12h20"/></svg><span>${t().brand}</span></a>
@@ -1260,16 +1303,17 @@ function render() {
   if (page === 'country' && snapshot) {
     void fillHazards(selected);
     const iso = selected;
-    void fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share);
+    void import('./regionalView').then(({ fillRegional }) => fillRegional(root, iso, lang, (p) => percent(p, lang), escape, () => currentPage() === 'country' && selected === iso, signalsData?.countries[iso]?.danger?.regional?.unplaced_share)).catch(() => undefined);
   }
   introHeading(root);
   refreshAssistant();
   drawExtraMaps();
   const map = root.querySelector<HTMLElement>('#map');
-  if (map && snapshot) {
+  const lib = mapLib;
+  if (map && snapshot && lib) {
     const shapes = shapeToIso();
     const countries = byIso();
-    updateMapSelection = drawMap(map, [...shapes].find(([, iso]) => iso === selected)?.[0] ?? '',
+    updateMapSelection = lib.drawMap(map, [...shapes].find(([, iso]) => iso === selected)?.[0] ?? '',
       (key) => {
         const country = countries.get(shapes.get(key) ?? '');
         if (eventType === 'view_danger') return !country || !signalsData ? '' : mapLevelOf(country) ? 'd-' + mapLevelOf(country) + (dangerOf(country)?.map_by === 'ministries' ? ' by-mfa' : '') + (levelChanged(country.iso3) ? ' changed' : '') : 'nodata';
@@ -1315,7 +1359,8 @@ const SCENARIO_FOCUS: Record<string, [number, number, number]> = {
 };
 
 function drawExtraMaps() {
-  if (!snapshot) return;
+  if (!snapshot || !mapLib) return;
+  const { drawMap } = mapLib;
   const shapes = shapeToIso();
   const scenarioMap = root.querySelector<HTMLElement>('#scenario-map');
   const scenario = shownScenarios(scenariosData).find((s) => s.key === currentScenario) ?? shownScenarios(scenariosData)[0];
@@ -1493,6 +1538,32 @@ window.addEventListener('hashchange', (event) => {
   render(); window.scrollTo(0, 0); root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
 });
 
+// Each data file is downloaded the first time a page that shows it is opened, not all of them on
+// every page (site audit 10 Dec, В4). signals.json is used on every page (the search box levels,
+// the AI assistant's general context), so it is loaded everywhere.
+const ALL_PAGES = pages.map(([key]) => key);
+const json = <T>(name: string) => () => fetch(import.meta.env.BASE_URL + 'data/' + name, { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() as Promise<T> : undefined)).catch(() => undefined);
+const DATA: { pages: Page[]; load: () => Promise<unknown>; set: (data: never) => void; started?: boolean }[] = [
+  { pages: ALL_PAGES, load: loadSignals, set: (data: SignalsFile | undefined) => { signalsData = data; rememberDanger(); } },
+  { pages: ['overview', 'country'], load: loadHazards, set: (data: HazardDetails | undefined) => { hazardsData = data; } },
+  { pages: ['overview', 'country', 'scenarios', 'lenses', 'accuracy'], load: loadScenarios, set: (data: ScenarioFile | undefined) => { scenariosData = data; } },
+  { pages: ['country', 'migration'], load: loadLinks, set: (data: LinksFile | undefined) => { linksData = data; } },
+  { pages: ['accuracy'], load: loadBacktest, set: (data: BacktestFile | undefined) => { backtestData = data; } },
+  { pages: ['accuracy'], load: loadRealBacktest, set: (data: RealBacktestFile | undefined) => { realBacktestData = data; } },
+  { pages: ['accuracy'], load: loadAccuracy, set: (data: AccuracyFile | undefined) => { accuracyData = data; } },
+  { pages: ['accuracy'], load: json<HoldoutFile>('backtest_holdout.json'), set: (data: HoldoutFile | undefined) => { holdoutData = data; } },
+  { pages: ['accuracy', 'country'], load: json<TimeMachineFile>('backtest_base.json'), set: (data: TimeMachineFile | undefined) => { timeMachineData = data; } },
+  { pages: ['accuracy'], load: json<TrainedFile>('trained.json'), set: (data: TrainedFile | undefined) => { trainedData = data; } },
+];
+function ensureData(page: Page) {
+  for (const item of DATA) {
+    if (item.started || !item.pages.includes(page)) continue;
+    item.started = true;
+    void item.load().then((data) => { (item.set as (d: unknown) => void)(data); if (item.pages.includes(currentPage())) render(); });
+  }
+}
+
 async function start() {
   loadError = false;
   render();
@@ -1505,16 +1576,6 @@ async function start() {
       store('geointel.prevVisit.v1', JSON.stringify(previousVisit));
     }
     writeVisit(snapshot);
-    void loadHazards().then((data) => { hazardsData = data; if (currentPage() === 'overview') render(); });
-    void loadScenarios().then((data) => { scenariosData = data; if (['scenarios', 'country', 'lenses', 'accuracy'].includes(currentPage())) render(); });
-    void loadLinks().then((data) => { linksData = data; if (['migration', 'country', 'overview'].includes(currentPage())) render(); });
-    void loadSignals().then((data) => { signalsData = data; rememberDanger(); if (['signals', 'country', 'overview', 'accuracy'].includes(currentPage())) render(); });
-    void loadBacktest().then((data) => { backtestData = data; if (currentPage() === 'accuracy') render(); });
-    void loadRealBacktest().then((data) => { realBacktestData = data; if (currentPage() === 'accuracy') render(); });
-    void loadAccuracy().then((data) => { accuracyData = data; if (currentPage() === 'accuracy') render(); });
-    void fetch(import.meta.env.BASE_URL + 'data/backtest_holdout.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<HoldoutFile> : undefined)).then((data) => { holdoutData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
-    void fetch(import.meta.env.BASE_URL + 'data/backtest_base.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TimeMachineFile> : undefined)).then((data) => { timeMachineData = data; if (['accuracy', 'country'].includes(currentPage())) render(); }).catch(() => undefined);
-    void fetch(import.meta.env.BASE_URL + 'data/trained.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() as Promise<TrainedFile> : undefined)).then((data) => { trainedData = data; if (currentPage() === 'accuracy') render(); }).catch(() => undefined);
     if (!isView(eventType) && !typeEntry(eventType)?.available) eventType = snapshot.event_types.find((e) => e.available)?.key ?? eventType;
     if (!byIso().has(selected)) selected = snapshot.countries[0]?.iso3 ?? '';
   } catch {

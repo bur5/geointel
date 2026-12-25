@@ -18,6 +18,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from geointel.risk import news_rules
+
 SCHEMA = "geointel-signals-v1"
 
 INTERSTATE = "interstate_conflict"
@@ -969,6 +971,640 @@ JOURNAL: tuple[Entry, ...] = tuple(
             None,
             "iran_strikes",
         ),
+        # Week to 2026-11-30
+        _e(
+            "2026-11-20",
+            "POL",
+            "hybrid",
+            "Во время массированного удара России по западу Украины в Польшу упали две "
+            "крылатые ракеты (одна — Х-101) и реактивный дрон; пострадавших нет, Туск назвал "
+            "это преднамеренной провокацией.",
+            "During a massive Russian strike on western Ukraine two cruise missiles (one a "
+            "Kh-101) and a jet drone came down in Poland; no casualties, Tusk called it a "
+            "deliberate provocation.",
+            "Notes from Poland",
+            "https://notesfrompoland.com/2026/11/20/unidentified-object-hits-poland-amid-russian-attacks-on-western-ukraine/",
+            "RUS",
+            "russia_nato",
+        ),
+        _e(
+            "2026-11-23",
+            "POL",
+            "hybrid",
+            "Российский, предположительно разведывательный, дрон около часа находился в "
+            "воздушном пространстве Польши над Люблинским воеводством; замминистра обороны "
+            "считает вторжение намеренным.",
+            "A presumably Russian reconnaissance drone spent about an hour in Polish airspace "
+            "over the Lublin region; the deputy defence minister believes it was intentional.",
+            "Kyiv Independent",
+            "https://kyivindependent.com/russian-unmanned-aerial-vehicle-violates-polish-airspace-days-after-missile-incursion/",
+            "RUS",
+            "russia_nato",
+        ),
+        _e(
+            "2026-11-23",
+            "POL",
+            "deterrence",
+            "Внеочередной Североатлантический совет одобрил передовое размещение самолёта "
+            "ДРЛО НАТО AWACS в Польше после падения ракет.",
+            "An extraordinary North Atlantic Council approved the forward deployment of a NATO "
+            "AWACS aircraft to Poland after the missile incursions.",
+            "Notes from Poland",
+            "https://notesfrompoland.com/2026/11/24/nato-to-send-surveillance-aircraft-to-poland-after-russian-missile-strikes/",
+            None,
+            "russia_nato",
+        ),
+        _e(
+            "2026-11-30",
+            "EST",
+            "rhetoric",
+            "Эстония закрыла автомобильные и пешеходные пункты пропуска с Россией минимум на "
+            "полгода; МИД России заявил о растущем риске «открытой войны с Россией».",
+            "Estonia closed its road and pedestrian crossings with Russia for at least six "
+            "months; Russia's foreign ministry spoke of a growing risk of 'open war with Russia'.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/11/30/estonia-prepares-to-close-russian-border-crossings-deepening-rift",
+            "RUS",
+            "russia_nato",
+            0.5,
+        ),
+        _e(
+            "2026-11-21",
+            "FIN",
+            "hybrid",
+            "Российский вертолёт подозревается в нарушении воздушного пространства Финляндии у "
+            "Ловийсы; 23 ноября Финляндия вызвала посла России.",
+            "A Russian helicopter is suspected of violating Finnish airspace off Loviisa; on "
+            "23 November Finland summoned the Russian ambassador.",
+            "Euronews",
+            "https://www.euronews.com/2026/11/23/finland-summons-russian-ambassador-as-it-condemns-russias-dangerous-and-reckless-actions-i",
+            "RUS",
+            "russia_nato",
+            0.5,
+        ),
+        _e(
+            "2026-11-21",
+            "SWE",
+            "hybrid",
+            "Сильные помехи GPS над Стокгольмом и Готландом, а также над Таллином, Хельсинки и "
+            "Аландскими островами; виновник официально не назван.",
+            "Severe GPS interference over Stockholm and Gotland, and over Tallinn, Helsinki and "
+            "the Åland Islands; no culprit officially named.",
+            "European Pravda (citing Dagens Nyheter and DR)",
+            "https://www.eurointegration.com.ua/eng/news/2026/11/26/7250879/",
+            None,
+            "russia_nato",
+            0.5,
+        ),
+        _e(
+            "2026-11-21",
+            "LTU",
+            "hybrid",
+            "Воздушная тревога в Калининграде из-за «подозрительного объекта со стороны Литвы» "
+            "сопровождалась вбросами о нападении Литвы; МИД Литвы это опроверг, министр "
+            "обороны назвал эпизод попыткой провокации.",
+            "An air-raid alert in Kaliningrad over a 'suspicious object from the Lithuanian "
+            "side' was followed by claims of a Lithuanian attack; Vilnius denied them and its "
+            "defence minister called it an attempted provocation.",
+            "LRT",
+            "https://www.lrt.lt/en/news-in-english/19/3123322/how-a-kaliningrad-air-raid-alert-turned-into-an-operation-against-lithuania",
+            "RUS",
+            "russia_nato",
+            0.5,
+        ),
+        _e(
+            "2026-11-27",
+            "LTU",
+            "posture",
+            "По приказу Лукашенко в районах у границы с Литвой проверили готовность "
+            "вооружённого «народного ополчения»: автоматы, тактика военного положения, дроны.",
+            "On Lukashenko's order, armed 'people's militia' volunteers were inspected for "
+            "readiness in districts next to the Lithuanian border: rifles, martial-law tactics, "
+            "drones.",
+            "Militarnyi",
+            "https://militarnyi.com/en/news/belarus-tests-people-s-militia-near-lithuanian-border/",
+            "BLR",
+            "belarus_front",
+            0.3,
+        ),
+        _e(
+            "2026-11-29",
+            "UKR",
+            "deescalation",
+            "Зеленский заявил о готовности Украины к прекращению огня по текущей линии "
+            "соприкосновения; Москва по-прежнему требует уступить Донбасс.",
+            "Zelensky said Ukraine is ready for a ceasefire along the current contact line; "
+            "Moscow still demands that Ukraine cede Donbas.",
+            "Kyiv Independent",
+            "https://kyivindependent.com/ukraine-ready-for-ceasefire-along-current-front-line-zelensky-says/",
+            "RUS",
+            "ukraine_ceasefire",
+            0.5,
+        ),
+        _e(
+            "2026-11-29",
+            "IRN",
+            "hybrid",
+            "CENTCOM: самолёт США уничтожил морской дрон КСИР, пытавшийся ставить мины в "
+            "Ормузском проливе, до постановки мин.",
+            "CENTCOM: a US aircraft destroyed an IRGC sea drone trying to lay mines in the "
+            "Strait of Hormuz before any mines were laid.",
+            "Business Insider (via Yahoo News)",
+            "https://www.yahoo.com/news/us/articles/us-warplane-blew-iranian-naval-151032777.html",
+            "USA",
+            "us_iran",
+        ),
+        _e(
+            "2026-11-30",
+            "IRN",
+            "posture",
+            "Белый дом поручил CENTCOM оставаться в повышенной готовности к операции против "
+            "Ирана; Трамп призвал Израиль не наносить удар до формирования нового правительства.",
+            "The White House told CENTCOM to stay on heightened readiness for an operation "
+            "against Iran; Trump urged Israel not to strike before a new government is formed.",
+            "Times of Israel",
+            "https://www.timesofisrael.com/trump-says-he-doesnt-support-an-israeli-strike-on-iran-until-new-government-in-place/",
+            "USA",
+            "us_iran",
+        ),
+        _e(
+            "2026-11-26",
+            "KWT",
+            "hybrid",
+            "Удар дронов по военным объектам Кувейта, включая радарный центр ПВО, убил двух "
+            "итальянских специалистов; Кувейт обвинил Иран, Тегеран отрицает.",
+            "A drone strike on Kuwaiti military sites, including an air-defence radar centre, "
+            "killed two Italian specialists; Kuwait blamed Iran, which denies it.",
+            "Euronews",
+            "https://www.euronews.com/2026/11/27/iran-denies-responsibility-for-kuwait-drone-strike-that-killed-two-italians",
+            "IRN",
+            "iran_strikes",
+        ),
+        _e(
+            "2026-11-19",
+            "SAU",
+            "hybrid",
+            "Ракета хуситов попала в башню Фонда национального благосостояния в Эр-Рияде "
+            "(пострадавших нет); ещё четыре баллистические ракеты перехвачены.",
+            "A Houthi missile hit the Public Investment Fund tower in Riyadh (no injuries); four "
+            "more ballistic missiles were intercepted.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/11/19/saudi-led-coalition-intercepts-houthi-missiles-targeting-riyadh-and-south",
+            None,
+            None,
+        ),
+        *(
+            _e(
+                "2026-11-30",
+                c,
+                "deescalation",
+                "Хуситы передали через Оман мирное предложение: полное перемирие на суше, море "
+                "и в воздухе, открытие портов и обмен пленными; Эр-Рияд не ответил.",
+                "The Houthis sent a peace proposal via Oman: a full truce on land, sea and air, "
+                "open ports and a prisoner release; Riyadh has not responded.",
+                "Al Jazeera (via Yahoo News)",
+                "https://www.yahoo.com/news/world/articles/houthis-peace-proposal-sent-oman-110701611.html",
+                None,
+                None,
+                0.5,
+            )
+            for c in ("SAU", "YEM")
+        ),
+        _e(
+            "2026-11-26",
+            "LBN",
+            "hybrid",
+            "Израиль ударил по учебному лагерю сил «Радван» «Хезболлы» у Эйн-эт-Тины, "
+            "несмотря на перемирие; Израиль говорит, что «Хезболла» перевооружается.",
+            "Israel struck a Hezbollah Radwan Force training camp near Ein al-Tina despite the "
+            "ceasefire; Israel says Hezbollah is rearming.",
+            "The Defense Post",
+            "https://thedefensepost.com/2026/11/28/israel-hezbollah-radwan-strike/",
+            "ISR",
+            "israel_hezbollah",
+        ),
+        _e(
+            "2026-11-18",
+            "OMN",
+            "hybrid",
+            "Неизвестный снаряд попал в машинное отделение танкера примерно в 6 морских милях "
+            "к северу от Хасаба (Оман); экипаж цел.",
+            "An unknown projectile hit a tanker's engine room about 6 nautical miles north of "
+            "Khasab, Oman; the crew is safe.",
+            "Gulf News (UKMTO warning)",
+            "https://gulfnews.com/world/gulf/oman/tanker-hit-by-unknown-projectile-near-oman-in-latest-hormuz-attack-1.500752860",
+            None,
+            "hormuz_reopening",
+        ),
+        *(
+            _e(
+                "2026-11-18",
+                c,
+                "posture",
+                "Reuters: войска Эфиопии и Эритреи сосредоточены на расстоянии удара друг от "
+                "друга вдоль границы длиной более 1000 км.",
+                "Reuters: Ethiopian and Eritrean forces have massed within striking distance of "
+                "each other along their 1,000+ km border.",
+                "Reuters (via Korea Times)",
+                "https://www.koreatimes.co.kr/world/20261118/ethiopia-and-eritrea-amass-forces-along-border-heightening-war-fears-sources-say",
+                actor,
+                None,
+            )
+            for c, actor in (("ETH", "ERI"), ("ERI", "ETH"))
+        ),
+        _e(
+            "2026-11-28",
+            "TWN",
+            "posture",
+            "В день местных выборов на Тайване Минобороны насчитало вокруг острова 33 военных "
+            "самолёта и 8 кораблей КНР за сутки.",
+            "On Taiwan's local election day the defence ministry counted 33 Chinese military "
+            "aircraft and 8 warships around the island in 24 hours.",
+            "Reuters (via Korea Times)",
+            "https://www.koreatimes.co.kr/world/20261128/taiwan-votes-in-local-elections-as-china-sends-warplanes-lambasts-taipei-candidate",
+            "CHN",
+            "china_taiwan",
+            0.5,
+        ),
+        _e(
+            "2026-11-26",
+            "JPN",
+            "hybrid",
+            "Два корабля береговой охраны КНР вошли в воды у островов Сенкаку и подошли к "
+            "японскому рыболовному судну; Япония требовала их ухода.",
+            "Two China Coast Guard ships entered waters near the Senkaku Islands and approached "
+            "a Japanese fishing boat; Japan demanded they leave.",
+            "AFP (via NAMPA)",
+            "https://www.nampa.org/text/23075475",
+            "CHN",
+            None,
+            0.5,
+        ),
+        _e(
+            "2026-11-27",
+            "KOR",
+            "hybrid",
+            "По военным данным, войска КНДР за два месяца около 40 раз пересекали "
+            "демаркационную линию, укрепляя границу; Юг отвечал предупредительными выстрелами.",
+            "Military data show North Korean troops crossed the demarcation line about 40 times "
+            "in two months while fortifying the border; the South fired warning shots.",
+            "Yonhap (via Korea Times)",
+            "https://www.koreatimes.co.kr/southkorea/defense/20261127/north-korean-troops-cross-inter-korean-border-about-40-times-over-past-2-months-lawmaker",
+            "PRK",
+            "korea",
+        ),
+    ]
+    # Week of 2026-12-07 (events of 28 November – 6 December 2026)
+    + [
+        _e(
+            "2026-12-06",
+            "POL",
+            "hybrid",
+            "Польские истребители за неделю четыре раза перехватывали российский самолёт-"
+            "разведчик Ил-20 над Балтикой у побережья; министр обороны сказал, что границу "
+            "неба он не нарушал.",
+            "Polish fighters intercepted a Russian Il-20 reconnaissance plane over the Baltic "
+            "off the Polish coast four times in one week; the defence minister said it did not "
+            "violate Polish airspace.",
+            "Euronews",
+            "https://www.euronews.com/2026/12/06/poland-intercepts-russian-il-20-reconnaissance-plane-over-baltic-sea",
+            "RUS",
+            "russia_nato",
+            0.3,
+        ),
+        _e(
+            "2026-11-28",
+            "ALB",
+            "unrest",
+            "Тысячи протестующих в Тиране требовали отставки премьера Рамы; полиция применила "
+            "водомёты и слезоточивый газ, громили здания министерств, 35 раненых.",
+            "Thousands of protesters in Tirana demanded Prime Minister Rama's resignation; "
+            "police used water cannon and tear gas, ministry buildings were attacked and 35 "
+            "people were injured.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/11/28/albania-police-protesters-clash-as-thousands-rally-against-the-government",
+        ),
+        _e(
+            "2026-11-28",
+            "GEO",
+            "unrest",
+            "В годовщину остановки евроинтеграции в Тбилиси прошёл крупный марш оппозиции к "
+            "площади Свободы; протесты идут непрерывно второй год.",
+            "On the anniversary of the halt to EU integration a large opposition march went to "
+            "Freedom Square in Tbilisi; protests have continued without a break for two years.",
+            "Yevropeiska Pravda (citing Radio Svoboda)",
+            "https://eurointegration.com.ua/news/2026/11/29/7251028",
+            None,
+            "georgia_crisis",
+            0.5,
+        ),
+        _e(
+            "2026-12-05",
+            "SAU",
+            "hybrid",
+            "Хуситы ударили баллистической ракетой по причалу порта на островах Фарасан и "
+            "направили дроны на Эр-Рияд (сбиты); 30 ноября их дрон поджёг АЗС в Хамис-Мушайте. "
+            "Коалиция объявила о «решительном военном ответе».",
+            "The Houthis fired a ballistic missile at a port pier on the Farasan Islands and "
+            "sent drones towards Riyadh (intercepted); on 30 November one of their drones set "
+            "a petrol station in Khamis Mushait on fire. The coalition announced a 'decisive "
+            "military response'.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/5/red-sea-port-targeted-by-houthis-as-fighting-continues-with-saudi-coalition",
+        ),
+        _e(
+            "2026-12-06",
+            "ARE",
+            "hybrid",
+            "UKMTO: танкер на якорной стоянке в 13 морских милях к востоку от Хор-Факкана "
+            "поражён неизвестным снарядом, экипаж цел; с 4 декабря агентство насчитало шесть "
+            "инцидентов с танкерами, пять из них — нападения.",
+            "UKMTO: a tanker at anchor 13 nautical miles east of Khor Fakkan was hit by an "
+            "unknown projectile, crew safe; since 4 December the agency counted six tanker "
+            "incidents, five of them attacks.",
+            "AFP (via Arab News)",
+            "https://www.arabnews.com/middle-east/unknown-projectile-strikes-tanker-off-khor-fakkan-uae-3015451",
+            None,
+            "hormuz_reopening",
+        ),
+        _e(
+            "2026-12-05",
+            "IRN",
+            "deescalation",
+            "На форуме в Дохе министры иностранных дел Ирана, Саудовской Аравии, Турции, "
+            "Катара, Египта и Пакистана призвали усилить дипломатию для снижения напряжённости.",
+            "At the Doha Forum the foreign ministers of Iran, Saudi Arabia, Turkey, Qatar, Egypt "
+            "and Pakistan called for more diplomacy to ease regional tensions.",
+            "Türkiye Today",
+            "https://www.turkiyetoday.com/region/6-regional-powers-urge-intensified-diplomacy-to-de-escalate-tensions-in-doha-3233917",
+            None,
+            None,
+            0.3,
+        ),
+        _e(
+            "2026-12-06",
+            "IND",
+            "rhetoric",
+            "Министр внутренних дел Пакистана обвинил индийскую разведку RAW в нападении "
+            "белуджских боевиков на рудник Реко-Дик (8 погибших); МИД Индии назвал обвинения "
+            "беспочвенными.",
+            "Pakistan's interior minister blamed India's RAW intelligence agency for the Baloch "
+            "militant attack on the Reko Diq mine (8 killed); India's foreign ministry called "
+            "the claims baseless.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/7/pakistan-says-huge-car-bomb-used-in-mine-attack-blames-india",
+            "PAK",
+            "india_pakistan",
+            0.5,
+        ),
+    ]
+    # Week of 2026-12-14
+    + [
+        _e(
+            "2026-12-12",
+            c,
+            "posture",
+            "С 9 по 12 декабря в Калининград прилетели не менее 16 военно-транспортных Ил-76 "
+            "и Ан-124 после обещания Путина усилить оборону области; Киев заявил о планах "
+            "армии в 40 тыс. человек, массового прибытия войск пока не видно.",
+            "At least 16 Il-76 and An-124 military transports landed in Kaliningrad on 9–12 "
+            "December after Putin pledged to reinforce the region; Kyiv claimed plans for a "
+            "40,000-strong army, but no mass arrival of troops is visible yet.",
+            "Kyiv Post",
+            "https://www.kyivpost.com/post/92918",
+            "RUS",
+            "russia_nato",
+            0.5,  # airlift only, no ground build-up confirmed
+        )
+        for c in ("LTU", "POL")
+    ]
+    + [
+        _e(
+            "2026-12-14",
+            "GBR",
+            "hybrid",
+            "Правительство Великобритании заявило, что ФСБ «почти наверняка» стоит за "
+            "кибератакой на энергетику страны в июне 2026 года (ущерб ограничен), и ввело "
+            "санкции против Центра 16 ФСБ.",
+            "The UK government said the FSB was 'almost certainly' behind a June 2026 "
+            "cyberattack on the UK energy sector (limited impact) and sanctioned FSB Centre 16.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/14/uk-accuses-russia-of-cyberattack-on-energy-sector",
+            "RUS",
+            "russia_nato",
+            0.5,  # the attack itself was in June; the attribution is new
+        ),
+        _e(
+            "2026-12-12",
+            "UKR",
+            "deescalation",
+            "После звонков Трампа Путину и Зеленскому стороны согласились на праздничные "
+            "перемирия 31 декабря – 2 января и 6–8 января; подтверждён обмен 1702 на 1702 "
+            "пленных.",
+            "After Trump's calls with Putin and Zelensky, the sides agreed holiday truces on "
+            "31 December – 2 January and 6–8 January; a 1,702-for-1,702 prisoner exchange was "
+            "confirmed.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/12/russia-ukraine-agree-holiday-ceasefire-will-it-hold",
+            "RUS",
+            "ukraine_ceasefire",
+            0.5,  # short truces, not a ceasefire
+        ),
+        _e(
+            "2026-12-10",
+            "LBN",
+            "deescalation",
+            "Ливан и Израиль возобновили военные переговоры при посредничестве США после "
+            "почти двухмесячной паузы; израильские удары по югу Ливана продолжаются.",
+            "Lebanon and Israel resumed US-mediated military talks after a nearly two-month "
+            "pause; Israeli strikes in southern Lebanon continue.",
+            "Anadolu (A News)",
+            "https://www.anews.com.tr/middle-east/2026/12/10/lebanon-israel-resume-us-sponsored-military-talks-official",
+            "ISR",
+            "israel_hezbollah",
+            0.5,
+        ),
+        _e(
+            "2026-12-13",
+            "LBN",
+            "unrest",
+            "Сторонники «Хезболлы» 12 дней подряд перекрывают дороги в Бейруте в знак "
+            "протеста против передачи дела о взрывчатке в Судебный совет; ранены около 115 "
+            "силовиков.",
+            "Hezbollah supporters have blocked roads in Beirut for 12 days in a row against the "
+            "referral of an explosives case to the Judicial Council; about 115 security officers "
+            "were injured.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/features/2026/12/13/why-hezbollah-explosives-case-triggered-beirut-street-protests-and-crisis",
+        ),
+        _e(
+            "2026-12-12",
+            "ISR",
+            "unrest",
+            "Тысячи израильтян вышли на соперничающие митинги за и против нового правительства "
+            "Эйзенкота; на блокаде шоссе в Тель-Авиве задержаны 30 человек, ранены пять "
+            "полицейских.",
+            "Thousands of Israelis held rival rallies for and against Eisenkot's new government; "
+            "30 people were arrested and five police officers injured at a Tel Aviv highway "
+            "blockade.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/13/israelis-hold-rival-rallies-for-and-against-eisenkots-new-government",
+            None,
+            None,
+            0.5,
+        ),
+        _e(
+            "2026-12-05",
+            "SAU",
+            "hybrid",
+            "ПВО коалиции перехватила баллистическую ракету и беспилотник хуситов, запущенные "
+            "в сторону Эр-Рияда.",
+            "Coalition air defences intercepted a Houthi ballistic missile and a drone launched "
+            "towards the Riyadh region.",
+            "Saudi Gazette",
+            "https://saudigazette.com.sa/article/666742/saudi-arabia/coalition-intercepts-houthi-missile-and-drone-targeting-riyadh-region",
+        ),
+        _e(
+            "2026-12-12",
+            "SAU",
+            "hybrid",
+            "Саудовская ПВО перехватила два беспилотника и две баллистические ракеты хуситов, "
+            "направленные на Эр-Рияд и запад страны.",
+            "Saudi air defences intercepted two Houthi drones and two ballistic missiles aimed "
+            "at Riyadh and the west of the country.",
+            "News of Bahrain",
+            "https://www.newsofbahrain.com/en/article/saudi-arabia-intercepts-two-drones-two-missiles-targeting-riyadh",
+        ),
+        _e(
+            "2026-12-11",
+            "OMN",
+            "hybrid",
+            "ВМС КСИР, вероятно, атаковали судно неизвестным снарядом примерно в 15 морских "
+            "милях к северо-востоку от Хасаба (Оман).",
+            "The IRGC Navy likely attacked a vessel with an unspecified projectile about 15 "
+            "nautical miles north-east of Khasab, Oman.",
+            "Critical Threats (AEI) / ISW, Iran Update",
+            "https://www.criticalthreats.org/analysis/iran-update-december-12-2026",
+            "IRN",
+            "hormuz_reopening",
+            0.5,  # attribution assessed as likely, not confirmed
+        ),
+        # Week to 2026-12-21
+        _e(
+            "2026-12-17",
+            "ROU",
+            "hybrid",
+            "Минобороны Румынии заявило, что сорвало серию диверсий, координировавшихся из "
+            "России: разведку авиабазы НАТО Михаил-Когэлничану и поджоги на заводах "
+            "взрывчатки, дронов и объектах энергетики.",
+            "Romania's defence ministry said it foiled a series of sabotage plots coordinated "
+            "from Russia: scouting of the NATO air base at Mihail Kogalniceanu and arson at "
+            "explosives, drone and energy sites.",
+            "Associated Press (CP24)",
+            "https://www.cp24.com/news/world/2026/12/17/romania-says-it-foiled-russian-sabotage-plots-targeting-its-defence-and-energy-sectors/",
+            "RUS",
+            "russia_nato",
+        ),
+        _e(
+            "2026-12-17",
+            "POL",
+            "cyber",
+            "Атака вымогателей остановила колонки и оплату на заправках Orlen в Польше, Литве "
+            "и Чехии, у Tauron возможна утечка данных; министр энергетики считает вероятным "
+            "след России, министр цифровизации называет это неподтверждённым.",
+            "A ransomware attack halted pumps and payments at Orlen petrol stations in Poland, "
+            "Lithuania and Czechia and Tauron reported possible data theft; the energy minister "
+            "says Russia is the likely culprit, the digital minister says this is unconfirmed.",
+            "Notes from Poland",
+            "https://notesfrompoland.com/2026/12/18/polish-state-energy-firms-orlen-and-tauron-hit-by-cyberattacks/",
+            "RUS",
+            "russia_nato",
+            0.5,  # attribution not confirmed
+        ),
+    ]
+    + [
+        _e(
+            "2026-12-17",
+            c,
+            "rhetoric",
+            "Министр обороны России Белоусов на коллегии с Путиным заявил, что НАТО готовится "
+            "к большой войне против России к 2030 году и планирует блокаду и вторжение в "
+            "Калининградскую область.",
+            "Russian Defence Minister Belousov told a board meeting attended by Putin that NATO "
+            "is preparing for a large war against Russia around 2030 and plans a blockade and "
+            "invasion of the Kaliningrad region.",
+            "Meduza",
+            "https://meduza.io/en/news/2026/12/17/russian-defense-minister-belousov-says-nato-aims-to-inflict-strategic-defeat-on-moscow-around-2030",
+            "RUS",
+            "russia_nato",
+            0.5,  # official rhetoric, no matching physical sign yet
+        )
+        for c in ("LTU", "POL")
+    ]
+    + [
+        _e(
+            "2026-12-20",
+            "ISR",
+            "unrest",
+            "Крупнейший протест против правительства Эйзенкота в Тель-Авиве (7–8 тыс. человек "
+            "по оценке AFP) перекрыл шоссе; пострадали 43 полицейских, задержаны 45 человек.",
+            "The largest protest yet against the Eisenkot government in Tel Aviv (7,000–8,000 "
+            "people by AFP's estimate) blocked the highway; 43 officers were hurt and 45 people "
+            "arrested.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/20/thousands-join-israels-biggest-protest-yet-against-new-government",
+        ),
+        _e(
+            "2026-12-20",
+            "LBN",
+            "unrest",
+            "Около 200 тыс. сторонников «Хезболлы» вышли на митинг против правительства в "
+            "Бейруте; после митинга в стрельбе у суннитского квартала погибли двое.",
+            "About 200,000 Hezbollah supporters rallied against the government in Beirut; after "
+            "the rally two people were killed in a shooting near a Sunni-majority district.",
+            "The Times of Israel (Reuters)",
+            "https://www.timesofisrael.com/at-mass-beirut-rally-hezbollah-chief-says-protest-against-government-has-no-limits/",
+        ),
+        _e(
+            "2026-12-15",
+            "SAU",
+            "hybrid",
+            "Саудовская сторона сообщила о перехвате баллистической ракеты, летевшей на "
+            "Эр-Рияд, и шести беспилотников; хуситы заявили о шести атаках на объекты "
+            "королевства.",
+            "Saudi authorities reported intercepting a ballistic missile aimed at Riyadh and six "
+            "drones; the Houthis claimed six attacks on targets in the kingdom.",
+            "Khaleej Times",
+            "https://www.khaleejtimes.com/gulf/saudi-arabia-houthi-missile-drone-attacks-december-15",
+        ),
+        _e(
+            "2026-12-16",
+            "SAU",
+            "hybrid",
+            "Удар хуситов по электростанции в провинции Джизан нарушил её работу без "
+            "пострадавших; 16–17 декабря ПВО перехватила над Эр-Риядом две ракеты и два дрона.",
+            "A Houthi strike on a power plant in Jizan province disrupted operations without "
+            "casualties; on 16–17 December air defences intercepted two missiles and two drones "
+            "over Riyadh.",
+            "Critical Threats (AEI) / ISW, Iran Update",
+            "https://www.criticalthreats.org/analysis/iran-update-december-17-2026",
+        ),
+        _e(
+            "2026-12-19",
+            "OMN",
+            "hybrid",
+            "КСИР заявил, что два танкера подорвались на морских минах к востоку от Ормузского "
+            "пролива севернее Хасаба (Оман), и пригрозил «решительными мерами» за перевалку "
+            "нефти с судна на судно.",
+            "The IRGC said two tankers hit naval mines east of the Strait of Hormuz north of "
+            "Khasab, Oman, and threatened 'decisive measures' against ship-to-ship oil "
+            "transfers.",
+            "Middle East Eye (IRNA)",
+            "https://www.middleeasteye.net/live-blog/live-blog-update/irgc-says-ship-ship-transfers-face-decisive-measures-two-tankers-hit",
+            "IRN",
+            "hormuz_reopening",
+            0.5,  # IRGC claim, not independently confirmed
+        ),
     ]
 )
 
@@ -1101,6 +1737,11 @@ def make_sign(key: str, status: str, value_ru: str, value_en: str, **extra) -> d
     return _sign(key, status, value_ru, value_en, **extra)
 
 
+def _ru(value: float, spec: str = ".1f") -> str:
+    """A number for Russian text: decimal comma (39,6 rather than 39.6)."""
+    return format(value, spec).replace(".", ",")
+
+
 def _sign(key: str, status: str, value_ru: str, value_en: str, **extra) -> dict:
     spec = SPEC[key]
     return {
@@ -1133,7 +1774,7 @@ def _zscore_signs(iso3: str, z: Mapping[str, float | None]) -> list[dict]:
             _sign(
                 key,
                 status,
-                f"z = {value:+.1f} (7 дней к базе)",
+                f"z = {_ru(value, '+.1f')} (7 дней к базе)",
                 f"z = {value:+.1f} (7 days vs baseline)",
                 strength=strength,
                 source="GDELT",
@@ -1167,8 +1808,8 @@ def automated_signs(
                 _sign(
                     "gps_jamming",
                     "active" if active else "normal",
-                    f"{share * 100:.1f}% самолётов с плохой навигацией"
-                    + (f", ×{ratio:.1f} к норме" if ratio else ""),
+                    f"{_ru(share * 100)}% самолётов с плохой навигацией"
+                    + (f", ×{_ru(ratio)} к норме" if ratio else ""),
                     f"{share * 100:.1f}% of aircraft with poor navigation"
                     + (f", ×{ratio:.1f} vs normal" if ratio else ""),
                     source="GPSJam (ADS-B)",
@@ -1237,7 +1878,7 @@ def automated_signs(
                 _sign(
                     "high_inflation",
                     "active" if inflation > 30 else "normal",
-                    f"{inflation:.1f}% в {today.year}",
+                    f"{_ru(inflation)}% в {today.year}",
                     f"{inflation:.1f}% in {today.year}",
                     source="IMF WEO",
                 )
@@ -1247,8 +1888,8 @@ def automated_signs(
             _sign(
                 "milex_rise",
                 "active" if milex["change5"] >= 1 else "normal",
-                f"{milex['value']:.1f}% ВВП, {milex['change5']:+.1f} за 5 лет",
-                f"{milex['value']:.1f}% of GDP, {milex['change5']:+.1f} in 5 years",
+                f"{_ru(milex['value'])}% ВВП, {_ru(milex['change5'], '+.1f')} п. п. за 5 лет",
+                f"{milex['value']:.1f}% of GDP, {milex['change5']:+.1f} pp in 5 years",
                 source="SIPRI",
             )
         )
@@ -1258,7 +1899,7 @@ def automated_signs(
             _sign(
                 "gpr_high",
                 "active" if gpr["ratio_12m"] >= 1.5 else "normal",
-                f"×{gpr['ratio_12m']:.2f} к среднему за 5 лет",
+                f"×{_ru(gpr['ratio_12m'], '.2f')} к среднему за 5 лет",
                 f"×{gpr['ratio_12m']:.2f} vs 5-year mean",
                 source="Caldara & Iacoviello",
             )
@@ -1277,9 +1918,9 @@ def automated_signs(
             _sign(
                 "satellite_change",
                 "active" if site["active"] else "normal",
-                f"{site['name_ru']}: ×{site['ratio']:.2f} к недавнему уровню"
+                f"{site['name_ru']}: ×{_ru(site['ratio'], '.2f')} к недавнему уровню"
                 + (
-                    f", ×{site['seasonal_ratio']:.2f} к тому же сезону год назад"
+                    f", ×{_ru(site['seasonal_ratio'], '.2f')} к тому же сезону год назад"
                     if site.get("seasonal_ratio")
                     else ", прошлогодних данных нет"
                 ),
@@ -1296,8 +1937,11 @@ def automated_signs(
 
 
 def journal_signs(entries: Iterable[Entry | dict], iso3: str, today: date) -> list[dict]:
-    """Active journal entries for a country as signs (news-classified entries are weaker
-    until two independent outlets report the same sign)."""
+    """Active journal entries for a country as signs.
+
+    News-classified entries pass the rule checks of ``news_rules`` (context, duplicates):
+    they are weaker until two independent outlets report the same sign, and a last-stage
+    sign needs two outlets or an official source before it counts at all."""
     curated = [e for e in entries if isinstance(e, Entry) and e.country == iso3]
     signs = [
         _sign(
@@ -1316,27 +1960,46 @@ def journal_signs(entries: Iterable[Entry | dict], iso3: str, today: date) -> li
     ]
     auto = [e for e in entries if isinstance(e, dict) and e.get("country") == iso3]
     by_sign: dict[str, list[dict]] = defaultdict(list)
-    for e in auto:
+    for e in news_rules.dedupe(auto):
         spec = SPEC.get(e.get("sign", ""))
-        if spec and 0 <= (today - date.fromisoformat(e["date"])).days <= min(spec.expires_days, 30):
-            by_sign[e["sign"]].append(e)
+        if not spec or not 0 <= (today - date.fromisoformat(e["date"])).days <= min(
+            spec.expires_days, 30
+        ):
+            continue
+        # Cached entries classified before the rule checks (1.23.0) are checked again here.
+        if news_rules.context_reject(e["sign"], str(e.get("headline") or "")):
+            continue
+        by_sign[e["sign"]].append(e)
     for key, items in by_sign.items():
-        domains = {i.get("domain") for i in items}
+        outlets = {
+            news_rules.outlet(str(i.get("url") or ""), str(i.get("domain") or "")) for i in items
+        }
+        outlets.discard("")
+        stories = news_rules.stories(items)
         latest = max(items, key=lambda i: i["date"])
-        signs.append(
-            _sign(
-                key,
-                "active",
-                latest["summary_ru"],
-                latest["summary_en"],
-                source=f"news: {', '.join(sorted(d for d in domains if d))[:80]}",
-                url=latest.get("url"),
-                date=latest["date"],
-                strength=1.0 if len(domains) >= 2 else 0.5,
-                curated=False,
-                reports=len(items),
-            )
+        level = news_rules.confidence(outlets)
+        sign = _sign(
+            key,
+            "active",
+            latest["summary_ru"],
+            latest["summary_en"],
+            source=f"news: {', '.join(sorted(outlets))[:80]}",
+            url=latest.get("url"),
+            date=latest["date"],
+            strength=1.0 if level != "low" else 0.5,
+            curated=False,
+            reports=len(stories),
+            outlets=len(outlets),
+            confidence=level,
         )
+        # A last-stage sign from one outlet only waits for a second outlet or an official
+        # source; meanwhile it is shown but moves no probability or alert level (1.23.0).
+        if SPEC[key].group == "final" and level == "low":
+            sign["status"] = "normal"
+            sign["unconfirmed"] = True
+            sign["value_ru"] = f"Ждёт подтверждения (1 источник): {latest['summary_ru']}"
+            sign["value_en"] = f"Awaiting confirmation (1 source): {latest['summary_en']}"
+        signs.append(sign)
     return signs
 
 
