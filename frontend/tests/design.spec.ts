@@ -107,3 +107,15 @@ test('scenarios: the list keeps focus; on a phone the chosen one comes into view
   await expect(page.locator('#scenario-detail h2')).toBeInViewport();
   await expect(page.locator('[data-scenario="china_taiwan"]')).toBeFocused();
 });
+
+test('a finger on the whole-world map scrolls the page, on a zoomed map it moves the map', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('#map path.country').first()).toBeVisible();
+  const map = page.locator('#map > svg');
+  await expect(map).toHaveCSS('touch-action', 'pan-y');
+  await page.locator('[data-map="in"]').click();
+  await expect(map).toHaveCSS('touch-action', 'none');
+  await page.locator('[data-map="reset"]').click();
+  await expect(map).toHaveCSS('touch-action', 'pan-y');
+});
