@@ -128,7 +128,7 @@
 @media (prefers-reduced-motion: reduce) { .gi-map .country, .gi-name, .gi-step i { transition: none; } }
 /* Paper: light steps far enough apart to survive a black-and-white printer */
 @media print {
-  .map-card, .map-stage, .danger-legend, .danger-tile, .danger-badge, .sw-d1, .sw-d2, .sw-d3, .sw-d4, .sw-d5 {
+  [data-map-scope], .map-card, .map-stage, .danger-legend, .danger-tile, .danger-badge, .sw-d1, .sw-d2, .sw-d3, .sw-d4, .sw-d5 {
     --d1: #f4f8f4; --d2: #ebc05a; --d3: #d2752a; --d4: #a32a20; --d5: #470d19; --d1-ink: #14181f; --d2-ink: #14181f; --d3-ink: #14181f; --d4-ink: #fff; --d5-ink: #fff;
     --r-minimal: #f1f4f6; --r-low: #ebc05a; --r-elevated: #d2752a; --r-high: #a32a20; --r-critical: #470d19;
     --map-water: #fff; --map-border: #14181f; --map-coast: #14181f; --land: #fff; --map-case: #fff; --map-pick: #14181f; --line-strong: #8a929b;

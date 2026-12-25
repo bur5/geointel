@@ -279,12 +279,18 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   }
 
   // ---------------------------------------------------------------- colours, filter
+  // Colours are read from a hidden shape beside the map, so a page may fade or veil the map itself.
+  const probe = svgEl('svg'), sample = svgEl('path');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.display = 'none';
+  probe.append(sample);
   function theme() {
     if (!stage.isConnected) return;
+    if (!probe.isConnected) scopeOf(stage).append(probe);
     const seen = new Map<string, { ink: string; halo: string } | undefined>();
     labels.paint((key) => {
-      const cls = classOf(key), el = paths.get(key);
-      if (!seen.has(cls)) seen.set(cls, el && cls ? inkOn(getComputedStyle(el).fill) : undefined);
+      const cls = classOf(key);
+      if (!seen.has(cls)) { sample.setAttribute('class', `country ${cls}`); seen.set(cls, cls ? inkOn(getComputedStyle(sample).fill) : undefined); }
       return seen.get(cls);
     });
     arrange(true);
@@ -489,6 +495,6 @@ export function mountWorldMap(stage: HTMLElement, o: WorldMapOptions): (key: str
   if (only.size) filter();
   const sizes = new ResizeObserver(resize);
   sizes.observe(svg);
-  alive.add({ stage, theme, fonts: () => { labels.measureAgain(); arrange(true); }, end: () => { sizes.disconnect(); outside.disconnect(); nav.stop(); } });
+  alive.add({ stage, theme, fonts: () => { labels.measureAgain(); arrange(true); }, end: () => { sizes.disconnect(); outside.disconnect(); nav.stop(); probe.remove(); } });
   return (key: string) => { pick(key); reveal(key); };
 }
