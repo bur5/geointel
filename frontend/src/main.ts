@@ -1633,6 +1633,12 @@ function onlyKeys(): Set<string> | null {
   if (eventType !== 'view_danger' || (!levelFilter && listFilter === 'all')) return null;
   return new Set(listOrder().map(keyOf));
 }
+/** The top of a new page. A smooth scroll that is still running ("On this page") puts its last step over the
+ * first call, and the page opened part of the way down: repeat it in the next frames. */
+function toTop(frames = 3) {
+  window.scrollTo(0, 0);
+  if (frames) requestAnimationFrame(() => toTop(frames - 1));
+}
 /** The address changed between "whole map" and a country: move the map, slide the panel. */
 function syncHome() {
   const iso = openIso();
@@ -1643,7 +1649,7 @@ function syncHome() {
   root.querySelectorAll('.ws-side [aria-current="true"]').forEach((el) => el.removeAttribute('aria-current'));
   const row = iso ? root.querySelector<HTMLElement>(`.ws-side [data-iso="${iso}"], .ws-side [data-select="${iso}"]`) : null;
   row?.setAttribute('aria-current', 'true');
-  if (wide.matches) row?.scrollIntoView({ block: 'nearest' }); else { restSheet(root); window.scrollTo(0, 0); }
+  if (wide.matches) row?.scrollIntoView({ block: 'nearest' }); else { restSheet(root); toTop(); }
   if (homeMap) {
     homeMap.insets(mapInsets(), false);
     homeMap.select(iso ? keyOf(iso) : '', !!iso);
@@ -1723,7 +1729,7 @@ const SCENARIO_FOCUS: Record<string, [number, number, number]> = {
   iran_strikes: [48, 29, 3.4], india_pakistan: [74, 28, 3], korea: [128, 37, 3.2],
   russia_nato_war: [22, 56, 2.6], moldova_transnistria: [29, 47, 5], belarus_front: [27, 53, 4],
   serbia_kosovo: [21, 43, 6], venezuela_guyana: [-61, 6, 4], turkey_greece: [27, 38, 4.5],
-  sahel_coups: [5, 15, 3], us_guarantee: [10, 50, 1.6],
+  sahel_coups: [5, 15, 3], us_guarantee: [-42, 47, 2.2],
   armenia_azerbaijan: [46, 40, 6], israel_hezbollah: [35.5, 33, 7], hormuz_reopening: [54, 26, 4],
   georgia_crisis: [43.5, 42, 6], iraq_strikes: [44, 33, 4.5],
 };
@@ -1740,13 +1746,13 @@ function drawExtraMaps() {
   const scenario = shownScenarios(scenariosData).find((s) => s.key === currentScenario) ?? shownScenarios(scenariosData)[0];
   if (scenarioMap && scenario) {
     const roles = new Map(scenario.affected.map((a) => [a.iso3, a.role]));
-    const rank = { party: 4, frontline: 3, ally: 2, economic: 1 };
+    const rank = { party: 5, frontline: 3, ally: 2, economic: 1 };
     pageMaps.push(drawMap(scenarioMap, {
       classOf: (key) => { const role = roles.get(isoAt(key)); return role ? roleClass(role) : ''; },
       tipOf: (key, name) => { const role = roles.get(isoAt(key)); return place(key, name) + (role ? `<span>${escape(vt(lang).role[role])}</span>` : ''); },
       nameOf: (key) => (roles.has(isoAt(key)) ? mapName(isoAt(key)) : ''),
       rankOf: (key) => { const role = roles.get(isoAt(key)); return role ? rank[role] : 0; },
-      select, focus: SCENARIO_FOCUS[scenario.key], wheel: 'ctrl', memory: `scenario-${scenario.key}`,
+      sparse: true, select, focus: SCENARIO_FOCUS[scenario.key], wheel: 'ctrl', memory: `scenario-${scenario.key}`,
     }));
   }
   const signalsMap = root.querySelector<HTMLElement>('#signals-map');
@@ -1949,7 +1955,7 @@ window.addEventListener('hashchange', (event) => {
   applyRoute();
   if (assistantRoute(event.oldURL)) { render(); openAssistant(); return; }
   if (currentPage() === 'overview' && root.querySelector('main.ws')) { syncHome(); return; }
-  render(); window.scrollTo(0, 0);
+  render(); toTop();
   if (currentPage() === 'overview' && openIso()) syncHome(); else root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
 });
 

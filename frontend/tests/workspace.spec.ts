@@ -110,6 +110,19 @@ test('the map holds every country; a missing level is hatched and said in words;
   await expect(page.locator('.ws-dock')).toContainText('не ноль, а пробел');
 });
 
+test('names on the map: with the level, and still there when most of the country is out of sight', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview/UKR');
+  await expect(panel(page).locator('h2')).toHaveText('Украина');
+  // Close to Ukraine the middle of Russia is far beyond the edge; its name moves into the part in view.
+  for (const name of ['Украина4', 'Россия3', 'Германия1']) await expect(page.locator('#map .labels')).toContainText(name);
+  await expect(page.locator('.ws-dock')).toContainText('Цифра после названия страны — её уровень');
+  // A scenario map always names the parties.
+  await page.goto('/#scenarios/russia_nato');
+  await expect(page.locator('#scenario-map .labels')).toContainText('Россия');
+});
+
 test('the scale filters the list and the map together', async ({ page }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -198,4 +211,20 @@ test('dark is the main theme whatever the system says; a chosen theme is kept', 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('a page opens from its top even while the last one is still scrolling', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#country/UKR');
+  for (const wait of [0, 120, 250]) {
+    await page.locator('.section-nav [data-jump="country-migration"]').click();
+    await page.waitForTimeout(wait);
+    await page.evaluate(() => { location.hash = '#overview'; });
+    await expect(page.locator('main.ws')).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => Math.round(window.scrollY)), `left after ${wait} ms`).toBe(0);
+    await page.goBack();
+    await expect(page.locator('.section-nav')).toBeVisible();
+  }
 });

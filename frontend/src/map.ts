@@ -27,9 +27,11 @@ export interface MapOptions {
   classOf: (key: string) => string;
   /** Tooltip content, already escaped HTML. */
   tipOf: (key: string, name: string) => string;
-  /** Name written on the map and its priority (higher first); no name when empty. */
+  /** Name written on the map and its priority (higher first, 5: the map is about this country); no name when empty. */
   nameOf?: (key: string, name: string) => string;
   rankOf?: (key: string) => number;
+  /** Few countries have names here (a scenario): they are written as early as there is room. */
+  sparse?: boolean;
   /** Small figure after the name, e.g. the danger level: colour is never the only sign. */
   figureOf?: (key: string) => string;
   select: (key: string) => void;
@@ -69,6 +71,7 @@ interface Item {
   cx: number; cy: number; w: number; h: number; left: number; top: number;
   /** Where the name goes and how long the line inside the borders is there. */
   ax: number; ay: number; span: number;
+  ring?: Ring;
 }
 
 const views = new Map<string, { k: number; lon: number; lat: number }>();
@@ -111,7 +114,7 @@ function flight(a: [number, number, number], b: [number, number, number]) {
 const projection = geoEqualEarth().rotate([-11, 0]);
 type Ring = [number, number][];
 interface Measure { cx: number; cy: number; left: number; top: number; w: number; h: number; area: number; ax: number; ay: number; span: number }
-interface Drawn { key: string; name: string; d: string; at: Measure }
+interface Drawn { key: string; name: string; d: string; at: Measure; /** outline of the main part */ ring?: Ring }
 let world1000: { edges: [number, number, number, number]; shapes: Drawn[]; dots: Drawn[] } | undefined;
 
 /** Twice the area of a ring and its centre. */
@@ -123,8 +126,10 @@ function centre(ring: Ring) {
   }
   return { area: Math.abs(twice) / 2, x: x / (3 * twice || 1), y: y / (3 * twice || 1) };
 }
-/** Room for a name: the longest horizontal strip inside the outline, as near the middle as possible. */
-function nameLine(ring: Ring, cy: number, h: number) {
+/** Horizontal strips inside an outline where a name can stand between the heights `from` and `to`; the best
+ * first: long enough and near the middle. */
+function strips(ring: Ring, from: number, to: number, half: number, enough: number, lo = -Infinity, hi = Infinity) {
+  type Cut = [number, number];
   const cuts = (y: number) => {
     const xs: number[] = [];
     for (let i = 1; i < ring.length; i += 1) {
@@ -132,25 +137,23 @@ function nameLine(ring: Ring, cy: number, h: number) {
       if ((y1 > y) !== (y2 > y)) xs.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
     }
     xs.sort((a, b) => a - b);
-    return xs.flatMap((x, i) => (i % 2 ? [] : [[x, xs[i + 1] ?? x] as [number, number]]));
+    return xs.flatMap((x, i): Cut[] => (i % 2 ? [] : [[x, xs[i + 1] ?? x]]));
   };
-  let best = { ax: 0, ay: cy, span: 0 }, score = -1;
-  const half = Math.min(5, h * 0.2); // half of the text height
+  // Only the part that is inside at the top and at the bottom of the letters counts.
+  const clip = (row: Cut[], [p, q]: Cut) => row.map(([c, d]): Cut => [Math.max(p, c), Math.min(q, d)]).sort((m, n) => (n[1] - n[0]) - (m[1] - m[0]))[0] ?? [p, p];
+  const found: { ax: number; ay: number; span: number; score: number }[] = [];
   for (let step = -4; step <= 4; step += 1) {
-    const y = cy + (step / 4) * h * 0.3;
+    const y = (from + to) / 2 + (step / 8) * (to - from);
     const above = cuts(y - half), below = cuts(y + half);
     for (const [a, b] of cuts(y)) {
-      // Only the part that is inside at the top and at the bottom of the letters counts.
-      const clip = (row: [number, number][], [p, q]: [number, number]) => row.map(([c, d]) => [Math.max(p, c), Math.min(q, d)] as [number, number]).sort((m, n) => (n[1] - n[0]) - (m[1] - m[0]))[0] ?? [p, p];
-      const [p, q] = clip(below, clip(above, [a, b]));
-      const span = q - p, value = Math.min(span, 105) * (1 - 0.1 * Math.abs(step));
-      if (value > score) { score = value; best = { ax: (p + q) / 2, ay: y, span }; }
+      const [p, q] = clip(below, clip(above, [Math.max(a, lo), Math.min(b, hi)]));
+      if (q > p) found.push({ ax: (p + q) / 2, ay: y, span: q - p, score: Math.min(q - p, enough) * (1 - 0.1 * Math.abs(step)) });
     }
   }
-  return best;
+  return found.sort((a, b) => b.score - a.score);
 }
 /** Middle, size and place for the name, by the main island or mainland: far-off territories are ignored. */
-function measure(shape: Shape): Measure {
+function measure(shape: Shape): { at: Measure; ring: Ring } {
   const parts = (shape.geometry.type === 'MultiPolygon' ? shape.geometry.coordinates : [(shape.geometry as { coordinates: Position[][] }).coordinates]) as Position[][][];
   let ring: Ring = [], main = { area: -1, x: 0, y: 0 };
   for (const part of parts) {
@@ -160,14 +163,15 @@ function measure(shape: Shape): Measure {
   }
   const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
   const left = Math.min(...xs), top = Math.min(...ys), h = Math.max(...ys) - top;
-  return { cx: main.x, cy: main.y, left, top, w: Math.max(...xs) - left, h, area: main.area, ...nameLine(ring, main.y, h) };
+  const { ax, ay, span } = strips(ring, main.y - h * 0.3, main.y + h * 0.3, Math.min(5, h * 0.2), 105)[0] ?? { ax: main.x, ay: main.y, span: 0 };
+  return { ring, at: { cx: main.x, cy: main.y, left, top, w: Math.max(...xs) - left, h, area: main.area, ax, ay, span } };
 }
 function theWorld() {
   if (world1000) return world1000;
   projection.fitExtent([[0, 0], [1000, 1000]], EDGES as never);
   const path = geoPath(projection);
   const [[x0, y0], [x1, y1]] = path.bounds(EDGES as never);
-  const shapes = land.map((country): Drawn => ({ key: shapeKey(country), name: country.properties.name, d: path(country) ?? '', at: measure(country) }));
+  const shapes = land.map((country): Drawn => ({ key: shapeKey(country), name: country.properties.name, d: path(country) ?? '', ...measure(country) }));
   const known = new Set(shapes.map((x) => x.key));
   const dots = SMALL_STATES.filter(([key]) => !known.has(key)).map(([key, name, lon, lat]): Drawn => {
     const [x, y] = projection([lon, lat])!;
@@ -203,10 +207,10 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   let selected = options.selected ?? '';
   let shown: Set<string> | null = null;
   let frame = 0;
-  let labelNodes: { node: SVGTextElement; item: Item; dx: number }[] = [];
+  let labelNodes: { node: SVGTextElement; item: Item; dx: number; dy: number }[] = [];
 
   const items = new Map<string, Item>();
-  const add = ({ key, name, at }: Drawn, node: SVGElement, dot: boolean) => { node.dataset.country = key; items.set(key, { key, name, node, dot, ...at }); };
+  const add = ({ key, name, at, ring }: Drawn, node: SVGElement, dot: boolean) => { node.dataset.country = key; items.set(key, { key, name, node, dot, ring, ...at }); };
   for (const shape of all.shapes) {
     const node = make('path', 'country', lands);
     node.setAttribute('d', shape.d);
@@ -250,7 +254,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     // Dots grow with the map, so they do not crowd Europe on a phone.
     const size = Math.min(1.15, Math.max(0.52, (view.k * width) / 1500));
     for (const item of items.values()) if (item.dot) item.node.setAttribute('transform', `translate(${(item.cx * view.k + view.x).toFixed(1)} ${(item.cy * view.k + view.y).toFixed(1)}) scale(${size.toFixed(2)})`);
-    for (const l of labelNodes) l.node.setAttribute('transform', `translate(${(l.item.ax * view.k + view.x + l.dx).toFixed(1)} ${(l.item.ay * view.k + view.y).toFixed(1)})`);
+    for (const l of labelNodes) l.node.setAttribute('transform', `translate(${(l.item.ax * view.k + view.x + l.dx).toFixed(1)} ${(l.item.ay * view.k + view.y + l.dy).toFixed(1)})`);
   }
   function remember() {
     const f = free();
@@ -299,20 +303,21 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     if (!options.nameOf || !width) return;
     const f = free();
     const family = getComputedStyle(svg).fontFamily;
-    const taken: [number, number, number, number][] = [];
+    type Box = [number, number, number, number];
+    const taken: Box[] = [];
     for (const item of items.values()) if (item.dot) { const x = item.cx * view.k + view.x, y = item.cy * view.k + view.y; taken.push([x - 4, y - 4, x + 4, y + 4]); }
     const own = svg.getBoundingClientRect();
     for (const el of options.avoid?.() ?? container.querySelectorAll('.map-controls')) { const r = el.getBoundingClientRect(); if (r.width) taken.push([r.left - own.left, r.top - own.top, r.right - own.left, r.bottom - own.top]); }
+    // The countries the map is about go first, the smallest of them before the others: Armenia has one place for
+    // its name, Azerbaijan can move onto the Caspian.
+    const weight = (rank: number, area: number) => (rank >= 5 ? 1e9 - area : rank * 260 + area);
     const order = [...items.values()].map((item) => ({ item, rank: options.rankOf?.(item.key) ?? 0 }))
-      .sort((a, b) => Number(b.item.key === selected) - Number(a.item.key === selected) || (b.rank * 260 + b.item.area) - (a.rank * 260 + a.item.area));
+      .sort((a, b) => Number(b.item.key === selected) - Number(a.item.key === selected) || weight(b.rank, b.item.area) - weight(a.rank, a.item.area));
     for (const { item, rank } of order) {
       const isSelected = item.key === selected;
       if (shown && !shown.has(item.key) && !isSelected) continue;
       const name = options.nameOf(item.key, item.name);
       if (!name) continue;
-      let x = item.ax * view.k + view.x;
-      const y = item.ay * view.k + view.y;
-      if (y < 0 || y > height - inset.bottom + 6) continue;
       const w = item.w * view.k, h = item.h * view.k;
       const size = isSelected || w > 210 ? 16 : w > 110 ? 14.5 : 14;
       const figure = options.figureOf?.(item.key) ?? '';
@@ -320,23 +325,43 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       const font = `600 ${size}px ${family}`;
       const longest = Math.max(...text.map((l, i) => textWidth(l + (figure && i === text.length - 1 ? ' ' + figure : ''), font)));
       const tall = text.length * size * 1.08;
+      const ax = item.ax * view.k + view.x, ay = item.ay * view.k + view.y;
+      let spot: { x: number; y: number; box: Box; inside: boolean } | undefined;
+      const place = (x: number, y: number, within: boolean) => {
+        if (spot) return;
+        const box: Box = [x - longest / 2 - 3, y - tall / 2 - 1, x + longest / 2 + 3, y + tall / 2 + 1];
+        // Cut by the edge, under the panel or under the scale.
+        if (box[1] < 2 || box[0] < Math.min(f.x0, 6) - 4 || box[2] > Math.max(f.x1, width - inset.right) + 4 || box[3] > height - inset.bottom + 10) return;
+        if (!isSelected && taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) return;
+        spot = { x, y, box, inside: within };
+      };
+      // 1. The usual place. Outside its borders a name is written only for the most dangerous; for the others when close enough.
       const inside = !item.dot && longest * 0.95 < item.span * view.k * (text.length > 1 ? 0.92 : 1) && tall < h * 0.72;
-      // Outside its borders a name is written only for the most dangerous; for the others when close enough.
       const world = view.k * width;
-      const few = !!shown && shown.size <= 60; // a filtered map: every country left on it is named
-      const always = (rank >= 4 || few) && world > 900 && (width > 600 || few || (!item.dot && longest < w * 0.95));
-      if (!inside && !isSelected && !always && !(item.dot ? world > 5200 : w * 2.2 > longest && world > (rank >= 3 ? 1800 : 3600))) continue;
+      const few = shown ? shown.size <= 60 : !!options.sparse && rank >= 2; // every country left on a filtered map is named
+      const always = isSelected || rank >= 5 || ((rank >= 4 || few) && world > 900 && (width > 600 || few || (!item.dot && longest < w * 0.95)));
       if (inside) {
         const room = Math.max(0, (item.span * view.k - longest) / 2 - 6);
-        x = Math.min(x + room, Math.max(x - room, Math.max(f.x0 - 8 + longest / 2, Math.min(f.x1 + 8 - longest / 2, x))));
+        place(Math.min(ax + room, Math.max(ax - room, Math.max(f.x0 - 8 + longest / 2, Math.min(f.x1 + 8 - longest / 2, ax)))), ay, true);
+      } else if (always || (item.dot ? world > 5200 : w * 2.2 > longest && world > (rank >= 3 ? 1800 : 3600))) place(ax + (item.dot ? longest / 2 + 8 : 0), ay, false);
+      // 2. That place is taken or out of sight (Russia on a map of Europe): another one inside the part in view.
+      if (!spot && item.ring && w > longest && h > tall * 1.4) {
+        const scale = base.s * view.k, left = base.x * view.k + view.x, top = base.y * view.k + view.y;
+        const from = Math.max(item.top * view.k + view.y, f.y0 - 6, 2) + tall / 2, to = Math.min((item.top + item.h) * view.k + view.y, f.y1 + 6, height) - tall / 2;
+        if (to > from) {
+          for (const row of strips(item.ring, (from - top) / scale, (to - top) / scale, tall / 2 / scale, (longest + 30) / scale, (Math.max(f.x0 - 10, 6) - left) / scale, (Math.min(f.x1 + 10, width - inset.right - 6) - left) / scale)) {
+            if (row.span * scale > longest + 6) place(row.ax * scale + left, row.ay * scale + top, true);
+          }
+        }
       }
-      const dx = (item.dot ? longest / 2 + 8 : 0) + x - (item.ax * view.k + view.x);
-      x = item.ax * view.k + view.x;
-      const rect: [number, number, number, number] = [x + dx - longest / 2 - 3, y - tall / 2 - 1, x + dx + longest / 2 + 3, y + tall / 2 + 1];
-      if (!isSelected && taken.some((t) => rect[0] < t[2] && rect[2] > t[0] && rect[1] < t[3] && rect[3] > t[1])) continue;
-      if (rect[1] < 2 || rect[0] < Math.min(f.x0, 6) - 4 || rect[2] > Math.max(f.x1, width - inset.right) + 4 || rect[3] > height - inset.bottom + 10) continue; // cut by the edge, under the panel or the scale
-      taken.push(rect);
-      const node = make('text', `label ${inside ? 'in' : 'out'} ${item.node.getAttribute('class')?.replace(/\b(country|country-dot|selected|changed|hover)\b/g, '').trim() ?? ''}`, labels);
+      // 3. A small country the map is about (Israel, Armenia, Taiwan): its name stands beside it.
+      if (!spot && rank >= 5) {
+        const cx = item.cx * view.k + view.x, cy = item.cy * view.k + view.y;
+        for (const [side, up] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) place(cx + side * (w / 2 + longest / 2 + 6), cy + up * (h / 2 + tall / 2 + 4), false);
+      }
+      if (!spot) continue;
+      taken.push(spot.box);
+      const node = make('text', `label ${spot.inside ? 'in' : 'out'} ${item.node.getAttribute('class')?.replace(/\b(country|country-dot|selected|changed|hover)\b/g, '').trim() ?? ''}`, labels);
       node.style.fontSize = `${size}px`;
       text.forEach((line, i) => {
         const span = make('tspan', '', node);
@@ -345,7 +370,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
         span.textContent = line;
         if (figure && i === text.length - 1) { const n = make('tspan', 'fig', node); n.setAttribute('dx', '3'); n.textContent = figure; }
       });
-      labelNodes.push({ node, item, dx });
+      labelNodes.push({ node, item, dx: spot.x - ax, dy: spot.y - ay });
     }
     paint();
   }

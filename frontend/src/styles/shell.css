@@ -25,7 +25,8 @@ kbd { padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 2px; 
 .theme-switch svg, .anim-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .anim-toggle { border-top: 1px solid var(--line); border-radius: 0 0 2px 2px; } .anim-toggle:disabled { opacity: .6; cursor: default; }
 @media (max-width: 1360px) { .find { width: 172px; } .find .find-long { display: none; } .find .find-short { display: block; } .topbar { gap: 14px; } .main-nav > a, .main-nav .nav-more > summary { padding: 0 9px; } }
-@media (max-width: 1180px) { .find { width: 36px; padding: 0; justify-content: center; border-color: transparent; background: transparent; } .find span, .find kbd { display: none; } .topbar-meta, html[lang="en"] .topbar-meta { padding-right: 44px; } }
+@media (max-width: 1180px) { .find { width: 36px; padding: 0; justify-content: center; border-color: transparent; background: transparent; } .find :is(.find-long, .find-short, kbd) { display: none; } .topbar-meta, html[lang="en"] .topbar-meta { padding-right: 44px; } .main-nav .nav-more-panel { left: auto; right: 0; } }
+@media (max-width: 980px) { .topbar { gap: 8px; } .main-nav > a, .main-nav .nav-more > summary { padding: 0 7px; } }
 
 /* Bar under the thumb and the menu sheet (phones and narrow tablets) */
 .tabbar { display: none; }

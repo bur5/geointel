@@ -54,7 +54,7 @@ html[data-page="overview"] body { overflow: hidden; }
 .picker-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 12; width: min(640px, calc(100vw - 32px)); max-height: min(70vh, 620px); overflow-y: auto; padding: 14px 16px; border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; align-items: start; }
 .picker-group p { color: var(--muted); font-size: 15px; margin-bottom: 2px; } .picker-items { display: grid; } .picker-items button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 10px; margin: 0 -10px; border: 0; border-radius: 2px; background: none; text-align: left; } .picker-items button:hover:not(:disabled) { background: var(--hover); } .picker-items button[aria-current] { background: var(--raised); font-weight: 600; box-shadow: inset 3px 0 0 var(--ink); } .picker-items button:disabled { color: var(--muted); cursor: default; } .picker-items small { color: var(--muted); font-weight: 400; font-size: 14.5px; }
 .ws-tools .segmented { min-height: 36px; }
-.ws-dock { container: dock / inline-size; align-self: end; z-index: 2; position: relative; padding: 34px 20px 14px; background: linear-gradient(to top, var(--sea) calc(100% - 40px), transparent); color: var(--sea-ink); pointer-events: none; display: grid; gap: 8px; } .ws-dock > * { pointer-events: auto; }
+.ws-dock { container: dock / inline-size; align-self: end; z-index: 2; position: relative; padding: 34px 20px 14px; background: linear-gradient(to top, var(--sea) calc(100% - 40px), transparent); color: var(--sea-ink); pointer-events: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .ws-dock > * { pointer-events: auto; }
 .ticks { display: flex; align-items: flex-end; gap: 1px; height: 30px; }
 .ticks i { flex: 1 1 0; min-width: 1px; height: calc(var(--h, .4) * 100%); background: var(--land); cursor: pointer; position: relative; }
 .ticks i:is(.d-1, .v-low, .minimal) { background: var(--d1); } .ticks i:is(.d-2, .v-elevated, .low) { background: var(--d2); } .ticks i:is(.d-3, .v-high, .elevated) { background: var(--d3); } .ticks i:is(.d-4, .v-critical, .high, .active) { background: var(--d4); } .ticks i.critical { background: var(--r-critical); }
@@ -73,7 +73,7 @@ html[data-page="overview"] body { overflow: hidden; }
 .tick-tip { top: auto; color: var(--ink); }
 @container dock (max-width: 980px) { .ticks { gap: 0; } }
 @container dock (min-width: 480px) and (max-width: 880px) {
-  .danger-legend { flex-wrap: wrap; gap: 7px 14px; } .danger-legend .lg-rest { flex: 1 1 100%; gap: 22px; } .lg-extra { display: flex; align-items: center; gap: 7px; padding: 0; border: 0; } .lg-extra i { width: 15px; height: 15px; margin: 0; }
+  .danger-legend { flex-wrap: wrap; gap: 7px 14px; } .danger-legend .lg-rest { flex: 1 1 100%; flex-wrap: wrap; gap: 4px 22px; } .lg-extra { display: flex; align-items: center; gap: 7px; padding: 0; border: 0; } .lg-extra i { width: 15px; height: 15px; margin: 0; }
 }
 @container dock (min-width: 480px) and (max-width: 660px) { .danger-legend .lg-levels { align-items: start; gap: 8px; } .lg-levels > li { min-width: 92px; } .lg-levels .lg-name { white-space: normal; } }
 
@@ -98,7 +98,7 @@ html[data-page="overview"] body { overflow: hidden; }
 .group-any { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border: solid var(--line); border-width: 1px 0; color: var(--ink-2); } .group-any strong { color: var(--ink); font-size: 26px; font-weight: 600; }
 .panel-actions { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel); } .panel-actions .button:first-child { flex: 1; } .ask-short { width: 44px; padding: 0; }
 /* A narrow window: the country takes the place of the list instead of squeezing the map from both sides. */
-@media (min-width: 901px) and (max-width: 1180px) {
+@media (min-width: 901px) and (max-width: 1260px) {
   .picker-panel { grid-template-columns: 1fr; width: 300px; }
   .ws-panel[data-open="country"] { grid-area: 1 / 1 / 3 / 2; justify-self: stretch; width: auto; border: 0; border-right: 1px solid var(--line); box-shadow: none; transition: none; } .ws-panel[data-open=""] { transition: none; }
   .ws[data-panel="country"]:not([data-panel=""]) .ws-tools { margin-right: 16px; } .ws[data-panel="country"]:not([data-panel=""]) .ws-dock { margin-right: 0; }
