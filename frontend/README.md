@@ -29,4 +29,19 @@ npx playwright install chromium
 npm test   # serves the dev server with a fixture snapshot
 ```
 
+## Map and charts
+
+`src/map/` (world map, small map of one country) and `src/charts/` (probability scale, level history,
+comparison, before → after, reliability, escalation paths) do not know the design. They take colours
+from its CSS variables; the short list of names is at the top of `src/charts/charts.css` and
+`src/map/map.css`, and a design overrides any of them in its own `:root`. A page calls
+`drawMap` (`src/map.ts`) with a colour class, a text and facts for every country.
+
+- `tests/colors.spec.ts` checks the risk colours the page really uses: neighbouring steps, three
+  kinds of colour blindness, borders, print. Run it after any change of the palette.
+- `node scripts/build-map.mjs` rebuilds the geometry (only when `world-atlas` or the list of
+  disputed territories changes).
+- `node scripts/level-history.mjs` makes the data for the level line on a country page. The
+  publishing workflow does not run it yet, so the line is hidden on the live site.
+
 Boundaries: Natural Earth via World Atlas.
