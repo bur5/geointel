@@ -1079,7 +1079,7 @@ function historyCard(d: DangerInfo) {
   if (!d.history) return '';
   const ru = lang === 'ru', title = ru ? 'Как менялся уровень' : 'How the level has moved';
   const chart = levelHistory(d.history, { label: title, day: (iso) => dayText(iso, lang).replace(/ \d{4}.*$/, ''), none: ru ? 'нет данных' : 'no data',
-    level: (n) => `${hl().levelWord} ${n} — ${dangerName(n, lang).toLowerCase()}`, version: (v) => (ru ? `новая версия модели ${v}: скачок в этот день может быть от методики` : `new model version ${v}: a jump on this day may come from the method`) });
+    level: (n) => `${ru ? 'уровень' : 'level'} ${n} — ${dangerName(n, lang).toLowerCase()}`, version: (v) => (ru ? `новая версия модели ${v}: скачок в этот день может быть от методики` : `new model version ${v}: a jump on this day may come from the method`) });
   return chart && `<div class="card gi-history-card"><div><h2>${title}</h2>${d.history.versions?.length ? `<p class="muted-text small gi-version-key">${ru ? 'новая версия модели' : 'new model version'}</p>` : ''}</div>${chart}</div>`;
 }
 
