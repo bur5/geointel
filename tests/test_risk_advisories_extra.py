@@ -174,6 +174,8 @@ def _page(text: str, days_ago: float) -> dict:
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     monkeypatch.setenv("GEOINTEL_LAST_GOOD_DIR", str(tmp_path))
+    monkeypatch.setattr(fetch, "GERMAN_PAUSE_SECONDS", 0)
+    monkeypatch.setattr(fetch, "GERMAN_REST_SECONDS", 0)
 
     def run(listing: dict, pages: dict) -> tuple[dict, list[str], str]:
         fake = _Germany(listing, pages)
@@ -229,11 +231,21 @@ def test_an_old_copy_of_a_page_or_an_empty_page_is_not_todays_text(server):
     assert _level(out, "BHR") is None and _level(out, "SWE") is None
 
 
-def test_loading_stops_when_the_server_is_down(server):
+def test_loading_stops_when_the_server_is_down_also_after_a_rest(server):
     codes = [c for c in universe() if c.iso3 != "DEU"][:20]
     down = {f"k{i}": _entry(c.iso3, c.iso3) for i, c in enumerate(codes)}
     _, asked, _ = server(_listing(**down), {})
-    assert len(asked) == fetch.GERMAN_MAX_FAILURES_IN_ROW
+    assert len(asked) == 2 * fetch.GERMAN_MAX_FAILURES_IN_ROW
+
+
+def test_texts_loaded_before_a_failure_are_kept_and_the_rest_comes_with_the_next_run(server):
+    codes = [c for c in universe() if c.iso3 != "DEU"][:14]
+    listing = _listing(**{f"k{i}": _entry(c.iso3, c.iso3, 30 + i) for i, c in enumerate(codes)})
+    pages = {str(i): _page("Die Lage ist ruhig.", 30 + i) for i in range(len(codes))}
+    out, _, version = server(listing, {k: v for k, v in pages.items() if int(k) < 3})
+    assert len(out["texts"]) == 3 and "11 still to load" in version
+    out, asked, version = server(listing, pages)
+    assert len(asked) == 11 and "14 texts (11 new, 0 failed, 0 still to load)" in version
 
 
 def test_an_empty_answer_instead_of_the_list_is_a_failure(server):

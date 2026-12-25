@@ -380,21 +380,29 @@ def _gvp(client: httpx.Client, _year: int) -> tuple[bytes, str, str]:
 GERMAN_TEXTS_SECONDS = 330  # from the start of the job, below its 420 s limit
 GERMAN_TEXT_TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 GERMAN_MAX_FAILURES_IN_ROW = 5
+GERMAN_PAUSE_SECONDS = 0.2  # between pages: about 180 of them on the first run
+GERMAN_REST_SECONDS = 30.0  # once, after several failures in a row (the server may limit us)
 
 
 def _german_texts(
     client: httpx.Client, listing: dict, earlier: dict, now: datetime, deadline: float
 ) -> tuple[dict, str]:
     """Texts of Germany's country pages and a note for the log. Only pages whose date changed in
-    the list are downloaded: all of them on the first run, a few a day later."""
+    the list are downloaded: all of them on the first run, a few a day later. What is left is
+    loaded by the next run; until then a country without a flag has no German level."""
     from geointel.risk.sources import advisories_extra as ax
 
     texts = dict(earlier)
     todo = ax.german_texts_to_read(listing, texts)
     new = failed = in_row = 0
+    rested = False
     for key, modified in todo:
+        if in_row >= GERMAN_MAX_FAILURES_IN_ROW and not rested:
+            time.sleep(GERMAN_REST_SECONDS)
+            rested, in_row = True, 0
         if time.monotonic() > deadline or in_row >= GERMAN_MAX_FAILURES_IN_ROW:
             break
+        time.sleep(GERMAN_PAUSE_SECONDS)
         try:
             url = ax.german_text_url(key, modified)
             answer = _get(client, url, retries=1, timeout=GERMAN_TEXT_TIMEOUT).json()
