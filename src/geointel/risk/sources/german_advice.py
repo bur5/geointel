@@ -115,13 +115,20 @@ _STATE = (
     r"(?:(?:republik|königreich|staat|sultanat|emirat|volksrepublik|bundesrepublik|"
     r"(?:islamische|arabische|kooperative)[nr]?\s+republik)\s+)?"
 )
-# "die übrigen Landesteile": together with the advice about the named parts, the whole country.
-_REST = re.compile(
+# "die übrigen Landesteile", "alle nicht genannten Gebiete Nigerias": together with the advice
+# about the named parts, the whole country. Areas other than "Landesteile" count only when the
+# country itself is named after them: "das übrige Grenzgebiet zu Ruanda" and "die übrigen Zonen
+# Oromias" are parts.
+_BEYOND = (
     rf"^\W*{_TO}\s+(?:(?:alle|sämtliche|die|das|den)\s+)*"
-    r"(?:(?:übrige|andere|restliche|sonstige)[nrs]?\s+(?:landesteile\w*|teile\w*\s+des\s+landes|"
-    r"land\b)|rest\s+des\s+landes\b)",
+    r"(?:(?:übrige|andere|restliche|sonstige)[nrs]?|(?:\w+\s+und\s+)?nicht\s+genannten?)\s+"
+)
+_AREAS = r"(?:landesteile\w*|teile\w*|gebiete\w*|regionen|provinzen|bundesstaaten)"
+_REST = re.compile(
+    rf"{_BEYOND}(?:landesteile\w*|land\b)|^\W*{_TO}\s+den\s+rest\s+des\s+landes\b",
     re.I,
 )
+_EXCEPT = re.compile(r"\b(?:mit\s+ausnahme|ausgenommen|außer)\b", re.I)
 _ALL_OF_IT = re.compile(
     rf"^\W*{_TO}\s+(?:(?:das|dem)\s+(?:(?:gesamte|ganze)[ns]?\s+)?"
     r"(?:land|landesgebiet|staatsgebiet)\b|(?:alle|sämtliche)\s+landesteile\w*)",
@@ -159,7 +166,7 @@ _OTHER_NAMES = {
 
 @dataclass(frozen=True)
 class Advice:
-    scope: str  # WHOLE, REST or PART
+    scope: str  # WHOLE, REST (the country beyond or except some areas) or PART
     kind: str  # AGAINST or WARNING
     sentence: str
 
@@ -178,31 +185,51 @@ def names(iso3: str, listed: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(x for x in (*found, *_OTHER_NAMES.get(iso3, ())) if x))
 
 
-@lru_cache(maxsize=512)
-def _whole_country(labels: tuple[str, ...]) -> re.Pattern[str]:
-    """The travel goes to the country itself: "nach Kuba", "in die Vereinigten Arabischen
-    Emirate". German endings of every word are allowed for."""
+def _any_name(labels: tuple[str, ...]) -> str:
+    """The country under any of its names; German endings of every word are allowed for."""
 
     def flexible(name: str) -> str:
         words = [re.escape(w).replace(r"\-", r"[-\s]?") for w in name.replace("St.", "St").split()]
         return r"\.?\s+".join(rf"{w}(?:n|r|s|en|es)?" for w in words)
 
     either = "|".join(flexible(x) for x in sorted(labels, key=len, reverse=True))
+    return rf"{_STATE}(?:{either})(?![\w-])"
+
+
+@lru_cache(maxsize=512)
+def _whole_country(labels: tuple[str, ...]) -> re.Pattern[str]:
+    """The travel goes to the country itself: "nach Kuba", "in die Vereinigten Arabischen
+    Emirate"."""
     return re.compile(
         rf"^\W*(?:und\s+(?:\w+\s+){{0,3}}aufenthalten\s+)?{_TO}\s+{_ARTICLE}"
-        rf"(?:(?:gesamte|ganze)[nrs]?\s+)?{_STATE}(?:{either})(?![\w-])(?P<after>.*)$",
+        rf"(?:(?:gesamte|ganze)[nrs]?\s+)?{_any_name(labels)}(?P<after>.*)$",
         re.I,
     )
 
 
-def _scope(place: str, own: tuple[str, ...], others: Iterable[tuple[str, ...]]) -> str | None:
+@lru_cache(maxsize=512)
+def _rest_of_country(labels: tuple[str, ...]) -> re.Pattern[str]:
+    """The travel goes to what is left of it: "alle übrigen Gebiete Äthiopiens"."""
+    return re.compile(
+        rf"{_BEYOND}{_AREAS}(?:\s+und\s+{_AREAS})?\s+"
+        rf"(?:des\s+landes\b|(?:(?:der|des|von)\s+)?{_any_name(labels)})",
+        re.I,
+    )
+
+
+def _scope(
+    place: str, tail: str, own: tuple[str, ...], others: Iterable[tuple[str, ...]]
+) -> str | None:
     """Which part of the country the advice covers; None when it names no place or another
-    country."""
+    country. ``place`` stands before the verb, ``tail`` after it: "nach X wird mit Ausnahme
+    von Y abgeraten"."""
     if found := _whole_country(own).match(place):
-        return PART if _ONLY_THERE.match(found.group("after")) else WHOLE
+        if _ONLY_THERE.match(found.group("after")):
+            return PART
+        return REST if _EXCEPT.search(found.group("after") + " " + tail) else WHOLE
     if _ALL_OF_IT.match(place):
-        return WHOLE
-    if _REST.match(place):
+        return REST if _EXCEPT.search(place + " " + tail) else WHOLE
+    if _REST.match(place) or _rest_of_country(own).match(place):
         return REST
     if _MANNER.match(place) or not _PLACE.match(place):
         return None
@@ -230,7 +257,7 @@ def advice(text: str, own: tuple[str, ...], others: Iterable[tuple[str, ...]] = 
                     continue
                 if _SOME_PEOPLE.search(tail) or (not auxiliary and _SOME_PEOPLE.search(before)):
                     continue
-                if scope := _scope(place, own, others):
+                if scope := _scope(place, tail, own, others):
                     kind = WARNING if groups.get("warning") is not None else AGAINST
                     result.append(Advice(scope, kind, sentence))
     return list(dict.fromkeys(result))
