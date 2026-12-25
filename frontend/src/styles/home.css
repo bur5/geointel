@@ -33,7 +33,7 @@
 .atlas { grid-column: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0 clamp(20px, 2vw, 40px) 0 var(--gut); background: var(--tint); }
 .atlas-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 36px; min-height: 60px; padding-top: 8px; }
 .atlas-stage { display: grid; grid-template-columns: minmax(0, 1fr); }
-.atlas .map-stage { grid-area: 1 / 1; margin: -14px 0 0 calc(-1 * var(--gut)); }
+.atlas .map-stage { grid-area: 1 / 1; margin: -14px 0 0 calc(-1 * var(--gut)); background: none; }
 .atlas .legend { padding-block: 12px; }
 .atlas-notes { display: grid; align-content: start; gap: 5px; padding: 14px 0 32px; }
 .atlas-notes p { max-width: 104ch; font-size: .9375rem; color: var(--muted); }
@@ -72,7 +72,7 @@
 
 /* The key of the map: a small financial table over the empty South Pacific, its notes below the map */
 .levels { display: contents; }
-.levels table { grid-area: 1 / 1; align-self: end; justify-self: start; z-index: 1; width: clamp(214px, 15.1vw, 290px); margin-bottom: 4px; border-collapse: collapse; font-size: .9375rem; }
+.levels table { grid-area: 1 / 1; align-self: end; justify-self: start; z-index: 1; width: clamp(190px, 13.2vw, 255px); margin-bottom: 4px; border-collapse: collapse; font-size: .9375rem; }
 .levels caption { padding-bottom: 7px; text-align: left; font-weight: 600; }
 .levels tbody, .levels tfoot { border-top: 1.5px solid var(--ink); }
 .levels th, .levels td { padding: 6px 0; border-top: 1px solid var(--line); font-weight: 400; text-align: left; vertical-align: middle; }
@@ -177,7 +177,7 @@
 .more-small { display: none; }
 @media screen and (max-width: 1699px) { .side { gap: 30px; } .brief { gap: 13px; } .brief-level .danger-tile { width: 80px; height: 80px; font-size: 3.75rem; } .brief-verdicts > div { min-height: 42px; } .changes-aside .level-changes li:nth-child(n+6), .more-wide { display: none; } .more-small { display: inline; } }
 @media screen and (max-width: 1699px) { .levels table { font-size: .875rem; } .levels td { width: 24%; font-size: 1.0625rem; } .levels th, .levels td { padding: 4px 0; } .lv-bar { display: none; } }
-@media screen and (max-width: 1330px) { .levels table { grid-area: 2 / 1; width: 100%; margin-top: 8px; font-size: .9375rem; } .levels-notes { grid-area: 3 / 1; } .levels td { width: 40%; } .lv-bar { display: block; } }
+@media screen and (max-width: 1399px) { .levels table { grid-area: 2 / 1; width: 100%; margin-top: 8px; font-size: .9375rem; } .levels-notes { grid-area: 3 / 1; } .levels td { width: 40%; } .lv-bar { display: block; } }
 @media screen and (max-width: 1099px) {
   /* One column: the conclusion, the map with its key, the country, what has moved. */
   .front { display: block; padding-right: 0; }
