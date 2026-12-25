@@ -134,6 +134,7 @@
     --map-water: #fff; --map-border: #14181f; --map-coast: #14181f; --land: #fff; --map-case: #fff; --map-pick: #14181f; --line-strong: #8a929b;
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
+  .sw-d1, .legend-key i.sw-low, .sw-minimal, .ramp .minimal i, .danger-tile.danger-1, .danger-badge.danger-1 b { box-shadow: inset 0 0 0 1px #8a929b; } /* level 1 is almost white on paper */
   .map-stage .map-controls, .gi-tip, .gi-legend-all, .gi-table:not([open]) { display: none; }
   .gi-table-wrap { max-height: none; overflow: visible; }
 }
