@@ -8,7 +8,7 @@ export function mountSheet(root: HTMLElement) {
   const set = (value: number | undefined, smooth = false) => {
     height = value;
     root.classList.toggle('sheet-moves', smooth);
-    if (value === undefined) root.style.removeProperty('--map-h'); else root.style.setProperty('--map-h', `${Math.round(value)}px`);
+    if (value === undefined) root.style.removeProperty('--sheet-h'); else root.style.setProperty('--sheet-h', `${Math.round(value)}px`);
   };
   const big = () => { const { high } = limits(); return (height ?? 0) > high - 40; };
   const toggle = () => { window.scrollTo(0, 0); set(big() ? undefined : limits().high, true); };
@@ -51,4 +51,4 @@ export function mountSheet(root: HTMLElement) {
   });
 }
 /** A new country or page starts with the sheet at rest. */
-export function restSheet(root: HTMLElement) { height = undefined; root.style.removeProperty('--map-h'); }
+export function restSheet(root: HTMLElement) { height = undefined; root.style.removeProperty('--sheet-h'); }

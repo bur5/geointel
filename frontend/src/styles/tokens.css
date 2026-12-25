@@ -27,7 +27,7 @@
   --k-border: #ff8d6b; --k-bloc: #7cc4ea; --k-market: #8fcfa6; --k-supplier: #c9c26a; --k-diaspora: #c7a2e0; --k-route: #e0a75a;
   --up: #ff9a90; --down: #8fcfa6;
   --ok-bg: #22372b; --ok-ink: #a6dcb8; --fail-bg: #43292a; --fail-ink: #ffb8b4;
-  --veil: rgba(10, 12, 12, .62); --shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .42);
+  --sheet-shadow: 0 -10px 24px rgba(0, 0, 0, .22); --panel-shadow: -18px 0 36px rgba(0, 0, 0, .26); --veil: rgba(10, 12, 12, .62); --shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .42);
   --hatch-5: repeating-linear-gradient(45deg, var(--d5) 0 3px, var(--d5-stripe) 3px 5px);
   --hatch-none: repeating-linear-gradient(45deg, var(--line-strong) 0 1.5px, transparent 1.5px 5px);
   --bar: 52px; --side: clamp(316px, 23.5vw, 392px); --aside: clamp(372px, 26vw, 452px); --r: 3px;
@@ -47,7 +47,7 @@
   --k-border: #b8472b; --k-bloc: #0f6fae; --k-market: #1f7344; --k-supplier: #77701a; --k-diaspora: #7d4d9c; --k-route: #9a6412;
   --up: #b52c24; --down: #1f7344;
   --ok-bg: #dcefe2; --ok-ink: #1b5c39; --fail-bg: #f8e1de; --fail-ink: #8f261f;
-  --veil: rgba(40, 44, 38, .42); --shadow: 0 0 0 1px var(--line), 0 16px 36px rgba(40, 46, 38, .18);
+  --sheet-shadow: 0 -1px 0 var(--line-strong); --panel-shadow: -12px 0 28px rgba(40, 46, 38, .13); --veil: rgba(40, 44, 38, .42); --shadow: 0 0 0 1px var(--line), 0 16px 36px rgba(40, 46, 38, .18);
 }
 :root[data-theme="newyear"] {
   --sea: #0f1b36; --paper: #0f1b36; --panel: #14233f; --raised: #1f3154; --hover: #1a2b4b;

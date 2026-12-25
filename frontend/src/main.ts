@@ -32,7 +32,7 @@ import { ICON, ss, tabBar } from './shell';
 import { mountSheet, restSheet } from './sheet';
 import { MAP_NAMES, TERRITORY_RU } from './places';
 import type { WorldMap } from './map';
-import { assessLabels, dangerBadge, dangerName, dangerReasons, dangerScale, dangerTexts, dangerTile, dangerWhy, levelHero, ministriesCard, trendChip } from './danger';
+import { assessLabels, dangerBadge, dangerName, dangerReasons, dangerTexts, dangerTile, dangerWhy, levelHero, ministriesCard, trendChip } from './danger';
 import type { DangerInfo } from './danger';
 import { BLOCS, REGIONS, groupName, groupNote, groupsOf } from './groups';
 import type { Group } from './groups';
@@ -368,6 +368,7 @@ type ListFilter = 'all' | 'worse' | 'mine';
 let listFilter: ListFilter = 'all';
 let levelFilter = 0;
 let changesExpanded = false;
+const openLevels = new Set<number>();
 
 /** Country open in the panel over the map: its code is part of the address (#overview/UKR). */
 const openIso = () => { const { page, arg } = route(); const iso = arg.toUpperCase(); return (!page || page === 'overview') && byIso().has(iso) ? iso : undefined; };
@@ -411,7 +412,7 @@ function mapTip(country: CountryEntry | undefined, fallback: string): string {
   return `${label}<span><strong>${pct(v.p)}</strong> (${pct(v.low)} – ${pct(v.high)})${risk.active ? ', ' + t().ongoing : ''}</span>${somewhere}`;
 }
 
-const layerNote = () => (eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? dangerNote() : eventType === 'view_travel' ? t().viewTravelNote : eventType === 'view_business' ? t().viewBusinessNote : t().rankingHint);
+const layerNote = () => (eventType === 'view_political' ? politicalNote() : eventType === 'view_danger' ? dangerNote() : eventType === 'view_travel' ? t().viewTravelNote : eventType === 'view_business' ? t().viewBusinessNote : (snapshot?.countries ?? []).some((c) => c.risks[eventType]?.display?.mode === 'group') ? cp().groupNote : t().rankingHint);
 
 // Every country is one tick of the scale: its colour is the level, a taller tick is a country that
 // looks worse than usual (or, on probability layers, a higher probability).
@@ -430,11 +431,12 @@ function dangerLegend() {
   const entries = dangerEntries();
   return `<div class="danger-legend"><ul class="lg-levels" aria-label="${ss(lang).scale}">${[1, 2, 3, 4].map((l) => {
       const here = entries.filter(([, d]) => (d.map_level ?? d.level) === l).sort((a, b) => Number(b[1].trend.direction === 'up') - Number(a[1].trend.direction === 'up') || b[1].trend.ratio - a[1].trend.ratio);
-      return `<li style="--n:${Math.max(here.length, 1)}">${ticks(here.map(([iso, d]) => ({ iso, cls: `d-${l}${levelChanged(iso) ? ' changed' : ''}`, h: d.trend.direction === 'up' ? 0.62 + Math.min(0.38, (d.trend.ratio - 1) * 0.32) : 0.42 })))}
+      return `<li style="--n:${Math.max(here.length, 1)}"${levelFilter && levelFilter !== l ? ' class="is-dim"' : ''}>${ticks(here.map(([iso, d]) => ({ iso, cls: `d-${l}${levelChanged(iso) ? ' changed' : ''}`, h: d.trend.direction === 'up' ? 0.62 + Math.min(0.38, (d.trend.ratio - 1) * 0.32) : 0.42 })))}
         <button type="button" data-level="${l}" aria-pressed="${levelFilter === l}" title="${escape(signalsData ? ss(lang).only(dangerName(l, lang), h.count(here.length)) : '')}"><b class="danger-tile danger-${l}">${l}</b><span class="lg-name">${escape(dangerName(l, lang))}</span><span class="lg-note">${signalsData ? `${here.length}<span class="lg-unit">${h.count(here.length).replace(/^\d+/, '')}</span>` : ''}</span></button></li>`;
     }).join('')}</ul>${wide.matches ? rareLevels() : ''}</div>`;
 }
 
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function legend() {
   if (eventType === 'view_political') {
     return `<div class="legend"><span class="legend-key"><i class="swatch-active"></i>${lang === 'ru' ? 'Событие кризиса, сообщают 2+ издания' : 'Crisis event, 2+ outlets'}</span><span class="legend-key"><i class="sw-minimal"></i>${lang === 'ru' ? 'Не обнаружено или не подтверждено (это не гарантия)' : 'None detected or unconfirmed (not a guarantee)'}</span></div>`;
@@ -449,12 +451,19 @@ function legend() {
     }).join('')}</ul></div>`;
   }
   const steps = [['minimal', '0'], ['low', '1%'], ['elevated', '5%'], ['high', '20%'], ['critical', '50%']];
-  const shown = countries.filter((c) => c.risks[eventType] && !isHidden(c.risks[eventType], horizon) && (c.risks[eventType].question === 'active_at_end' || !c.risks[eventType].display));
+  const members = groupOpen() ? currentGroup()!.members : undefined;
+  const visible = countries.filter((c) => c.risks[eventType] && !isHidden(c.risks[eventType], horizon));
+  if (!visible.length) return `<p>${hiddenNote()}</p>`;
+  // Coups and economic crises have two states instead of a percentage, so the scale has two as well.
+  const onset = visible.map((c) => c.risks[eventType]).filter((r) => r.question === 'onset_within');
+  const grouped = onset.some((r) => r.display?.mode === 'group');
+  const shown = visible.filter((c) => (!members || members.includes(c.iso3)) && (c.risks[eventType].question === 'active_at_end' || !c.risks[eventType].display));
   const strip = shown.length > 20 ? ticks(shown.sort((a, b) => Number(!!a.risks[eventType].active) - Number(!!b.risks[eventType].active) || a.risks[eventType].horizons[horizon].p - b.risks[eventType].horizons[horizon].p)
     .map((c) => ({ iso: c.iso3, cls: mapClass(c), h: Math.max(0.08, c.risks[eventType].horizons[horizon].p) }))) : '';
   return `${strip}<div class="legend">
-    <div class="legend-scale"><span class="legend-title">${t().legendProbability}</span>
-      <div class="ramp">${steps.map(([cls, label]) => `<span class="${cls}"><i></i><small>${label}</small></span>`).join('')}<span class="ramp-end"><small>100%</small></span></div></div>
+    ${grouped ? `<span class="legend-key"><i class="sw-minimal"></i>${capital(cp().background)}</span><span class="legend-key"><i class="sw-elevated"></i>${capital(cp().elevated)}</span>`
+    : onset.length ? `<div class="legend-scale"><span class="legend-title">${t().legendProbability}</span>
+      <div class="ramp">${steps.map(([cls, label]) => `<span class="${cls}"><i></i><small>${label}</small></span>`).join('')}<span class="ramp-end"><small>100%</small></span></div></div>` : ''}
     ${countries.some((c) => c.risks[eventType]?.active) ? `<span class="legend-key"><i class="swatch-active"></i>${t().legendActive}</span>` : ''}
     <span class="legend-key"><i class="swatch-none"></i>${t().legendNoData}</span>
   </div>`;
@@ -632,7 +641,6 @@ const HOME = {
     noLevelChanges: 'Уровень опасности ни у одной страны не изменился.',
     higher: 'выше', lower: 'ниже', became: 'стало', byModel: 'модель GeoIntel', byMinistries: 'МИДы',
     changesLead: 'Цвет на карте: более высокая из оценок «угрозы в стране» (модель GeoIntel) и «для приезжих» (МИДы). У каждого изменения указано, какая оценка его сдвинула.',
-    more: (n: number) => `и ещё ${n}`,
     newUp: (n: number, names: string) => `Ещё у ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'страны' : 'стран'} появилась стрелка «хуже обычного»: ${names}.`,
     newVersion: (v: string) => `За это время вышла новая версия модели (${v}). Часть изменений может быть связана с методикой, а не с событиями.`,
     methodLink: 'Как мы считаем',
@@ -645,18 +653,13 @@ const HOME = {
     countIn: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'стране' : 'странах'}`,
     noData: 'Нет данных', noDataNote: 'не ноль, а пробел',
     byMfa: 'МИД',
-    veryHigh: (n: string) => `Очень высокий уровень — ${n}`,
     veryHighNote: (model: number, mfa: number) => `${model ? `${model} — по модели GeoIntel: идёт война или крупный вооружённый конфликт либо его вероятность очень высока. ` : ''}${mfa ? `${mfa} — с отметкой «МИД»: красный цвет задали советы министерств иностранных дел («не ездить»), войны по данным модели там может и не быть. ` : ''}`,
-    worse: (n: string) => `Хуже обычного для себя — ${n}`,
     worseNote: 'Страна сравнивается сама с собой; на уровень опасности это не влияет. Число справа — во сколько раз сегодняшние признаки повышают шансы события.',
     worseNone: 'Сейчас ни одна страна не выглядит хуже своего обычного состояния.',
-    mine: 'Мои страны',
     mineEmpty: 'Здесь будут страны, за которыми вы следите: их уровень и что поменялось с прошлого визита. Список хранится только в этом браузере.',
-    mineCta: 'Открыть страну и нажать «Следить»',
     trustTitle: 'Насколько нам верить',
     trust: (hidden: string) => `Мы проверяем модель на прошлых годах и показываем результат, в том числе там, где она проигрывает простому правилу.${hidden ? ` Где прогноз не точнее простого правила (${hidden}), процента нет: показываем только статус или «фоновый / повышенный».` : ''}`,
     trustCta: 'Проверка точности',
-    levelWord: 'уровень',
   },
   en: {
     lead: (n: number) => `Danger level 1 to 4 for each of ${n} countries, and up to 5 for regions within a country. Select a country to see what it means for residents, travellers, business and people relocating.`,
@@ -667,7 +670,6 @@ const HOME = {
     noLevelChanges: 'No country changed its danger level.',
     higher: 'higher', lower: 'lower', became: 'became', byModel: 'GeoIntel model', byMinistries: 'ministries',
     changesLead: 'Map colour: the higher of "threats in the country" (GeoIntel model) and "for visitors" (ministries). Each change says which assessment moved it.',
-    more: (n: number) => `and ${n} more`,
     newUp: (n: number, names: string) => `${n} more ${n === 1 ? 'country' : 'countries'} now show "worse than usual": ${names}.`,
     newVersion: (v: string) => `A new model version (${v}) was released in the meantime. Some changes may come from the method rather than from events.`,
     methodLink: 'How we calculate',
@@ -677,21 +679,15 @@ const HOME = {
     mapNoteNy: 'Countries whose level changed since your visit are outlined in gold.',
     count: (n: number) => `${n} ${n === 1 ? 'country' : 'countries'}`,
     onlyRegions: (n: number) => n ? `regions only: in ${n} ${n === 1 ? 'country' : 'countries'}` : 'regions only',
-    countIn: (n: number) => `${n}`,
     noData: 'No data', noDataNote: 'a gap, not zero',
     byMfa: 'ministries',
-    veryHigh: (n: string) => `Very high level — ${n}`,
     veryHighNote: (model: number, mfa: number) => `${model ? `${model} from the GeoIntel model: a war or major armed conflict is under way, or very likely. ` : ''}${mfa ? `${mfa} marked "ministries": red because foreign ministries advise against travel; the model data may show no war there. ` : ''}`,
-    worse: (n: string) => `Worse than usual — ${n}`,
     worseNote: "Each country is compared with itself; this does not change the danger level. The number shows how many times today's signs raise the odds of the event.",
     worseNone: 'No country currently looks worse than its usual state.',
-    mine: 'My countries',
     mineEmpty: 'Countries you follow will appear here: their level and what changed since your last visit. The list is kept only in this browser.',
-    mineCta: 'Open a country and press "Follow"',
     trustTitle: 'How far to trust us',
     trust: (hidden: string) => `We test the model on past years and show the result, including where it loses to a simple rule.${hidden ? ` Where a forecast is no better than a simple rule (${hidden}), there is no percentage: only a status or "background / elevated".` : ''}`,
     trustCta: 'Accuracy check',
-    levelWord: 'level',
   },
 };
 const hl = () => HOME[lang];
@@ -757,7 +753,7 @@ const movedNow = () => dangerEntries().filter(([iso3]) => levelChanged(iso3))
 const ARROW = '<svg class="arrow" viewBox="0 0 18 12" aria-hidden="true"><path d="M1 6h15M11 1l5 5-5 5"/></svg>';
 /** "1 → 2" as two tiles; `base` is the address the country name leads to. */
 const moveRow = (m: ReturnType<typeof movedNow>[number], base = '#overview/') => `<li><a href="${base}${m.iso3}">${escape(nameOf(m.iso3))}</a>
-    <span class="chg-word">${m.to > m.from ? hl().higher : hl().lower}, ${m.by === 'ministries' ? hl().byMinistries : hl().byModel}</span>
+    <span class="chg-word"><span class="chg-dir">${m.to > m.from ? hl().higher : hl().lower}, </span>${m.by === 'ministries' ? hl().byMinistries : hl().byModel}</span>
     <span class="chg-move">${dangerTile(m.from, lang)}${ARROW}<span class="sr-only">${hl().became}</span>${dangerTile(m.to, lang)}</span></li>`;
 
 /** "What changed since your visit": the first thing on the page for someone who comes back. */
@@ -776,7 +772,7 @@ function changesBlock() {
   const version = modelVersion();
   return wrap(`${moved.length ? `<ul class="level-changes">${shown.map((m) => moveRow(m)).join('')}</ul>
       ${moved.length > first ? `<button type="button" class="text-button" data-more-changes aria-expanded="${changesExpanded}">${changesExpanded ? ss(lang).showLess : ss(lang).showMore(moved.length - first)}</button>` : ''}
-      <p class="muted-text small chg-key"><i class="chg-swatch" aria-hidden="true"></i>${theme === 'newyear' ? h.mapNoteNy : h.mapNote}</p>` : `<p class="muted-text">${h.noLevelChanges}</p>`}
+      ${eventType === 'view_danger' ? `<p class="muted-text small chg-key"><i class="chg-swatch" aria-hidden="true"></i>${theme === 'newyear' ? h.mapNoteNy : h.mapNote}</p>` : ''}` : `<p class="muted-text">${h.noLevelChanges}</p>`}
     ${newUp.length ? `<p class="small">${escape(h.newUp(newUp.length, newUp.slice(0, 8).map(nameOf).join(', ')))}</p>` : ''}
     ${version && prev.version && prev.version !== version ? `<p class="version-note">${escape(h.newVersion(version))} <a href="#method">${h.methodLink}</a></p>` : ''}
     ${all}`, h.since(formatDate(prev.at)));
@@ -809,11 +805,14 @@ function countryList() {
       const here = entries.filter(([, d]) => (d.map_level ?? d.level) === l).sort((a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]), lang));
       if (!here.length) return '';
       const mfa = here.filter(([, d]) => d.map_by === 'ministries').length;
-      return `<section class="lvl lvl-${l}" aria-labelledby="lvl-${l}"><h3 id="lvl-${l}">${dangerTile(l, lang)}<span>${escape(dangerName(l, lang))}</span><span class="n">${here.length}</span></h3>
+      const title = `<h3 id="lvl-${l}">${dangerTile(l, lang)}<span>${escape(dangerName(l, lang))}</span><span class="n">${here.length}</span></h3>`;
+      // On a phone the 134 calm countries are one tap away, not eleven screens of scrolling.
+      if (!wide.matches && l < 3 && !levelFilter) return `<details class="lvl lvl-${l} lvl-fold" data-level-fold="${l}"${openLevels.has(l) ? ' open' : ''}><summary>${title}</summary><ul class="rows">${here.map(([iso3, d]) => countryRow(iso3, d)).join('')}</ul></details>`;
+      return `<section class="lvl lvl-${l}" aria-labelledby="lvl-${l}">${title}
         ${l === 4 ? `<details class="lvl-note"><summary>${lang === 'ru' ? 'Кто задал красный цвет' : 'Who set the red colour'}</summary><p>${escape(h.veryHighNote(here.length - mfa, mfa))}</p></details>` : ''}
         <ul class="rows">${here.map(([iso3, d]) => countryRow(iso3, d)).join('')}</ul></section>`;
     }).join('');
-    if (levelFilter) body = `<button type="button" class="text-button" data-level="${levelFilter}">${s.clear}</button>${body}`;
+    if (levelFilter) body = `<button type="button" class="text-button" data-clear-level>${s.clear}</button>${body}`;
   }
   return `<section class="side-block list-block" aria-labelledby="list-h"><div class="side-head"><h2 id="list-h">${s.list}</h2></div>${signalsData ? tabs + body : `<p class="muted-text">${t().loading}</p>`}</section>`;
 }
@@ -932,8 +931,8 @@ const cp = () => CP[lang];
 
 function sectionNav() {
   const items = lang === 'ru'
-    ? [['why', 'Почему такой уровень'], ['regional', 'Регионы'], ['events', 'Что может случиться'], ['country-signals', 'Признаки'], ['assistant', 'Спросить ИИ'], ['country-scenarios', 'Сценарии'], ['neighbours', 'Соседи'], ['country-links', 'Связи'], ['hazards', 'Бедствия'], ['country-migration', 'Миграция'], ['context', 'Экономика и выборы'], ['all-risks', 'Все риски']]
-    : [['why', 'Why this level'], ['regional', 'Regions'], ['events', 'What could happen'], ['country-signals', 'Signs'], ['assistant', 'Ask AI'], ['country-scenarios', 'Scenarios'], ['neighbours', 'Neighbours'], ['country-links', 'Links'], ['hazards', 'Hazards'], ['country-migration', 'Migration'], ['context', 'Economy and elections'], ['all-risks', 'All risks']];
+    ? [['brief', 'Коротко'], ['why', 'Почему такой уровень'], ['regional', 'Регионы'], ['events', 'Что может случиться'], ['country-signals', 'Признаки'], ['assistant', 'Спросить ИИ'], ['country-scenarios', 'Сценарии'], ['neighbours', 'Соседи'], ['country-links', 'Связи'], ['hazards', 'Бедствия'], ['country-migration', 'Миграция'], ['context', 'Экономика и выборы'], ['all-risks', 'Все риски']]
+    : [['brief', 'In brief'], ['why', 'Why this level'], ['regional', 'Regions'], ['events', 'What could happen'], ['country-signals', 'Signs'], ['assistant', 'Ask AI'], ['country-scenarios', 'Scenarios'], ['neighbours', 'Neighbours'], ['country-links', 'Links'], ['hazards', 'Hazards'], ['country-migration', 'Migration'], ['context', 'Economy and elections'], ['all-risks', 'All risks']];
   return `<nav class="section-nav" aria-label="${cp().onPage}">${items.map(([id, label]) => id === 'assistant' ? `<a href="#assistant" data-ask-ai>${label}</a>` : `<a href="#${id}" data-jump="${id}">${label}</a>`).join('')}</nav>`;
 }
 
@@ -1137,7 +1136,7 @@ function countryPage() {
     </section>
     ${country ? sectionNav() : ''}
     <div class="cp-main">
-      <div class="cp-top"><div class="cp-lead">${top}${country ? audienceTiles(country) : ''}${country && d ? dangerWhy(d, lang, labelOf, pct, escape, (risk, p12) => yearRangeOf(country, risk, p12)) : ''}</div>
+      <div class="cp-top"><div class="cp-lead"><div class="cp-brief" id="brief">${top}${country ? audienceTiles(country) : ''}</div>${country && d ? dangerWhy(d, lang, labelOf, pct, escape, (risk, p12) => yearRangeOf(country, risk, p12)) : ''}</div>
         <div class="cp-side"><section class="section" id="regional" aria-live="polite"></section>${country && d ? ministriesCard(d, lang, escape) : ''}</div></div>
       ${country ? eventsSection(country) : ''}
       ${country ? humanitarianCard(country.humanitarian_severity, lang, escape) : ''}
@@ -1544,6 +1543,7 @@ function refreshHome() {
     const next = document.createElement('main');
     next.innerHTML = body('overview');
     for (const cls of ['.side-top', '.ws-side', '.ws-tools', '.ws-dock', '.ws-panel']) { const now = root.querySelector(cls), then = next.querySelector(cls); if (now && then) now.replaceWith(then); }
+    drawPanel();
   } else {
     keepFocus(() => {
       const put = (sel: string, markup: string) => { const node = root.querySelector(sel); if (node) node.innerHTML = markup; };
@@ -1551,11 +1551,11 @@ function refreshHome() {
       put('#home-list', sideList());
       put('.ws-tools', mapTools());
       put('.ws-dock', dockBody());
+      drawPanel();
     });
   }
   const heading = root.querySelector('#map-heading');
   if (heading) heading.textContent = mapTitle();
-  drawPanel();
   drawHomeMap();
 }
 function drawPanel() {
@@ -1582,9 +1582,12 @@ function drawPanel() {
 function mapInsets() {
   if (!wide.matches) return { top: openIso() ? 14 : 58, right: 10, bottom: 26, left: 10 }; // the page title stands on the sea above the land
   const size = (sel: string, side: 'offsetHeight' | 'offsetWidth') => root.querySelector<HTMLElement>(sel)?.[side] ?? 0;
-  return { top: size('.ws-tools', 'offsetHeight') + 24, right: (openIso() || groupOpen() ? size('.ws-panel', 'offsetWidth') : 0) + 28, bottom: size('.ws-dock', 'offsetHeight') + 14, left: 28 };
+  // In a narrow window the country stands on the left, in place of the list, and covers no map.
+  const over = (openIso() || groupOpen()) && (root.querySelector<HTMLElement>('.ws-panel')?.offsetLeft ?? 0) > (root.querySelector<HTMLElement>('.ws-map')?.offsetLeft ?? 0);
+  return { top: size('.ws-tools', 'offsetHeight') + 24, right: (over ? size('.ws-panel', 'offsetWidth') : 0) + 28, bottom: size('.ws-dock', 'offsetHeight') + 14, left: 28 };
 }
 let flownTo = '';
+let framed = '';
 function drawHomeMap() {
   const box = root.querySelector<HTMLElement>('#map');
   if (!box || !mapLib) return;
@@ -1597,22 +1600,29 @@ function drawHomeMap() {
     selected: iso ? keyOf(iso) : '',
     classOf: (key: string) => mapClass(of(key)),
     tipOf: (key: string, name: string) => mapTip(of(key), name),
-    nameOf: (key: string) => { const c = of(key); return c ? MAP_NAMES[lang][c.iso3] ?? countryName(c) : ''; },
+    nameOf: (key: string) => { const c = of(key); return c && mapClass(c) !== 'dimmed' ? MAP_NAMES[lang][c.iso3] ?? countryName(c) : ''; },
     rankOf: (key: string) => { const c = of(key); if (!c) return -1; return eventType === 'view_danger' ? mapLevelOf(c) : isView(eventType) ? (eventType === 'view_political' ? 0 : viewVerdict(c).level) : mapClass(c) === 'active' ? 4 : Math.max(0, order.indexOf(mapClass(c))); },
     figureOf: (key: string) => { const c = of(key); return c && eventType === 'view_danger' && mapLevelOf(c) > 1 ? String(mapLevelOf(c)) : ''; },
     select: (key: string) => { const c = of(key); if (c) location.hash = `#overview/${c.iso3}`; },
   };
   if (homeMap) { homeMap.insets(mapInsets()); homeMap.refresh(options); }
   else {
-    homeMap = mapLib.drawMap(box, { ...options, insets: mapInsets(), wheel: 'free', memory: 'home', controls: root, focus: wide.matches ? undefined : PHONE_VIEW });
-    flownTo = '';
+    homeMap = mapLib.drawMap(box, { ...options, insets: mapInsets(), wheel: 'free', memory: 'home', controls: root, focus: wide.matches ? undefined : PHONE_VIEW,
+      avoid: () => [...root.querySelectorAll(wide.matches ? '.ws-tools > *' : '.ws:not([data-panel="country"]) > .side-top')] });
+    flownTo = ''; framed = '';
   }
   homeMap.only(onlyKeys());
   if (iso && flownTo !== iso) homeMap.select(keyOf(iso), true);
   flownTo = iso ?? '';
+  // A region of the world or a bloc: the map shows it whole, and all the world again afterwards.
+  const group = groupOpen() ? currentGroup()!.key : '';
+  if (group && group !== framed) homeMap.frame(currentGroup()!.members.map(keyOf));
+  else if (!group && framed && !iso) { if (wide.matches) homeMap.world(); else homeMap.home(); }
+  framed = group;
 }
-// A phone screen is taller than the world is: start where most of the red countries are, the rest is one swipe away.
-const PHONE_VIEW: [number, number, number] = [35, 17, 1.9];
+// A phone screen is taller than the world is: start where most of the red countries are, as large as the
+// height allows (zoom 0); the rest is one swipe away.
+const PHONE_VIEW: [number, number, number] = [35, 17, 0];
 const keyOf = (iso3: string) => [...shapeToIso()].find(([, iso]) => iso === iso3)?.[0] ?? '';
 /** The list and the map show the same countries: the others are dimmed. */
 function onlyKeys(): Set<string> | null {
@@ -1744,6 +1754,7 @@ function onAction(event: Event) {
   if (tick) { selectCountry(tick); return; }
   const level = target.closest<HTMLElement>('[data-level]')?.dataset.level;
   if (level) { levelFilter = levelFilter === Number(level) ? 0 : Number(level); listFilter = 'all'; render(); return; }
+  if (target.closest('[data-clear-level]')) { levelFilter = 0; render(); root.querySelector<HTMLElement>('[data-filter="all"]')?.focus({ preventScroll: true }); return; }
   const filter = target.closest<HTMLElement>('[data-filter]')?.dataset.filter as ListFilter | undefined;
   if (filter) { listFilter = filter; levelFilter = 0; render(); return; }
   if (target.closest('[data-more-changes]')) { changesExpanded = !changesExpanded; render(); return; }
@@ -1813,6 +1824,11 @@ function setLayer(key: string) {
   root.querySelector<HTMLElement>('[data-picker-toggle]')?.focus({ preventScroll: true });
 }
 root.addEventListener('click', onAction);
+root.addEventListener('toggle', (event) => {
+  const fold = event.target as HTMLDetailsElement;
+  const level = Number(fold.dataset?.levelFold ?? 0);
+  if (level) { if (fold.open) openLevels.add(level); else openLevels.delete(level); }
+}, true);
 
 // A row of the list or a tick of the scale lights up its country on the map.
 root.addEventListener('pointerover', (event) => {

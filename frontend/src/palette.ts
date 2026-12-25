@@ -17,9 +17,9 @@ export interface PaletteHost {
 }
 
 const T = {
-  ru: { title: 'Быстрый поиск', ph: 'Страна, сценарий, раздел или слой карты', none: 'Ничего не найдено. Попробуйте название страны, например «Судан».', countries: 'Страны', mine: 'Мои страны',
+  ru: { title: 'Быстрый поиск', ph: 'Страна, сценарий, раздел или слой карты', short: 'Страна, сценарий или раздел', none: 'Ничего не найдено. Попробуйте название страны, например «Судан».', countries: 'Страны', mine: 'Мои страны',
     scenarios: 'Сценарии', pages: 'Разделы', layers: 'Показать на карте', close: 'Закрыть поиск', level: 'уровень', keys: ['выбрать', 'открыть', 'закрыть'] },
-  en: { title: 'Quick search', ph: 'Country, scenario, section or map layer', none: 'Nothing found. Try a country name, for example "Sudan".', countries: 'Countries', mine: 'My countries',
+  en: { title: 'Quick search', ph: 'Country, scenario, section or map layer', short: 'Country, scenario or section', none: 'Nothing found. Try a country name, for example "Sudan".', countries: 'Countries', mine: 'My countries',
     scenarios: 'Scenarios', pages: 'Sections', layers: 'Show on the map', close: 'Close search', level: 'level', keys: ['choose', 'open', 'close'] },
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -92,7 +92,7 @@ export function openPalette() {
   active = 0;
   dialog.setAttribute('aria-label', t.title);
   dialog.innerHTML = `<div class="pal-box"><div class="pal-top"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-      <input id="country-search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="${t.ph}" aria-label="${t.ph}" role="combobox" aria-expanded="true" aria-controls="search-list" aria-autocomplete="list">
+      <input id="country-search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="${window.innerWidth < 600 ? t.short : t.ph}" aria-label="${t.ph}" role="combobox" aria-expanded="true" aria-controls="search-list" aria-autocomplete="list">
       <button type="button" class="icon-button" data-close aria-label="${t.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <ul id="search-list" class="pal-list" role="listbox" aria-label="${t.title}"></ul>
     <p class="pal-keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> ${t.keys[0]} <kbd>Enter</kbd> ${t.keys[1]} <kbd>Esc</kbd> ${t.keys[2]}</p></div>`;

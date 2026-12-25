@@ -44,7 +44,8 @@ export function themeSwitch(theme: Theme, lang: Lang) {
 /** Zoom buttons of every map, with names a screen reader can say. */
 export function mapControls(lang: Lang) {
   const [zoomIn, zoomOut, reset] = lang === 'ru' ? ['Приблизить', 'Отдалить', 'Показать весь мир'] : ['Zoom in', 'Zoom out', 'Show the whole world'];
-  return `<div class="map-controls"><button type="button" data-map="in" aria-label="${zoomIn}">+</button><button type="button" data-map="out" aria-label="${zoomOut}">−</button><button type="button" data-map="reset" aria-label="${reset}">⟲</button></div>`;
+  const button = (key: string, label: string, path: string) => `<button type="button" data-map="${key}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return `<div class="map-controls">${button('in', zoomIn, 'M12 5v14M5 12h14')}${button('out', zoomOut, 'M5 12h14')}${button('reset', reset, 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}</div>`;
 }
 
 // ------------------------------------------------------------------ country search

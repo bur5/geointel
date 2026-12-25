@@ -33,7 +33,7 @@ export interface MapOptions {
   /** Small figure after the name, e.g. the danger level: colour is never the only sign. */
   figureOf?: (key: string) => string;
   select: (key: string) => void;
-  /** Starting view: longitude, latitude, zoom. */
+  /** Starting view: longitude, latitude, zoom; zoom 0 fills the height of the box. */
   focus?: [number, number, number];
   /** Parts of the box covered by panels: the map keeps clear of them. */
   insets?: Insets;
@@ -43,6 +43,8 @@ export interface MapOptions {
   memory?: string;
   /** Element that holds the zoom buttons; the map box itself by default. */
   controls?: ParentNode;
+  /** Controls and titles standing over the map: no name is written under them. */
+  avoid?: () => Element[];
 }
 export interface WorldMap {
   /** Re-reads colours, names and the selection without redrawing the shapes. */
@@ -52,6 +54,8 @@ export interface WorldMap {
   insets: (value: Insets, move?: boolean) => void;
   /** Dims everything except these countries; null shows all. */
   only: (keys: Set<string> | null) => void;
+  /** Moves so that all these countries are in view. */
+  frame: (keys: string[]) => void;
   hover: (key: string | null) => void;
   world: () => void;
   /** Back to the starting view (`focus`), or to the whole world without one. */
@@ -62,7 +66,7 @@ interface View { k: number; x: number; y: number }
 interface Item {
   key: string; name: string; node: SVGElement; dot: boolean; area: number;
   /** Middle and size of the main part, for flights. */
-  cx: number; cy: number; w: number; h: number;
+  cx: number; cy: number; w: number; h: number; left: number; top: number;
   /** Where the name goes and how long the line inside the borders is there. */
   ax: number; ay: number; span: number;
 }
@@ -133,11 +137,12 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   let labelNodes: { node: SVGTextElement; item: Item; dx: number }[] = [];
 
   const items = new Map<string, Item>();
+  const blank = (key: string, name: string, node: SVGElement, dot: boolean): Item => ({ key, name, node, dot, area: 0, cx: 0, cy: 0, w: 0, h: 0, left: 0, top: 0, ax: 0, ay: 0, span: 0 });
   for (const country of land) {
     const key = shapeKey(country);
     const node = make('path', 'country', lands);
     node.dataset.country = key;
-    items.set(key, { key, name: country.properties.name, node, dot: false, area: 0, cx: 0, cy: 0, w: 0, h: 0, ax: 0, ay: 0, span: 0 });
+    items.set(key, blank(key, country.properties.name, node, false));
   }
   for (const [key, name] of SMALL_STATES) {
     if (items.has(key)) continue;
@@ -145,7 +150,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     node.dataset.country = key;
     make('circle', 'hit', node).setAttribute('r', '9');
     make('circle', 'mark', node).setAttribute('r', '3.4');
-    items.set(key, { key, name, node, dot: true, area: 0, cx: 0, cy: 0, w: 0, h: 0, ax: 0, ay: 0, span: 0 });
+    items.set(key, blank(key, name, node, true));
   }
 
   /** Main island or mainland of a country: names and flights ignore far-off territories. */
@@ -199,12 +204,12 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       const main = mainPart(country);
       const [cx, cy] = path.centroid(main as never);
       const [[a, b], [c, d]] = path.bounds(main as never);
-      Object.assign(item, { cx, cy, w: c - a, h: d - b, area: path.area(main as never), ...nameLine(main, cy, d - b) });
+      Object.assign(item, { cx, cy, left: a, top: b, w: c - a, h: d - b, area: path.area(main as never), ...nameLine(main, cy, d - b) });
     }
     for (const [key, , lon, lat] of SMALL_STATES) {
       const item = items.get(key);
       const at = projection([lon, lat]);
-      if (item?.dot && at) Object.assign(item, { cx: at[0], cy: at[1], ax: at[0], ay: at[1] });
+      if (item?.dot && at) Object.assign(item, { cx: at[0], cy: at[1], left: at[0], top: at[1], ax: at[0], ay: at[1] });
     }
   }
 
@@ -239,6 +244,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
   };
   function place(lon: number, lat: number, k: number): View {
     const p = projection([lon, lat]);
+    if (!k) { const f = free(); k = Math.max(1, Math.min(2.4, (1.13 * (f.y1 - f.y0)) / (box[3] - box[1]))); }
     return p ? centred(k, p[0], p[1]) : limit({ k: 1, x: 0, y: 0 });
   }
   function settle() { remember(); nameCountries(); }
@@ -274,6 +280,8 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     const family = getComputedStyle(svg).fontFamily;
     const taken: [number, number, number, number][] = [];
     for (const item of items.values()) if (item.dot) { const x = item.cx * view.k + view.x, y = item.cy * view.k + view.y; taken.push([x - 4, y - 4, x + 4, y + 4]); }
+    const own = svg.getBoundingClientRect();
+    for (const el of options.avoid?.() ?? container.querySelectorAll('.map-controls')) { const r = el.getBoundingClientRect(); if (r.width) taken.push([r.left - own.left, r.top - own.top, r.right - own.left, r.bottom - own.top]); }
     const order = [...items.values()].map((item) => ({ item, rank: options.rankOf?.(item.key) ?? 0 }))
       .sort((a, b) => Number(b.item.key === selected) - Number(a.item.key === selected) || (b.rank * 260 + b.item.area) - (a.rank * 260 + a.item.area));
     for (const { item, rank } of order) {
@@ -283,7 +291,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       if (!name) continue;
       let x = item.ax * view.k + view.x;
       const y = item.ay * view.k + view.y;
-      if (y < 0 || y > height) continue;
+      if (y < 0 || y > height - inset.bottom + 6) continue;
       const w = item.w * view.k, h = item.h * view.k;
       const size = isSelected ? 15 : w > 210 ? 15 : w > 110 ? 13.5 : 12.5;
       const figure = options.figureOf?.(item.key) ?? '';
@@ -294,7 +302,9 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       const inside = !item.dot && longest * 0.95 < item.span * view.k * (text.length > 1 ? 0.92 : 1) && tall < h * 0.72;
       // Outside its borders a name is written only for the most dangerous; for the others when close enough.
       const world = view.k * width;
-      if (!inside && !isSelected && !(rank >= 4 && world > 900) && !(item.dot ? world > 5200 : w * 2.2 > longest && world > (rank >= 3 ? 1800 : 3600))) continue;
+      const few = !!shown && shown.size <= 60; // a filtered map: every country left on it is named
+      const always = (rank >= 4 || few) && world > 900 && (width > 600 || few || (!item.dot && longest < w * 0.95));
+      if (!inside && !isSelected && !always && !(item.dot ? world > 5200 : w * 2.2 > longest && world > (rank >= 3 ? 1800 : 3600))) continue;
       if (inside) {
         const room = Math.max(0, (item.span * view.k - longest) / 2 - 6);
         x = Math.min(x + room, Math.max(x - room, Math.max(f.x0 - 8 + longest / 2, Math.min(f.x1 + 8 - longest / 2, x))));
@@ -303,7 +313,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       x = item.ax * view.k + view.x;
       const rect: [number, number, number, number] = [x + dx - longest / 2 - 3, y - tall / 2 - 1, x + dx + longest / 2 + 3, y + tall / 2 + 1];
       if (!isSelected && taken.some((t) => rect[0] < t[2] && rect[2] > t[0] && rect[1] < t[3] && rect[3] > t[1])) continue;
-      if (rect[0] < Math.min(f.x0, 6) - 4 || rect[2] > Math.max(f.x1, width - inset.right) + 4) continue; // cut by the edge or under the panel
+      if (rect[1] < 2 || rect[0] < Math.min(f.x0, 6) - 4 || rect[2] > Math.max(f.x1, width - inset.right) + 4 || rect[3] > height - inset.bottom + 10) continue; // cut by the edge, under the panel or the scale
       taken.push(rect);
       const node = make('text', `label ${inside ? 'in' : 'out'} ${item.node.getAttribute('class')?.replace(/\b(country|country-dot|selected|changed|hover)\b/g, '').trim() ?? ''}`, labels);
       node.style.fontSize = `${size}px`;
@@ -328,6 +338,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     }
     const top = items.get(selected);
     if (top) top.node.parentNode?.append(top.node); // its outline is drawn above the neighbours
+    root.classList.toggle('is-filtered', !!shown);
   }
 
   function flyTo(key: string) {
@@ -336,6 +347,15 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
     const f = free();
     const near = item.dot ? 6 : Math.min((f.x1 - f.x0) * 0.42 / Math.max(item.w, 4), (f.y1 - f.y0) * 0.42 / Math.max(item.h, 4));
     move(centred(Math.max(1.35, Math.min(6, near)), item.cx, item.cy));
+  }
+
+  function frameOn(keys: string[]) {
+    const boxes = keys.map((key) => items.get(key)).filter((i): i is Item => !!i);
+    if (!boxes.length) return;
+    const x0 = Math.min(...boxes.map((i) => i.left)), x1 = Math.max(...boxes.map((i) => i.left + i.w));
+    const y0 = Math.min(...boxes.map((i) => i.top)), y1 = Math.max(...boxes.map((i) => i.top + i.h));
+    const f = free();
+    move(centred(Math.max(1, Math.min(6, 0.94 * Math.min((f.x1 - f.x0) / Math.max(x1 - x0, 1), (f.y1 - f.y0) / Math.max(y1 - y0, 1)))), (x0 + x1) / 2, (y0 + y1) / 2));
   }
 
   // ---------------------------------------------------------------- pointer, wheel, keys
@@ -468,6 +488,7 @@ export function drawMap(container: HTMLElement, first: MapOptions): WorldMap {
       if (moveNow) move(wide || !keep ? { k: 1, x: 0, y: 0 } : place(keep.lon, keep.lat, keep.k), false);
     },
     only(keys) { shown = keys; colour(); nameCountries(); },
+    frame: frameOn,
     hover(key) { svg.querySelectorAll('.hover').forEach((n) => n.classList.remove('hover')); if (key) items.get(key)?.node.classList.add('hover'); },
     world,
     home() { if (options.focus) move(place(...options.focus)); else world(); },

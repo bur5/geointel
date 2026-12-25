@@ -445,32 +445,36 @@ export function linksSection(
       <p class="effects">→ ${esc(kinds.slice(0, 3).map((k) => effect(event, k, lang)).join('; '))}</p></li>`;
   }).join('');
   const year = data?.countries[iso3]?.trade?.year ?? Object.values(data?.countries ?? {}).find((c) => c.trade?.year)?.trade?.year;
-  return head + `<div class="links-layout">${graph(ctx, iso3, links)}
+  return head + `<div class="links-layout"><div class="links-figure">${graph(ctx, iso3, links)}
+      <div class="legend">${KIND_ORDER.map((k) => `<span class="legend-key"><i class="k-${k}"></i>${esc(d.linkKind[k])}</span>`).join('')}</div></div>
     <div><h3 class="sub">${esc(d.ifEvent(d.chainEvent[event], ctx.name(iso3)))}</h3><ul class="link-list">${list}</ul>${restLine}
-    <p class="muted-text small">${esc(d.tradeNote(year ? String(year) : ''))}</p></div></div>
-    <div class="legend">${KIND_ORDER.map((k) => `<span class="legend-key"><i class="k-${k}"></i>${esc(d.linkKind[k])}</span>`).join('')}</div>`;
+    <p class="muted-text small">${esc(d.tradeNote(year ? String(year) : ''))}</p></div></div>`;
 }
 
 function graph(ctx: ViewContext, iso3: string, links: CountryLink[]) {
-  const w = 720, h = 440, cx = w / 2, cy = h / 2; // wide enough for the longest names on both sides
+  const w = 640, h = 480, cx = w / 2, cy = h / 2;
   const max = Math.max(...links.map((l) => l.score));
   const nodes = links.map((link, i) => {
     const angle = (i / links.length) * Math.PI * 2 - Math.PI / 2;
-    const r = 120 + (1 - link.score / max) * 70;
-    return { link, x: cx + Math.cos(angle) * r * 1.15, y: cy + Math.sin(angle) * r * 0.92, size: 10 + (link.score / max) * 12 };
+    const r = 118 + (1 - link.score / max) * 52;
+    return { link, x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r, size: 10 + (link.score / max) * 12 };
   });
   const edges = nodes.map((n) => `<line x1="${cx}" y1="${cy}" x2="${n.x.toFixed(1)}" y2="${n.y.toFixed(1)}" class="edge k-${n.link.reasons[0].kind}" stroke-width="${(1 + (n.link.score / max) * 5).toFixed(1)}"/>`).join('');
   const dots = nodes.map((n) => {
-    const name = ctx.esc(ctx.name(n.link.iso3));
+    const full = ctx.name(n.link.iso3);
+    const name = ctx.esc(full);
+    // A long name takes two lines, so that it fits beside its circle.
+    const cut = full.length > 15 ? [...full].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0).sort((a, b) => Math.abs(a - full.length / 2) - Math.abs(b - full.length / 2))[0] : undefined;
+    const lines = cut ? [full.slice(0, cut), full.slice(cut + 1)] : [full];
     const anchor = n.x < cx - 10 ? 'end' : n.x > cx + 10 ? 'start' : 'middle';
     const dx = anchor === 'end' ? -(n.size + 5) : anchor === 'start' ? n.size + 5 : 0;
-    const dy = anchor === 'middle' ? (n.y < cy ? -(n.size + 6) : n.size + 14) : 4;
+    const dy = (anchor === 'middle' ? (n.y < cy ? -(n.size + 7) - (lines.length - 1) * 18 : n.size + 18) : 6 - (lines.length - 1) * 9);
     return `<g class="node" data-select="${n.link.iso3}" tabindex="0" role="button" aria-label="${name}">
       <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.size.toFixed(1)}" class="k-${n.link.reasons[0].kind}"/>
-      <text x="${(n.x + dx).toFixed(1)}" y="${(n.y + dy).toFixed(1)}" text-anchor="${anchor}">${name}</text></g>`;
+      <text text-anchor="${anchor}">${lines.map((line, i) => `<tspan x="${(n.x + dx).toFixed(1)}" y="${(n.y + dy + i * 18).toFixed(1)}">${ctx.esc(line)}</tspan>`).join(' ')}</text></g>`;
   }).join('');
   return `<svg class="link-graph" viewBox="0 0 ${w} ${h}" role="group" aria-label="${ctx.esc(vt(ctx.lang).linksTitle)}">${edges}${dots}
-    <circle cx="${cx}" cy="${cy}" r="30" class="center"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" class="center-label">${ctx.esc(ctx.name(iso3)).slice(0, 14)}</text></svg>`;
+    <circle cx="${cx}" cy="${cy}" r="36" class="center"/><text x="${cx}" y="${cy + 6}" text-anchor="middle" class="center-label">${ctx.esc(ctx.name(iso3)).slice(0, 14)}</text></svg>`;
 }
 
 // ---------------------------------------------------------------------------- migration

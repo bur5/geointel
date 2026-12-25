@@ -11,7 +11,7 @@
 .nav-more > summary svg { width: 15px; height: 15px; transition: transform .15s; } .nav-more[open] > summary svg { transform: rotate(180deg); }
 .nav-more-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 210px; padding: 6px; border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); display: grid; }
 .nav-more-panel a { padding: 9px 12px; border-radius: 2px; color: var(--ink); text-decoration: none; } .nav-more-panel a:hover { background: var(--hover); } .nav-more-panel a[aria-current] { font-weight: 600; background: var(--raised); }
-.topbar-meta { display: flex; align-items: center; gap: 6px; margin-left: auto; padding-right: 142px; /* the assistant's button stands here */ }
+.topbar-meta { display: flex; align-items: center; gap: 6px; margin-left: auto; padding-right: 142px; /* the assistant's button stands here */ } html[lang="en"] .topbar-meta { padding-right: 98px; }
 .find { display: flex; align-items: center; gap: 9px; width: 264px; height: 34px; padding: 0 7px 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--paper); color: var(--muted); text-align: left; }
 .find:hover { border-color: var(--ink-2); color: var(--ink-2); } .find svg { width: 17px; height: 17px; } .find span { flex: 1; white-space: nowrap; overflow: hidden; }
 kbd { padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 2px; background: var(--panel); color: var(--ink-2); font: inherit; font-size: 13px; line-height: 19px; white-space: nowrap; }
@@ -25,7 +25,7 @@ kbd { padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 2px; 
 .theme-switch svg, .anim-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .anim-toggle { border-top: 1px solid var(--line); border-radius: 0 0 2px 2px; } .anim-toggle:disabled { opacity: .6; cursor: default; }
 @media (max-width: 1360px) { .find { width: 196px; } .topbar { gap: 14px; } .main-nav > a, .main-nav .nav-more > summary { padding: 0 9px; } }
-@media (max-width: 1180px) { .find { width: 36px; padding: 0; justify-content: center; border-color: transparent; background: transparent; } .find span, .find kbd { display: none; } .topbar-meta { padding-right: 44px; } }
+@media (max-width: 1180px) { .find { width: 36px; padding: 0; justify-content: center; border-color: transparent; background: transparent; } .find span, .find kbd { display: none; } .topbar-meta, html[lang="en"] .topbar-meta { padding-right: 44px; } }
 
 /* Bar under the thumb and the menu sheet (phones and narrow tablets) */
 .tabbar { display: none; }
