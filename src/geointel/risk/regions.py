@@ -1,6 +1,7 @@
 """Assign event coordinates to first-level administrative regions (Natural Earth, public domain)."""
 
 import json
+import math
 from collections import defaultdict
 from math import hypot
 
@@ -12,6 +13,7 @@ URL = (
     "ne_10m_admin_1_states_provinces.geojson"
 )
 MAX_DISTANCE_DEG = 3.0
+SEA_DEG = 0.2  # 12 nautical miles, the limit of territorial waters (docs/backtest-rules.md)
 
 
 def _rings(geometry: dict) -> list[list[list[float]]]:
@@ -45,16 +47,18 @@ class RegionIndex:
     def __init__(self, geojson: dict):
         iso2_to_iso3 = {c.iso2: c.iso3 for c in universe()}
         self.by_country: dict[str, list[tuple]] = defaultdict(list)
+        self.land: list[tuple] = []  # every shape, also those without a country code
         for feature in geojson.get("features") or []:
             props = feature.get("properties") or {}
             iso3 = iso2_to_iso3.get(str(props.get("iso_a2") or "").upper())
-            if not iso3:
-                continue
             rings = _rings(feature.get("geometry") or {})
             if not rings:
                 continue
             xs = [p[0] for r in rings for p in r]
             ys = [p[1] for r in rings for p in r]
+            self.land.append(((min(xs), min(ys), max(xs), max(ys)), rings))
+            if not iso3:
+                continue
             names = (
                 props.get("name_en") or props.get("name") or "",
                 props.get("name_ru") or props.get("name_en") or props.get("name") or "",
@@ -106,6 +110,26 @@ class RegionIndex:
                     if d < best_d:
                         best, best_d = names, d
         return best
+
+    def at_sea(self, iso3: str, lat: float, lon: float) -> bool:
+        """More than 12 nautical miles from any land of any country (disputed land counts as
+        land, whoever the shapes give it to)."""
+        for (x0, y0, x1, y1), rings, _names in self.by_country.get(iso3) or []:
+            if x0 <= lon <= x1 and y0 <= lat <= y1 and any(_inside(lon, lat, r) for r in rings):
+                return False
+        shrink = max(math.cos(math.radians(lat)), 0.1)  # a degree of longitude, in latitude ones
+        wide = SEA_DEG / shrink
+        for (x0, y0, x1, y1), rings in self.land:
+            if not (x0 - wide <= lon <= x1 + wide and y0 - SEA_DEG <= lat <= y1 + SEA_DEG):
+                continue
+            for ring in rings:
+                if _inside(lon, lat, ring):
+                    return False
+                scaled = [[x * shrink, y] for x, y in ring]
+                for a, b in zip(scaled, scaled[1:], strict=False):
+                    if _segment_distance(lon * shrink, lat, a, b) <= SEA_DEG:
+                        return False
+        return bool(self.land)
 
 
 def annotate(events: list[dict], index: RegionIndex) -> None:

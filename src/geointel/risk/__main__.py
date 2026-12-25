@@ -927,15 +927,19 @@ def main(argv: list[str] | None = None) -> int:
                     separators=(",", ":"),
                 )
             )
-            conflict_levels = ucdp_ged.region_levels(
+            ged_rows = ucdp_ged.mark_sea(
                 [*ged_payload.get("annual", []), *ged_payload.get("candidate", [])],
+                extras["region_index"].at_sea,
+            )
+            conflict_levels = ucdp_ged.region_levels(
+                ged_rows,
                 extras["region_index"].locate,
                 now.date(),
                 grid.regions if grid else None,
             )
-            ged_totals = ucdp_ged.country_totals(
-                [*ged_payload.get("annual", []), *ged_payload.get("candidate", [])], now.date()
-            )
+            ged_totals = ucdp_ged.country_totals(ged_rows, now.date())
+            at_sea = {c: round(v["sea_12m"]) for c, v in ged_totals.items() if v["sea_12m"] >= 5}
+            print(f"[ged] deaths at sea in 12 months, not counted at home: {at_sea or 'none'}")
             if ged_payload.get("monthly_table"):
                 monthly_conflict = ucdp_ged.monthly_forecast(
                     ged_payload["monthly_table"],
@@ -1040,6 +1044,7 @@ def main(argv: list[str] | None = None) -> int:
         if ged_totals
         else None
     )
+    fresh = {c: float(t.get("state_12m", 0.0)) for c, t in ged_totals.items()}
     histogram = apply_danger(
         snapshot,
         signals,
@@ -1047,7 +1052,15 @@ def main(argv: list[str] | None = None) -> int:
         regional,
         home_deaths,
         other_deaths,
+        fresh or None,
     )
+    raised = {
+        code: x["deaths"]
+        for code, entry in signals["countries"].items()
+        for x in (entry.get("danger") or {}).get("drivers", [])
+        if x["risk"] == "fresh_fighting"
+    }
+    print(f"[danger] fresh fighting at home (deaths in 12 months): {raised or 'none'}")
     print(f"[danger] levels: {histogram}")
     # Share of a country's conflict deaths (12 months) that UCDP locates only to the country:
     # they are in no region, so regional levels may be too low (Ukraine ~90% in Nov 2026).

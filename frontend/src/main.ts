@@ -159,7 +159,7 @@ const ongoingOf = (c: CountryEntry): Ongoing => {
   const drivers = dangerOf(c)?.drivers ?? [];
   const internal = drivers.find((d) => d.risk === 'internal_armed_conflict' && d.active);
   const humanitarian = drivers.find((d) => d.risk === 'humanitarian_crisis' && d.active);
-  const home = drivers.filter((d) => d.active && !d.abroad && (d.risk === 'internal_armed_conflict' || d.risk === 'interstate_conflict'));
+  const home = drivers.filter((d) => d.risk === 'fresh_fighting' || (d.active && !d.abroad && (d.risk === 'internal_armed_conflict' || d.risk === 'interstate_conflict')));
   return {
     warIntensity: internal ? internal.intensity ?? undefined : undefined, // unknown counts as war
     humanitarianLevel: humanitarian?.level,
@@ -169,7 +169,7 @@ const ongoingOf = (c: CountryEntry): Ongoing => {
 /** Visitor advice follows the ministries' median (the "for visitors" assessment, 1.20.0) and is
  * floored only by fighting on the country's own territory, not by its whole danger level. */
 const homeFloor = (c: CountryEntry) => Math.max(1, ...(dangerOf(c)?.drivers ?? [])
-  .filter((d) => d.active && !d.abroad && d.risk !== 'humanitarian_crisis').map((d) => Math.min(4, d.level)));
+  .filter((d) => d.risk === 'fresh_fighting' || (d.active && !d.abroad && d.risk !== 'humanitarian_crisis')).map((d) => Math.min(4, d.level)));
 const travelOf = (c: CountryEntry) => {
   const v = travelVerdict(c, labelOf, lang, hazardsData, t().months, undefined, ongoingOf(c));
   const tr = dangerOf(c)?.travel;

@@ -292,6 +292,37 @@ fighting. The rule, fixed before any code or run:
   the 250+ step is dropped and the check repeated once; if it still fails, the rule is not
   adopted and the change log says so. Decision (b) stands either way (already decided).
 
+## Fresh fighting at home (written 2026-12-23, before any code or run)
+
+The country level learns about a conflict from the UCDP yearly release, which appears in the
+middle of the next year. A conflict that starts in between is not seen: on 23 December 2026
+Saudi Arabia had model level 1 with 25+ battle deaths on its territory in the last known
+months, while its Asir region was at level 4.
+
+- **Proposed rule.** 25 or more deaths in state-based fighting (UCDP type 1) on the country's
+  own territory in the last 12 known months (GED and Candidate) give the country at least
+  level 3. It never gives level 4 and never lowers a level.
+- **Rows.** Every country-month 2000-2020. A row is issued at the start of month *m* with GED
+  months up to *m* - 2. The yearly release known then: year *Y* - 1 from July, *Y* - 2 before.
+  Fresh fighting: 25+ deaths in months *m* - 13 .. *m* - 2 and fewer than 25 in the known
+  yearly release. Compared with: quiet (both under 25) and known conflict (yearly release
+  25-999).
+- **Truth.** 25+ deaths in state-based fighting at home in months *m* .. *m* + 11.
+- **Decision (one run, tuning and validation, control period closed).** The site's own band for
+  level 3 starts at a 5% chance in 12 months. The rule is adopted if, in both periods, the
+  share for fresh fighting has its lower 95% bound (resampling countries) at or above 5% and at
+  or above the share of the quiet rows. Otherwise the rule is not built. The limit of 25 deaths
+  is the UCDP definition of a conflict and is not tuned.
+- **Known weakness.** GED yearly data are cleaner than the Candidate data used live.
+- **Clarification (written 2026-12-23 after the first run and the first live preview, before
+  the second run).** The preview raised Sri Lanka: a US submarine sank an Iranian frigate in
+  international waters off its coast on 4 March 2026 and GED lists the dead under Sri Lanka.
+  The rule says "on the country's own territory", so events at sea do not count: GED precision
+  7 (international waters), or coordinates more than 0.2 degrees (12 nautical miles, the limit
+  of territorial waters) from any land. The same applies to deaths by region and to other
+  violence. The check is repeated once with this definition and the same decision rule; the
+  distance is a legal limit and is not tuned.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
@@ -476,3 +507,15 @@ fighting. The rule, fixed before any code or run:
   (113/120); validation 1.1% (7/616), 16% (16/100), 67% (151/226), 100% (38/38). **Adopted with
   both steps** on the first try. (Before the change, 1 December: level 2 above level 3 in both
   periods.)
+- 2026-12-23, **fresh fighting at home** (model 1.23.0 on branch model/fresh-fighting, run
+  51438004626; tuning and validation only, control period closed). Share of country-months
+  followed by 25+ deaths in state-based fighting at home within 12 months, 95% interval over
+  countries: tuning quiet 2.3% (1.7–3.1%), **fresh 51% (40–61%)**, known minor conflict 74%
+  (64–81%), known war 89%; validation quiet 1.6% (0.9–2.6%), **fresh 62% (46–79%)**, known
+  minor 80% (70–89%), known war 98%. Both lower bounds are far above 5%: **adopted** (1.24.0).
+- 2026-12-23, **fresh fighting at home, second run with events at sea left out** (branch
+  model/fresh-fighting, run 51450995386; tuning and validation only). Tuning: quiet 2.4%
+  (1.7–3.1%), **fresh 52% (41–62%)**, known minor 74%, known war 89%; validation: quiet 1.6%,
+  **fresh 62% (46–79%)**, known minor 80%, known war 98%. The rule stands: **adopted** (1.24.0).
+  The geometry did not catch the Sri Lankan case (GED places it next to the coast); it is
+  corrected by hand with a source (`AT_SEA_BY_SOURCE`), and the rule itself was not changed.

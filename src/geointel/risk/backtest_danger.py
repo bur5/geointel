@@ -201,3 +201,85 @@ def group_label_check(
             )
             out[key.value][name] = part
     return out
+
+
+LEVEL_3_FROM = 0.05  # lower edge of the level-3 band (danger.THRESHOLDS["A"])
+
+
+def _fresh_rows(monthly, countries, first_year: int, last_year: int) -> list[dict]:
+    """Country-months with the group known at the start of the month and the 12-month truth."""
+    from geointel.risk.backtest_monthly import _shift
+
+    out = []
+    for iso3, born in countries.items():
+        deaths = monthly.get(iso3) or {}
+        yearly: dict[int, float] = {}
+        for (y, _m), d in deaths.items():
+            yearly[y] = yearly.get(y, 0.0) + d
+        for year in range(max(first_year, born or first_year), last_year + 1):
+            for month in range(1, 13):
+                known = yearly.get(year - (1 if month >= 7 else 2), 0.0)
+                recent = sum(deaths.get(_shift(year, month, b), 0.0) for b in range(2, 14))
+                ahead = sum(deaths.get(_shift(year, month, -b), 0.0) for b in range(0, 12))
+                if known >= BROAD_DEATHS:
+                    group = "known_war" if known >= WAR_DEATHS else "known_minor"
+                else:
+                    group = "fresh" if recent >= BROAD_DEATHS else "quiet"
+                out.append(
+                    {"iso3": iso3, "year": year, "group": group, "y": int(ahead >= BROAD_DEATHS)}
+                )
+    return out
+
+
+def _cluster_interval(rows: list[dict], samples: int = 1000) -> tuple[float, float]:
+    """95% interval of the share, resampling whole countries."""
+    import random
+
+    by: dict[str, list[int]] = {}
+    for r in rows:
+        cell = by.setdefault(r["iso3"], [0, 0])
+        cell[0] += r["y"]
+        cell[1] += 1
+    cells = list(by.values())
+    if not cells:
+        return 0.0, 1.0
+    rng = random.Random(20261223)
+    shares = []
+    for _ in range(samples):
+        pick = rng.choices(cells, k=len(cells))
+        shares.append(sum(c[0] for c in pick) / sum(c[1] for c in pick))
+    shares.sort()
+    return shares[int(0.025 * samples)], shares[int(0.975 * samples) - 1]
+
+
+def check_fresh_fighting(
+    monthly: Mapping[str, Mapping[tuple[int, int], float]],
+    countries: Mapping[str, int | None],
+    periods: Mapping[str, tuple[int, int]],
+) -> dict:
+    """docs/backtest-rules.md, "Fresh fighting at home" (written 2026-12-23)."""
+    out: dict = {}
+    for name, (lo, hi) in periods.items():
+        rows = _fresh_rows(monthly, countries, lo, hi)
+        part: dict = {}
+        for group in ("quiet", "fresh", "known_minor", "known_war"):
+            chunk = [r for r in rows if r["group"] == group]
+            low, high = _cluster_interval(chunk)
+            part[group] = {
+                "months": len(chunk),
+                "countries": len({r["iso3"] for r in chunk}),
+                "events": sum(r["y"] for r in chunk),
+                "rate": round(sum(r["y"] for r in chunk) / len(chunk), 4) if chunk else None,
+                "low": round(low, 4),
+                "high": round(high, 4),
+            }
+        fresh, quiet = part["fresh"], part["quiet"]
+        part["passes"] = bool(
+            fresh["months"]
+            and fresh["low"] >= LEVEL_3_FROM
+            and quiet["rate"] is not None
+            and fresh["low"] >= quiet["rate"]
+        )
+        out[name] = part
+    out["adopted"] = all(out[name]["passes"] for name in periods)
+    return out
