@@ -101,7 +101,7 @@
 .acc-reliability > p { max-width: 78ch; }
 .gi-panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 28px; }
 .gi-reliability { margin: 0; display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 8px; align-content: start; }
-.gi-reliability figcaption { display: grid; gap: 2px; font-size: 14px; line-height: 1.35; }
+.gi-reliability figcaption { display: grid; align-content: start; gap: 2px; font-size: 14px; line-height: 1.35; }
 .gi-reliability figcaption span { color: var(--muted); font-size: 12.5px; }
 .gi-reliability svg { width: 100%; height: auto; overflow: visible; }
 .gi-perfect { stroke: var(--ink-2, var(--ink)); stroke-width: 1.5; stroke-dasharray: 6 4; }
