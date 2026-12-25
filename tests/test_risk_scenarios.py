@@ -287,6 +287,22 @@ def test_accuracy_scores_forecasts_after_thirty_days():
     assert later["summary"]["k"]["brier"] == 0.01 and len(later["series"]["k"]) == 2
 
 
+def test_resolutions_name_real_scenarios_with_sources():
+    from datetime import date
+
+    from geointel.risk import accuracy
+    from geointel.risk.scenarios import CATALOGUE
+
+    keys = {s.key for s in CATALOGUE}
+    for key, events in accuracy.RESOLUTIONS.items():
+        assert key in keys
+        for day, url in events:
+            assert date.fromisoformat(day) and url.startswith("https://")
+    # the Dhi Qar strike of 21 December falls in the window of a forecast made on 25 November
+    assert accuracy._happened("iraq_strikes", date(2026, 11, 25), date(2026, 12, 25)) == 1
+    assert accuracy._happened("iraq_strikes", date(2026, 12, 21), date(2027, 1, 20)) == 0
+
+
 def test_accuracy_does_not_score_a_window_nobody_checked():
     from datetime import date
 
