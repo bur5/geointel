@@ -1,6 +1,17 @@
 {
  "schema": "geointel-panel-v1",
  "date": "2026-12-24",
+ "label_ru": "Оценка ИИ-консилиума, не модель",
+ "label_en": "AI panel estimate, not the model",
+ "independence_ru": "Условная: пять проходов по очереди сделала одна и та же ИИ-модель в одной сессии; каждый зафиксирован коммитом до следующего.",
+ "range_ru": "low и high — самая низкая и самая высокая из пяти оценок, это разброс мнений, а не доверительный интервал.",
+ "frozen_commit": "45e93d0",
+ "network_calls": 115,
+ "model": {
+  "version": "1.22.1",
+  "generated_at": "2026-12-24T09:17:19.461700+00:00",
+  "file": "risk-data: history/2026-12-24-scenarios.json"
+ },
  "passes": [
   {
    "pass": 1,
@@ -537,6 +548,7 @@
   {
    "key": "russia_nato",
    "title_ru": "Военное нападение России на страну НАТО",
+   "event_ru": "Вооружённые силы России (в том числе без опознавательных знаков, если правительство пострадавшей страны признаёт это нападением) наносят удар по территории государства НАТО или вторгаются на неё, с погибшими или захватом территории. Диверсии, кибератаки и нарушения воздушного пространства без жертв не считаются.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -550,7 +562,17 @@
      "low": 0.01,
      "high": 0.13,
      "spread_logit": 1.07,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0053,
+      "low": 0.001,
+      "high": 0.021
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -564,13 +586,81 @@
      "low": 0.08,
      "high": 0.42,
      "spread_logit": 0.81,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0476,
+      "low": 0.0091,
+      "high": 0.1728
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "18.12 дроны поразили три торговых судна у Сулины, одно — в водах Румынии; Румыния винит Россию",
+    "атаки на суда у берегов Румынии и Болгарии идут с октября",
+    "разведки говорят о растущем риске ограниченной вылазки"
+   ],
+   "against_ru": [
+    "Румыния не называет случившееся нападением на себя, цель — чужие торговые суда",
+    "НАТО не видит признаков подготовки удара",
+    "за всю войну нет бесспорного удара по суше НАТО с погибшими"
+   ],
+   "would_change_ru": [
+    "решение, считать ли территориальные воды территорией НАТО в нашем правиле",
+    "гибель гражданина страны НАТО от дрона",
+    "остановка атак на суда при перемирии"
+   ],
+   "verdict_ru": "Зависит от правила. Если случай 18.12 засчитывать, ближе к правде консилиум, и даже его 3,4 % на месяц мало. Если не засчитывать, ближе модель, а консилиум завышен.",
+   "resolution": {
+    "source_ru": "Заявление правительства пострадавшей страны или НАТО, подтверждённое не менее двух из Reuters, AP, AFP.",
+    "note_ru": "Правило не говорит прямо, входят ли территориальные воды и чужие торговые суда."
+   },
+   "sources": [
+    {
+     "title_ru": "The Star / Reuters: НАТО усиливает защиту Румынии от дронов",
+     "url": "https://www.thestar.com.my/news/world/2026/12/22/nato-allies-deploy-anti-drone-assets-to-romania-as-black-sea-attacks-mount",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "Meduza: страхи нападения на НАТО и что говорят разведки",
+     "url": "https://meduza.io/en/feature/2026/12/21/european-officials-fear-russia-could-attack-nato-within-weeks-putin-calls-the-warnings-nonsense-while-nato-says-it-sees-no-signs-of-an-impending-attack",
+     "date": "2026-12-21"
+    },
+    {
+     "title_ru": "Insurance Journal / Bloomberg: оценки европейских разведок",
+     "url": "https://www.insurancejournal.com/news/international/2026/12/16/896070.htm",
+     "date": "2026-12-16"
+    },
+    {
+     "title_ru": "NV: разведки расходятся в оценке риска",
+     "url": "https://english.nv.ua/nation/europe-russia-conflict-analysts-split-on-risks-50669509.html",
+     "date": null
+    },
+    {
+     "title_ru": "polymarkets.co.il: рынок об ударе России по стране ЕС",
+     "url": "https://polymarkets.co.il/de/news/polymarket-russia-eu-strike-odds-spike-2027/",
+     "date": "2026-12-08"
+    },
+    {
+     "title_ru": "Polymarket: рынки о военных ударах (снимок)",
+     "url": "https://polymarket.com/predictions/military-strikes",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   },
   {
    "key": "russia_nato_war",
    "title_ru": "Большая война России с НАТО",
+   "event_ru": "Боевые действия между вооружёнными силами России и нескольких государств НАТО, идущие дольше семи дней, или военный ответ альянса по статье 5 на нападение России.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -584,7 +674,17 @@
      "low": 0.001,
      "high": 0.003,
      "spread_logit": 0.42,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0014,
+      "low": 0.0003,
+      "high": 0.0045
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -598,13 +698,64 @@
      "low": 0.006,
      "high": 0.035,
      "spread_logit": 0.62,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0125,
+      "low": 0.0028,
+      "high": 0.0387
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "спираль из инцидента у Калининграда или Румынии",
+    "рост гибридных атак и взаимных угроз"
+   ],
+   "against_ru": [
+    "ни одного случая за 77 лет",
+    "российская армия занята Украиной",
+    "на инциденты альянс отвечает консультациями и ПВО"
+   ],
+   "would_change_ru": [
+    "применение статьи 5",
+    "прямой огонь между силами России и страны НАТО"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Официальные заявления НАТО о применении статьи 5 или о боях; UCDP Candidate.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Meduza: страхи нападения на НАТО и что говорят разведки",
+     "url": "https://meduza.io/en/feature/2026/12/21/european-officials-fear-russia-could-attack-nato-within-weeks-putin-calls-the-warnings-nonsense-while-nato-says-it-sees-no-signs-of-an-impending-attack",
+     "date": "2026-12-21"
+    },
+    {
+     "title_ru": "Insurance Journal / Bloomberg: оценки европейских разведок",
+     "url": "https://www.insurancejournal.com/news/international/2026/12/16/896070.htm",
+     "date": "2026-12-16"
+    },
+    {
+     "title_ru": "NV: разведки расходятся в оценке риска",
+     "url": "https://english.nv.ua/nation/europe-russia-conflict-analysts-split-on-risks-50669509.html",
+     "date": null
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   },
   {
    "key": "ukraine_ceasefire",
    "title_ru": "Прекращение огня между Россией и Украиной",
+   "event_ru": "Общее прекращение огня по всей линии фронта, объявленное обеими сторонами и соблюдаемое не менее 30 дней (локальные и энергетические перемирия не считаются).",
    "horizons": {
     "1m": {
      "estimates": [
@@ -618,7 +769,17 @@
      "low": 0.002,
      "high": 0.01,
      "spread_logit": 0.54,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0183,
+      "low": 0.0062,
+      "high": 0.0449
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -632,13 +793,76 @@
      "low": 0.11,
      "high": 0.33,
      "spread_logit": 0.53,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.2738,
+      "low": 0.0991,
+      "high": 0.5764
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "стороны согласились на три короткие паузы по всей линии",
+    "США давят на быстрый результат, потери России огромны"
+   ],
+   "against_ru": [
+    "прежние паузы длились часы и дни и нарушались",
+    "Путин подтверждает цель взять остаток Донецкой области и всю Запорожскую",
+    "войны, пережившие первый год, в среднем тянутся больше десяти лет"
+   ],
+   "would_change_ru": [
+    "продление праздничных пауз после 7 января",
+    "согласие по территории Донбасса",
+    "срыв переговоров или крупное наступление"
+   ],
+   "verdict_ru": "По месяцу скорее прав консилиум: паузы разорваны, и до 23 января 30 дней тишины подряд почти не набрать. По году расхождение небольшое.",
+   "resolution": {
+    "source_ru": "Объявление обеих сторон и отсутствие боёв по сводкам UCDP Candidate и не менее двух из Reuters, AP, AFP в течение 30 дней.",
+    "note_ru": "Соглашение консилиума: 30 дней тишины должны закончиться внутри окна прогноза."
+   },
+   "sources": [
+    {
+     "title_ru": "LIGA: Россия объявила праздничные паузы",
+     "url": "https://news.liga.net/en/politics/news/trump39s-holiday-truce-putin-declares-nine-day-silence",
+     "date": "2026-12-14"
+    },
+    {
+     "title_ru": "Al Jazeera: Кушнер о «значительной» оставшейся работе",
+     "url": "https://aljazeera.com/news/2026/12/11/kushner-says-considerable-work-left-to-end-ukraine-war",
+     "date": "2026-12-11"
+    },
+    {
+     "title_ru": "Al Jazeera: удержится ли праздничное перемирие",
+     "url": "https://aljazeera.com/news/2026/12/12/russia-ukraine-agree-holiday-ceasefire-will-it-hold",
+     "date": "2026-12-12"
+    },
+    {
+     "title_ru": "CSIS: чем кончались войны прошлого (данные UCDP)",
+     "url": "https://www.csis.org/analysis/how-does-it-end-what-past-wars-tell-us-about-how-save-ukraine",
+     "date": null
+    },
+    {
+     "title_ru": "Polymarket: рынки о мире в Украине (снимок)",
+     "url": "https://polymarket.com/predictions/ukraine-peace-deal",
+     "date": "2026-12-23"
+    },
+    {
+     "title_ru": "Al Jazeera: начало рождественского перемирия",
+     "url": "https://www.aljazeera.com/news/2026/12/24/russia-ukraine-begin-christmas-ceasefire-after-a-day-of-deadly-strikes",
+     "date": "2026-12-24",
+     "after_freeze": true
+    }
+   ]
   },
   {
    "key": "china_taiwan",
    "title_ru": "Блокада или вторжение Китая на Тайвань",
+   "event_ru": "КНР вводит блокаду или «карантин», фактически останавливающий коммерческое судоходство к Тайваню, либо наносит удары или высаживает войска. Учения без остановки судоходства не считаются.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -652,7 +876,17 @@
      "low": 0.001,
      "high": 0.003,
      "spread_logit": 0.42,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0071,
+      "low": 0.0011,
+      "high": 0.0193
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -666,13 +900,59 @@
      "low": 0.009,
      "high": 0.05,
      "spread_logit": 0.6,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0616,
+      "low": 0.0105,
+      "high": 0.1562
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "Минобороны Тайваня видит более частые отработки блокады",
+    "внимание США растянуто между Ираном и Европой"
+   ],
+   "against_ru": [
+    "блокады, ударов и высадок не было больше полувека",
+    "цена для самого Китая огромна"
+   ],
+   "would_change_ru": [
+    "объявление зон досмотра судов",
+    "остановка захода судов в порты Тайваня",
+    "сосредоточение десантных сил"
+   ],
+   "verdict_ru": "Неясно. Модель опирается на рынок (7,5 % до конца 2027), а рынки обычно завышают редкие события. Но и консилиум мог недооценить блокаду. Сомнителен множитель модели ×1,62: самый сильный признак — патруль у филиппинского рифа Скарборо.",
+   "resolution": {
+    "source_ru": "Министерство обороны Тайваня или правительство США, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "SCMP: доклад Минобороны Тайваня о подготовке блокады",
+     "url": "https://www.scmp.com/news/china/military/article/3366011/mainland-china-stepping-preparations-taiwan-blockade-report-says",
+     "date": "2026-09-02"
+    },
+    {
+     "title_ru": "Polymarket: рынки о Тайване (снимок)",
+     "url": "https://polymarket.com/predictions/china",
+     "date": "2026-12-23"
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   },
   {
    "key": "iran_strikes",
    "title_ru": "Новые прямые удары между Ираном и Израилем или США",
+   "event_ru": "Израиль или США наносят удары по территории Ирана, либо Иран — по Израилю или базам США, после последней паузы в боевых действиях.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -686,7 +966,17 @@
      "low": 0.5,
      "high": 0.93,
      "spread_logit": 1.03,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0753,
+      "low": 0.03,
+      "high": 0.16
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -700,13 +990,85 @@
      "low": 0.92,
      "high": 0.99,
      "spread_logit": 0.86,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.5139,
+      "low": 0.2521,
+      "high": 0.7665
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "КСИР сам заявил об ударах по базе в Кувейте 14 и 21–22 декабря",
+    "действующего перемирия нет",
+    "блокада иранских портов продолжается"
+   ],
+   "against_ru": [
+    "попадания не подтверждены",
+    "Трамп отложил решение, новое правительство Израиля осторожнее"
+   ],
+   "would_change_ru": [
+    "сделка США и Ирана",
+    "решение считать только подтверждённые удары",
+    "удар Израиля в январе"
+   ],
+   "verdict_ru": "Скорее прав консилиум. За последние две недели таких эпизодов два, а модель даёт 7,5 % на месяц, потому что делит годовые 50 % поровну на 12 месяцев.",
+   "resolution": {
+    "source_ru": "Признание удара хотя бы одной стороной, подтверждённое не менее двух из Reuters, AP, AFP.",
+    "note_ru": "В accuracy.py уже засчитано событие 14.12 по заявлению КСИР; консилиум исходит из того же чтения."
+   },
+   "sources": [
+    {
+     "title_ru": "Al Jazeera: КСИР заявил об ударе по Patriot в Кувейте",
+     "url": "https://www.aljazeera.com/news/2026/12/22/irans-irgc-says-it-hits-us-patriot-missile-site-at-kuwait-military",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "IranWarLive: хроника, день 297",
+     "url": "https://iranwarlive.com/recaps/day-297",
+     "date": "2026-12-21"
+    },
+    {
+     "title_ru": "Gulf News: США, Израиль и Иран на 22 декабря",
+     "url": "https://gulfnews.com/amp/story/world%2Fmena%2Fusisrael-iran-peace-deal-possible-latest-updates-for-uae-residents-today-dec-22-1.500792239",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "Middle East Monitor: почему Израиль отменил удар по Ирану",
+     "url": "https://www.middleeastmonitor.com/20261222-trumps-refusal-to-join-strikes-among-4-factors-that-thwarted-israeli-attack-on-iran-report/",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "Korea Times / AP: встреча Трампа и Айзенкота",
+     "url": "https://www.koreatimes.co.kr/world/20261223/trump-and-israels-eisenkot-meet-to-discuss-iran-gaza-and-syria-in-their-first-face-to-face-talks",
+     "date": "2026-12-23"
+    },
+    {
+     "title_ru": "Jerusalem Post: Трамп просит Израиль подождать с ударом",
+     "url": "https://www.jpost.com/middle-east/iran-news/article-916589",
+     "date": "2026-11-30"
+    },
+    {
+     "title_ru": "Polymarket через polymarkets.co.il: перемирие США и Ирана по датам (снимок)",
+     "url": "https://polymarkets.co.il/en/market/us-iran-effective-ceasefire-continues-throughptptpt-20261130/",
+     "date": "2026-12-24"
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   },
   {
    "key": "india_pakistan",
    "title_ru": "Военные удары между Индией и Пакистаном",
+   "event_ru": "Удары авиацией, ракетами или артиллерией через границу или линию контроля с погибшими, признанные хотя бы одной из сторон.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -720,7 +1082,17 @@
      "low": 0.01,
      "high": 0.035,
      "spread_logit": 0.45,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.043,
+      "low": 0.0143,
+      "high": 0.0983
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -734,13 +1106,63 @@
      "low": 0.12,
      "high": 0.33,
      "spread_logit": 0.45,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.3481,
+      "low": 0.1334,
+      "high": 0.6135
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "Дели обещает отвечать ударом на крупный теракт",
+    "три крупных кризиса за десять лет"
+   ],
+   "against_ru": [
+    "после мая 2025 года крупных инцидентов на границе не сообщается",
+    "стрельба в январе 2026 — без жертв"
+   ],
+   "would_change_ru": [
+    "крупный теракт в Кашмире",
+    "отзыв договорённости военных о тишине"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Признание хотя бы одной стороной (армия, МИД), подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Patrika: стрельба на линии контроля без жертв",
+     "url": "https://www.patrika.com/en/national-news/tensions-rise-again-on-loc-pakistans-sudden-firing-met-with-strong-retaliation-from-the-army-20280510",
+     "date": "2026-01-21"
+    },
+    {
+     "title_ru": "Carnegie: перемирие Индии и Пакистана, счёт нарушений",
+     "url": "https://carnegieendowment.org/india/research/2022/02/bordering-on-peace-evaluating-the-impact-of-the-india-pakistan-ceasefire",
+     "date": "2022-02"
+    },
+    {
+     "title_ru": "Polymarket: рынки о военных ударах (снимок)",
+     "url": "https://polymarket.com/predictions/military-strikes",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   },
   {
    "key": "korea",
    "title_ru": "Вооружённое столкновение на Корейском полуострове",
+   "event_ru": "Вооружённое столкновение между КНДР и Республикой Корея с погибшими.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -754,7 +1176,17 @@
      "low": 0.005,
      "high": 0.025,
      "spread_logit": 0.65,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0045,
+      "low": 0.0008,
+      "high": 0.0191
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -768,13 +1200,70 @@
      "low": 0.045,
      "high": 0.23,
      "spread_logit": 0.68,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0425,
+      "low": 0.0074,
+      "high": 0.1661
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "больше 40 переходов линии солдатами КНДР за октябрь–ноябрь",
+    "предупредительные выстрелы Юга 201 раз с августа",
+    "Пхеньян грозит упреждающими мерами"
+   ],
+   "against_ru": [
+    "после 2010 года ни одного боя с погибшими",
+    "зимой работы у линии сворачиваются"
+   ],
+   "would_change_ru": [
+    "ответный огонь КНДР",
+    "возобновление работ весной",
+    "договорённость о линии через Командование ООН"
+   ],
+   "verdict_ru": "Скорее прав консилиум, но уверенность низкая: осенние стычки у линии реальны, а в модели весят мало (×1,2). Самый сильный признак модели (×2,0) — оправдание экс-президента Юн Сок Ёля, к стычкам он не относится.",
+   "resolution": {
+    "source_ru": "Объединённый комитет начальников штабов Южной Кореи, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "JoongAng Daily: ответ Сеула на угрозы Ким Ё Чжон",
+     "url": "https://www.koreajoongangdaily.com/korea/south-korean-military-fires-back-at-kim-yojong-over-mdl-threat-warns-of-decisive-response/12930083",
+     "date": "2026-10-20"
+    },
+    {
+     "title_ru": "Korea Times: укрепления у разделительной линии",
+     "url": "https://www.koreatimes.co.kr/southkorea/defense/20261003/north-koreas-border-fortification-raises-questions-over-dmz-buffer-role",
+     "date": "2026-10-03"
+    },
+    {
+     "title_ru": "Herald: переходы линии в октябре–ноябре",
+     "url": "https://mbiz.heraldcorp.com/article/10955350",
+     "date": "2026-12-01"
+    },
+    {
+     "title_ru": "Wikiwand: список пограничных инцидентов КНДР и Южной Кореи",
+     "url": "https://www.wikiwand.com/en/articles/List_of_border_incidents_involving_North_and_South_Korea",
+     "date": null
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   },
   {
    "key": "moldova_transnistria",
    "title_ru": "Вооружённый конфликт в Молдове и Приднестровье",
+   "event_ru": "Боевые столкновения с погибшими между силами Молдовы (или Украины) и российскими либо приднестровскими вооружёнными формированиями, или военная операция России на территории Молдовы.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -788,7 +1277,17 @@
      "low": 0.001,
      "high": 0.006,
      "spread_logit": 0.68,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0036,
+      "low": 0.0012,
+      "high": 0.0108
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -802,13 +1301,49 @@
      "low": 0.012,
      "high": 0.055,
      "spread_logit": 0.57,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0343,
+      "low": 0.0119,
+      "high": 0.0996
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "МИД России пригрозил «всеми необходимыми средствами»",
+    "Украина укрепляет границу с Приднестровьем"
+   ],
+   "against_ru": [
+    "с 1992 года ни одного столкновения с погибшими",
+    "подтверждённых инцидентов нет",
+    "у России там малые силы без снабжения"
+   ],
+   "would_change_ru": [
+    "диверсия или удар по складам",
+    "переброска украинских войск к границе"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Правительство Молдовы или ОБСЕ, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Evenimentul Zilei: угрозы Москвы по Приднестровью",
+     "url": "https://evz.ro/amenintare-de-la-moscova-rusia-invoca-riscuri-in-transnistria-si-avertizeaza-ca-isi-va-proteja-cetatenii-prin-toate-mijloacele.html",
+     "date": "2026-12-21"
+    }
+   ]
   },
   {
    "key": "belarus_front",
    "title_ru": "Новый фронт с территории Беларуси",
+   "event_ru": "Наземное наступление или удары вооружённых сил Беларуси либо России с территории Беларуси по Украине или стране НАТО, открывающие новое направление боевых действий (отдельные пуски ракет и дронов без наземной операции не считаются).",
    "horizons": {
     "1m": {
      "estimates": [
@@ -822,7 +1357,17 @@
      "low": 0.0015,
      "high": 0.007,
      "spread_logit": 0.56,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0053,
+      "low": 0.0016,
+      "high": 0.0177
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -836,13 +1381,53 @@
      "low": 0.015,
      "high": 0.075,
      "spread_logit": 0.6,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0451,
+      "low": 0.0139,
+      "high": 0.1413
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "соглашение о запасах и госпиталях для российских войск",
+    "Россия может объявить мобилизацию"
+   ],
+   "against_ru": [
+    "эксперты не видят сосредоточения войск",
+    "на подготовку нужно два-три месяца"
+   ],
+   "would_change_ru": [
+    "прибытие ударных частей в Беларусь",
+    "мобилизация в России"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Генштаб Украины или НАТО, подтверждено не менее двух из Reuters, AP, AFP; UCDP Candidate.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Kyiv Independent: возможно ли новое наступление с севера",
+     "url": "https://kyivindependent.com/could-russia-invade-ukraine-again-from-the-north/",
+     "date": "2026-09-03"
+    },
+    {
+     "title_ru": "Хартия-97: соглашение о снабжении российских войск",
+     "url": "https://charter97.org/en/news/2026/12/16/709134/",
+     "date": "2026-12-16"
+    }
+   ]
   },
   {
    "key": "serbia_kosovo",
    "title_ru": "Вооружённое столкновение Сербии и Косово",
+   "event_ru": "Столкновение с погибшими между сербскими силами (армия, полиция или поддерживаемые Белградом вооружённые группы) и полицией Косово либо KFOR, или ввод сербской армии в Косово.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -856,7 +1441,17 @@
      "low": 0.002,
      "high": 0.006,
      "spread_logit": 0.42,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0073,
+      "low": 0.0025,
+      "high": 0.0211
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -870,13 +1465,48 @@
      "low": 0.02,
      "high": 0.07,
      "spread_logit": 0.5,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0685,
+      "low": 0.0243,
+      "high": 0.1843
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "полиция Косово берёт под охрану мост в Митровице",
+    "статус севера не решён"
+   ],
+   "against_ru": [
+    "после Баньски 2023 года крупных столкновений не нашлось",
+    "KFOR остаётся на севере"
+   ],
+   "would_change_ru": [
+    "вооружённый эпизод на севере",
+    "вывод или сокращение KFOR"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "KFOR, полиция Косово или правительство Сербии, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": "Свежих декабрьских источников о севере Косово найти не удалось."
+   },
+   "sources": [
+    {
+     "title_ru": "bne IntelliNews: KFOR меняет роль в Косово",
+     "url": "https://new.intellinews.com/articles/after-27-years-kfor-begins-shifting-its-role-at-kosovo-flashpoints-460148",
+     "date": "2026-08-11"
+    }
+   ]
   },
   {
    "key": "venezuela_guyana",
    "title_ru": "Военные действия Венесуэлы против Гайаны (Эссекибо)",
+   "event_ru": "Вторжение, удар или захват территории Гайаны вооружёнными силами Венесуэлы, либо вооружённый захват судов или нефтяных платформ в спорных водах.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -890,7 +1520,17 @@
      "low": 0.002,
      "high": 0.008,
      "spread_logit": 0.58,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0056,
+      "low": 0.0018,
+      "high": 0.0186
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -904,13 +1544,48 @@
      "low": 0.01,
      "high": 0.09,
      "spread_logit": 0.85,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0367,
+      "low": 0.0116,
+      "high": 0.1174
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "решение суда ООН ждут до января 2027 года",
+    "раньше Венесуэла задерживала суда в спорных водах"
+   ],
+   "against_ru": [
+    "и. о. президента Родригес зовёт к переговорам",
+    "в 2026 году военных инцидентов не сообщается"
+   ],
+   "would_change_ru": [
+    "решение суда в пользу Гайаны и резкий ответ Каракаса",
+    "задержание судна"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Правительство Гайаны, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Rio Times: ожидание решения суда ООН по Эссекибо",
+     "url": "https://riotimesonline.com/essequibo-guyana-ali-unga-venezuela-icj-ruling-2026",
+     "date": "2026-11-08"
+    }
+   ]
   },
   {
    "key": "turkey_greece",
    "title_ru": "Вооружённое столкновение Турции и Греции",
+   "event_ru": "Обмен огнём, таран или удар между вооружёнными силами Турции и Греции в Эгейском или Восточном Средиземном море с погибшими или потерей корабля либо самолёта.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -924,7 +1599,17 @@
      "low": 0.0015,
      "high": 0.006,
      "spread_logit": 0.52,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0013,
+      "low": 0.0002,
+      "high": 0.0134
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -938,13 +1623,48 @@
      "low": 0.015,
      "high": 0.06,
      "spread_logit": 0.51,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0147,
+      "low": 0.0024,
+      "high": 0.1384
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "15.12 два воздушных боя без огня с вооружёнными F-16",
+    "спор вокруг поставок F-35 Турции"
+   ],
+   "against_ru": [
+    "потерь не было двадцать лет",
+    "обе страны в НАТО и избегают огня"
+   ],
+   "would_change_ru": [
+    "столкновение или падение самолёта",
+    "спор о морских зонах с выходом кораблей"
+   ],
+   "verdict_ru": "Неясно: оба числа малы, и это в пределах точности. Два случая с потерями за 30 лет (1996, 2006) ближе к 3 %, двадцать лет без потерь — к 1,5 %.",
+   "resolution": {
+    "source_ru": "Министерство обороны Греции или Турции, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Greek City Times: воздушные бои у Лесбоса",
+     "url": "https://greekcitytimes.com/2026/12/16/greek-and-turkish-fighter-jets-in-tense-dogfight-off-lesvos/",
+     "date": "2026-12-16"
+    }
+   ]
   },
   {
    "key": "sahel_coups",
    "title_ru": "Переворот в одной из стран Сахеля",
+   "event_ru": "Успешный военный переворот (власть сменилась и удержана не меньше 7 дней) в Мали, Буркина-Фасо, Нигере или Чаде.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -958,7 +1678,17 @@
      "low": 0.018,
      "high": 0.045,
      "spread_logit": 0.33,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0317,
+      "low": 0.0143,
+      "high": 0.0655
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -972,13 +1702,54 @@
      "low": 0.2,
      "high": 0.42,
      "spread_logit": 0.38,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.2759,
+      "low": 0.1362,
+      "high": 0.4816
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "мятеж в Ниамее в августе показал раскол армии",
+    "четыре уязвимых правительства сразу"
+   ],
+   "against_ru": [
+    "после июля 2023 года успешных переворотов не было",
+    "режимы охраняет российский корпус"
+   ],
+   "would_change_ru": [
+    "уход или ослабление российского корпуса",
+    "падение снабжения Бамако",
+    "новый мятеж"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Cline Center Coup Data или Powell & Thyne; до их обновления — заявление военных о захвате власти, подтверждённое не менее двух из Reuters, AP, AFP, и 7 дней удержания власти.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Википедия: перевороты и попытки с 2010 года (копия от 07.12.2026)",
+     "url": "https://en.wikipedia.org/wiki/List_of_coups_and_coup_attempts_since_2010",
+     "date": "2026-12-07"
+    },
+    {
+     "title_ru": "AP через ClickOrlando: мятеж в Ниамее подавлен с помощью России",
+     "url": "https://www.clickorlando.com/news/2026/08/31/russia-cements-its-role-as-africa-junta-protector-after-helping-quell-nigers-mutiny/",
+     "date": "2026-08-31"
+    }
+   ]
   },
   {
    "key": "us_guarantee",
    "title_ru": "Ослабление гарантий безопасности США в Европе",
+   "event_ru": "США официально объявляют о выходе из НАТО, либо президент США публично отказывается защищать союзника по статье 5, либо войска США в Европе сокращаются ниже 76 000 — минимума, установленного Конгрессом в законе об оборонном бюджете на 2026 год.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -992,7 +1763,17 @@
      "low": 0.006,
      "high": 0.07,
      "spread_logit": 1.02,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0092,
+      "low": 0.0038,
+      "high": 0.0196
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -1006,13 +1787,61 @@
      "low": 0.07,
      "high": 0.58,
      "spread_logit": 1.12,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.105,
+      "low": 0.0448,
+      "high": 0.2127
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "в Европе 78 000–80 000 военных США при пороге 76 000",
+    "обсуждается сокращение ещё на 5 000",
+    "следующий бюджетный срок — март"
+   ],
+   "against_ru": [
+    "остановки правительства в декабре избежали",
+    "закон требует заверений и 60 дней ожидания",
+    "5 000 могут быть уже объявленными в мае"
+   ],
+   "would_change_ru": [
+    "итог обзора размещения войск",
+    "новая официальная численность",
+    "публичный отказ Трампа защищать союзника"
+   ],
+   "verdict_ru": "Скорее прав консилиум. До порога осталось 2 000–4 000 человек, а в модели этой цифры нет: она опирается на рынок о выходе любой страны из НАТО, то есть на другое событие.",
+   "resolution": {
+    "source_ru": "Официальные документы правительства США (Белый дом, Пентагон, Конгресс).",
+    "note_ru": "Численность публикуют с задержкой; источник — официальные документы США."
+   },
+   "sources": [
+    {
+     "title_ru": "Stars and Stripes: около 78 000 военных США в Европе",
+     "url": "https://www.stripes.com/theaters/europe/2026-11-15/us-troop-levels-europe-eucom-nato-23470991.html",
+     "date": "2026-11-15"
+    },
+    {
+     "title_ru": "Stars and Stripes: порог 76 000 в новом оборонном законе",
+     "url": "https://www.stripes.com/theaters/europe/2026-12-09/ndaa-eucom-troop-levels-23710517.html",
+     "date": "2026-12-09"
+    },
+    {
+     "title_ru": "Fox News: Рубио не исключил вывод войск",
+     "url": "https://www.foxnews.com/politics/us-troops-could-leave-europe-even-shutdown-crisis-averted-rubio-says.amp",
+     "date": "2026-12-10"
+    }
+   ]
   },
   {
    "key": "us_iran",
    "title_ru": "Удары США по территории Ирана",
+   "event_ru": "Вооружённые силы США наносят удар по территории Ирана (не только по судам в море) после последней паузы в боевых действиях.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -1026,7 +1855,17 @@
      "low": 0.12,
      "high": 0.48,
      "spread_logit": 0.66,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0743,
+      "low": 0.0284,
+      "high": 0.1541
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -1040,13 +1879,76 @@
      "low": 0.58,
      "high": 0.92,
      "spread_logit": 0.84,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.5091,
+      "low": 0.2403,
+      "high": 0.7546
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "рынок даёт 50 % на удар до 15 января и около 60 % до 31 января",
+    "CENTCOM велено быть готовым к операции",
+    "Трамп обещал решить по Ирану после Нового года"
+   ],
+   "against_ru": [
+    "Трамп отказался участвовать в израильском ударе",
+    "правило требует подтверждения CENTCOM, а он часто молчит"
+   ],
+   "would_change_ru": [
+    "сделка или снятие блокады",
+    "гибель американских военных",
+    "изменение правила: достаточно слов президента"
+   ],
+   "verdict_ru": "Скорее прав консилиум, а сам он, возможно, занижен. Удары шли и в сентябре, и 2 ноября, а рынок даёт около 55 % до 23 января.",
+   "resolution": {
+    "source_ru": "Министерство обороны США (CENTCOM), подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": "По правилу решает CENTCOM. Удар 2 ноября по Кешму подтвердил Трамп, но CENTCOM от комментариев отказался."
+   },
+   "sources": [
+    {
+     "title_ru": "Al-Monitor: удары США по Бендер-Аббасу и Кешму",
+     "url": "https://www.al-monitor.com/index%2Ephp/originals/2026/09/us-airstrikes-target-irans-bandar-abbas-qeshm-island",
+     "date": "2026-09-01"
+    },
+    {
+     "title_ru": "Middle East Monitor: почему Израиль отменил удар по Ирану",
+     "url": "https://www.middleeastmonitor.com/20261222-trumps-refusal-to-join-strikes-among-4-factors-that-thwarted-israeli-attack-on-iran-report/",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "Jerusalem Post: Трамп просит Израиль подождать с ударом",
+     "url": "https://www.jpost.com/middle-east/iran-news/article-916589",
+     "date": "2026-11-30"
+    },
+    {
+     "title_ru": "IranWarLive: хроника, день 297",
+     "url": "https://iranwarlive.com/recaps/day-297",
+     "date": "2026-12-21"
+    },
+    {
+     "title_ru": "Polymarket через polymarkets.co.il: перемирие США и Ирана по датам (снимок)",
+     "url": "https://polymarkets.co.il/en/market/us-iran-effective-ceasefire-continues-throughptptpt-20261130/",
+     "date": "2026-12-24"
+    },
+    {
+     "title_ru": "Air & Space Forces Magazine: необъявленные удары США по Ирану",
+     "url": "https://www.airandspaceforces.com/us-conducts-airstrikes-iran-latest-series-undisclosed-attacks/",
+     "date": null,
+     "after_freeze": true
+    }
+   ]
   },
   {
    "key": "armenia_azerbaijan",
    "title_ru": "Вооружённое столкновение Армении и Азербайджана",
+   "event_ru": "Обмен огнём между армиями Армении и Азербайджана с погибшими или наступление на территорию другой стороны.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -1060,7 +1962,17 @@
      "low": 0.003,
      "high": 0.012,
      "spread_logit": 0.54,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0048,
+      "low": 0.0013,
+      "high": 0.0173
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -1074,13 +1986,54 @@
      "low": 0.025,
      "high": 0.14,
      "spread_logit": 0.71,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0456,
+      "low": 0.0129,
+      "high": 0.1553
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "договор не подписан, референдум под вопросом",
+    "до 2024 года погибшие были каждый год"
+   ],
+   "against_ru": [
+    "в 2025–2026 годах инцидентов с погибшими не нашлось",
+    "обеим сторонам выгоден транзит"
+   ],
+   "would_change_ru": [
+    "провал новой конституции",
+    "подписание договора",
+    "первый обстрел с погибшими"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Министерство обороны Армении или Азербайджана, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "CP24: проект новой конституции Армении",
+     "url": "https://www.cp24.com/news/world/2026/11/23/armenian-prime-minister-proposes-new-constitution-in-bid-for-peace-with-azerbaijan/",
+     "date": "2026-11-23"
+    },
+    {
+     "title_ru": "Википедия: пограничный кризис Армении и Азербайджана (копия от 25.07.2026, прочитана частично)",
+     "url": "https://en.wikipedia.org/wiki/August_2022_Nagorno-Karabakh_clashes",
+     "date": "2026-07-25"
+    }
+   ]
   },
   {
    "key": "israel_hezbollah",
    "title_ru": "Возобновление войны Израиля и «Хезболлы»",
+   "event_ru": "«Хезболла» обстреливает территорию Израиля, или Израиль расширяет наземную операцию в Ливане за пределы своей нынешней зоны безопасности, или израильские удары за сутки убивают в Ливане не меньше 25 человек.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -1094,7 +2047,17 @@
      "low": 0.07,
      "high": 0.4,
      "spread_logit": 0.76,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0784,
+      "low": 0.0383,
+      "high": 0.1395
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -1108,13 +2071,66 @@
      "low": 0.48,
      "high": 0.88,
      "spread_logit": 0.79,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.548,
+      "low": 0.3222,
+      "high": 0.7497
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "достаточно любого из трёх условий",
+    "Израиль отдал только один город, «Хезболла» не разоружается",
+    "новая война с Ираном втянет Ливан"
+   ],
+   "against_ru": [
+    "удары Израиля в декабре редкие и точечные",
+    "обстрелов Израиля в декабре не нашлось",
+    "порог 25 погибших за сутки высок"
+   ],
+   "would_change_ru": [
+    "пуск по территории Израиля",
+    "расширение зоны израильской армии",
+    "поэтапный уход Израиля"
+   ],
+   "verdict_ru": "По году скорее прав консилиум: три условия через «или» при живом конфликте. По месяцу неясно: декабрь тихий, и число модели 7,8 % тоже правдоподобно.",
+   "resolution": {
+    "source_ru": "Армия обороны Израиля или Минздрав Ливана, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": "По открытым источникам трудно установить, когда «Хезболла» последний раз стреляла по Израилю."
+   },
+   "sources": [
+    {
+     "title_ru": "Al Jazeera: удар по югу Ливана, двое погибших",
+     "url": "https://www.aljazeera.com/news/2026/12/19/two-killed-by-israeli-strike-on-southern-lebanon-as-un-peacekeepers-to-exit",
+     "date": "2026-12-19"
+    },
+    {
+     "title_ru": "Al Jazeera: первые удары по Ливану при правительстве Айзенкота",
+     "url": "https://aljazeera.com/news/2026/12/15/israel-strikes-lebanon-in-first-attack-under-new-eisenkot-government",
+     "date": "2026-12-15"
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    },
+    {
+     "title_ru": "CryptoSlate / Polymarket: уход Израиля из Ливана (снимок)",
+     "url": "https://cryptoslate.com/predictions/market/israel-withdraws-from-lebanon-by/",
+     "date": "2026-12-25"
+    }
+   ]
   },
   {
    "key": "hormuz_reopening",
    "title_ru": "Восстановление судоходства через Ормузский пролив",
+   "event_ru": "Не меньше 30 дней подряд коммерческие суда проходят через Ормузский пролив без нападений, а число проходов не ниже трёх четвертей довоенного (до 28 февраля 2026 года).",
    "horizons": {
     "1m": {
      "estimates": [
@@ -1128,7 +2144,17 @@
      "low": 0.001,
      "high": 0.01,
      "spread_logit": 0.91,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0184,
+      "low": 0.0067,
+      "high": 0.0487
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -1142,13 +2168,65 @@
      "low": 0.1,
      "high": 0.4,
      "spread_logit": 0.61,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.2547,
+      "low": 0.0992,
+      "high": 0.5692
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "проходы судов без связи с Ираном растут с августа",
+    "сделка США и Ирана быстро вернула бы суда"
+   ],
+   "against_ru": [
+    "проходов примерно на 80 % меньше довоенного",
+    "нужны сразу 30 дней без нападений",
+    "ясного пути из кризиса обзорщики не видят"
+   ],
+   "would_change_ru": [
+    "снятие блокады",
+    "две недели подряд без нападений",
+    "данные о минах"
+   ],
+   "verdict_ru": "По месяцу скорее прав консилиум: трафик должен был бы вырасти впятеро прямо сейчас. По году оценки совпадают.",
+   "resolution": {
+    "source_ru": "Данные о проходе судов (UKMTO, Lloyd's List, JMIC) за 30 дней подряд.",
+    "note_ru": "Соглашение консилиума: 30 дней должны закончиться внутри окна прогноза."
+   },
+   "sources": [
+    {
+     "title_ru": "Gulf News: сводка JMIC по Ормузу",
+     "url": "https://gulfnews.com/world/mena/irgc-harassment-persists-in-hormuz-shipping-remains-subdued-maritime-monitor-says-1.500790651",
+     "date": "2026-12-20"
+    },
+    {
+     "title_ru": "Gulf News: США, Израиль и Иран на 22 декабря",
+     "url": "https://gulfnews.com/amp/story/world%2Fmena%2Fusisrael-iran-peace-deal-possible-latest-updates-for-uae-residents-today-dec-22-1.500792239",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "Lloyd's List Intelligence: обзор по Ормузу",
+     "url": "https://www.lloydslistintelligence.com/resources/blog/strait-of-hormuz-brief-03-december-2026",
+     "date": "2026-12-03"
+    },
+    {
+     "title_ru": "Kalshi: 31 % на нормальный трафик в Ормузе в 2027 году",
+     "url": "https://news.kalshi.com/p/strait-of-hormuz-odds-traders-see-31-chance-of-normal-traffic-in-2027-after-lng-tanker-attack",
+     "date": "2026-12-10"
+    }
+   ]
   },
   {
    "key": "georgia_crisis",
    "title_ru": "Острый политический кризис в Грузии",
+   "event_ru": "Внеочередная смена правительства или президента, введение чрезвычайного положения, либо гибель участников протестов при их разгоне.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -1162,7 +2240,17 @@
      "low": 0.004,
      "high": 0.015,
      "spread_logit": 0.49,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.0067,
+      "low": 0.0029,
+      "high": 0.0158
+     },
+     "diverges": false
     },
     "1y": {
      "estimates": [
@@ -1176,13 +2264,50 @@
      "low": 0.045,
      "high": 0.16,
      "spread_logit": 0.49,
-     "n": 4
+     "n": 4,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.0727,
+      "low": 0.0326,
+      "high": 0.1621
+     },
+     "diverges": false
     }
-   }
+   },
+   "for_ru": [
+    "суд рассматривает запрет пяти партий",
+    "десятки тысяч вышли на годовщину протестов",
+    "чистка внутри власти"
+   ],
+   "against_ru": [
+    "власть контролирует силовиков и суды",
+    "за два года разгонов погибших участников не нашлось"
+   ],
+   "would_change_ru": [
+    "гибель человека при разгоне",
+    "решение суда о запрете партий",
+    "раскол среди силовиков"
+   ],
+   "verdict_ru": null,
+   "resolution": {
+    "source_ru": "Официальные решения парламента или правительства Грузии, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": null
+   },
+   "sources": [
+    {
+     "title_ru": "Il Foglio: запрет оппозиции и протесты в Тбилиси",
+     "url": "https://www.ilfoglio.it/en/world/2026/12/02/news/tbilisi-vuole-cancellare-lopposizione-la-piazza-non-si-arrende--415341",
+     "date": "2026-12-02"
+    }
+   ]
   },
   {
    "key": "iraq_strikes",
    "title_ru": "Удары по Ираку в войне вокруг Ирана",
+   "event_ru": "Удары США, Израиля или Саудовской Аравии по территории Ирака с погибшими, либо атаки иракских группировок, убившие военных или граждан США.",
    "horizons": {
     "1m": {
      "estimates": [
@@ -1196,7 +2321,17 @@
      "low": 0.18,
      "high": 0.5,
      "spread_logit": 0.55,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-01-23"
+     },
+     "model": {
+      "p": 0.1023,
+      "low": 0.046,
+      "high": 0.1839
+     },
+     "diverges": true
     },
     "1y": {
      "estimates": [
@@ -1210,9 +2345,60 @@
      "low": 0.75,
      "high": 0.95,
      "spread_logit": 0.63,
-     "n": 5
+     "n": 5,
+     "window": {
+      "from": "2026-12-24",
+      "to": "2027-12-24"
+     },
+     "model": {
+      "p": 0.65,
+      "low": 0.3754,
+      "high": 0.8429
+     },
+     "diverges": true
     }
-   }
+   },
+   "for_ru": [
+    "21.12 удар в Ди-Кар, четверо погибших",
+    "Иран обещает ответ",
+    "в июле США и Саудовская Аравия уже били по Ираку"
+   ],
+   "against_ru": [
+    "Багдад сам давит на «Катаиб Хезболла»",
+    "между июлем и декабрём других смертельных ударов беглый поиск не нашёл"
+   ],
+   "would_change_ru": [
+    "гибель американцев от атак группировок",
+    "роспуск бригад «Катаиб Хезболла»",
+    "сделка США и Ирана"
+   ],
+   "verdict_ru": "Скорее прав консилиум, хотя 37 % могут быть немного завышены. Причина у модели та же: годовые 60–65 % делятся поровну, и сразу после удара месяц получает всего 10 %.",
+   "resolution": {
+    "source_ru": "Признание хотя бы одной стороной или правительство Ирака, подтверждено не менее двух из Reuters, AP, AFP.",
+    "note_ru": "Удар 21.12 уже засчитан в accuracy.py; консилиум оценивает новый случай после 24.12."
+   },
+   "sources": [
+    {
+     "title_ru": "Long War Journal: удар в Ди-Кар и давление на «Катаиб Хезболла»",
+     "url": "https://www.longwarjournal.org/archives/2026/12/iraq-condemns-reported-us-drone-strike-as-baghdad-increases-pressure-on-kataib-hezbollah.php",
+     "date": "2026-12"
+    },
+    {
+     "title_ru": "Gulf News: США, Израиль и Иран на 22 декабря",
+     "url": "https://gulfnews.com/amp/story/world%2Fmena%2Fusisrael-iran-peace-deal-possible-latest-updates-for-uae-residents-today-dec-22-1.500792239",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "Polymarket: рынки о военных ударах (снимок)",
+     "url": "https://polymarket.com/predictions/military-strikes",
+     "date": "2026-12-22"
+    },
+    {
+     "title_ru": "CFR: опрос экспертов «Конфликты 2027 года»",
+     "url": "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+     "date": null
+    }
+   ]
   }
  ]
 }
