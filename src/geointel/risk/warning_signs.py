@@ -1605,6 +1605,382 @@ JOURNAL: tuple[Entry, ...] = tuple(
             "hormuz_reopening",
             0.5,  # IRGC claim, not independently confirmed
         ),
+        # Week of 2026-12-28
+        _e(
+            "2026-12-23",
+            "FIN",
+            "hybrid",
+            "Финские истребители сбили над центром страны российскую крылатую ракету Х-101 (27 "
+            "декабря это подтвердила полиция); президент Стубб сказал, что оснований считать "
+            "Финляндию целью нет.",
+            "Finnish fighters shot down a Russian Kh-101 cruise missile over central Finland "
+            "(confirmed by police on 27 December); President Stubb said there is no reason to "
+            "believe Finland was the target.",
+            "Kyiv Independent",
+            "https://kyivindependent.com/finland-confirms-russian-kh-101-cruise-missile-violated-national-airspace/",
+            "RUS",
+            "russia_nato",
+        ),
+        _e(
+            "2026-12-25",
+            "FIN",
+            "hybrid",
+            "Минобороны Финляндии сообщило о предполагаемом нарушении границы российским "
+            "военным самолётом над Финским заливом у Порвоо; пограничная служба ведёт "
+            "расследование.",
+            "Finland's defence ministry reported a suspected airspace violation by a Russian "
+            "military aircraft over the Gulf of Finland off Porvoo; the Border Guard is "
+            "investigating.",
+            "Türkiye Today",
+            "https://www.turkiyetoday.com/region/finland-spots-suspected-russian-military-aircraft-after-summoning-moscow-envoy-3235255",
+            "RUS",
+            "russia_nato",
+            0.5,  # suspected
+        ),
+        _e(
+            "2026-12-26",
+            "POL",
+            "hybrid",
+            "Дрон, вероятно российский «Герань-5» с боевой частью, пролетел около 20 км над "
+            "Польшей и взорвался у Хрубешува, выбив окна; военные считают, что его сбила с "
+            "курса украинская система РЭБ.",
+            "A drone, probably a Russian Geran-5 with a warhead, flew about 20 km into Poland "
+            "and exploded near Hrubieszów, shattering windows; the military believes Ukrainian "
+            "jamming threw it off course.",
+            "Notes from Poland",
+            "https://notesfrompoland.com/2026/12/28/object-that-hit-poland-likely-russian-jet-powered-attack-drone-armed-with-warhead-say-investigators/",
+            "RUS",
+            "russia_nato",
+            0.5,  # probably unintended
+        ),
+        _e(
+            "2026-12-21",
+            "LVA",
+            "hybrid",
+            "Польша раскрыла арест четырёх своих граждан по делу о поджоге в июле центра помощи"
+            " украинцам в Риге и подготовке поджога в Гданьске; следствие считает, что ими "
+            "руководила российская военная разведка.",
+            "Poland disclosed the arrest of four of its citizens over a July arson at a site "
+            "aiding Ukrainians in Riga and a planned arson in Gdańsk; investigators believe "
+            "Russian military intelligence directed them.",
+            "Euronews (ABW)",
+            "https://www.euronews.com/2026/12/21/four-polish-nationals-arrested-for-alleged-sabotage-on-behalf-of-russia-officials-say",
+            "RUS",
+            "russia_nato",
+            0.5,  # alleged
+        ),
+        _e(
+            "2026-12-21",
+            "POL",
+            "hybrid",
+            "Польша раскрыла арест четырёх своих граждан по делу о поджоге в июле центра помощи"
+            " украинцам в Риге и подготовке поджога в Гданьске; следствие считает, что ими "
+            "руководила российская военная разведка.",
+            "Poland disclosed the arrest of four of its citizens over a July arson at a site "
+            "aiding Ukrainians in Riga and a planned arson in Gdańsk; investigators believe "
+            "Russian military intelligence directed them.",
+            "Euronews (ABW)",
+            "https://www.euronews.com/2026/12/21/four-polish-nationals-arrested-for-alleged-sabotage-on-behalf-of-russia-officials-say",
+            "RUS",
+            "russia_nato",
+            0.5,  # alleged
+        ),
+        _e(
+            "2026-12-28",
+            "POL",
+            "rhetoric",
+            "Российская СВР заявила, что при нападении НАТО на Россию первые ответные удары "
+            "придутся по немецко-израильским радарам, которые Германия хочет разместить в "
+            "Польше и Румынии.",
+            "Russia's SVR said that if NATO attacked Russia, the first retaliatory strikes "
+            "would hit the German-Israeli radars Germany wants to place in Poland and Romania.",
+            "TASS",
+            "https://tass.com/politics/2241989",
+            "RUS",
+            "russia_nato",
+            0.5,  # conditional threat
+        ),
+        _e(
+            "2026-12-28",
+            "ROU",
+            "rhetoric",
+            "Российская СВР заявила, что при нападении НАТО на Россию первые ответные удары "
+            "придутся по немецко-израильским радарам, которые Германия хочет разместить в "
+            "Польше и Румынии.",
+            "Russia's SVR said that if NATO attacked Russia, the first retaliatory strikes "
+            "would hit the German-Israeli radars Germany wants to place in Poland and Romania.",
+            "TASS",
+            "https://tass.com/politics/2241989",
+            "RUS",
+            "russia_nato",
+            0.5,  # conditional threat
+        ),
+        _e(
+            "2026-12-27",
+            "MDA",
+            "hybrid",
+            "Во время российского удара по Украине в небо Молдовы вошли три дрона; один, "
+            "похожий на «Герань», взорвался в поле у села Михайлены примерно в 250 м от жилого "
+            "дома.",
+            "During a Russian strike on Ukraine three drones entered Moldovan airspace; one "
+            "resembling a Geran exploded in a field near Mihăileni about 250 m from a home.",
+            "Kyiv Post (TVP World)",
+            "https://www.kyivpost.com/post/94059",
+            "RUS",
+            strength=0.5,  # spillover, not aimed at Moldova
+        ),
+        _e(
+            "2026-12-23",
+            "UKR",
+            "deescalation",
+            "Рождественское перемирие на 48 часов началось 23 декабря; стороны обвинили друг "
+            "друга в тысячах нарушений, а после его окончания удары возобновились. Следующая "
+            "пауза — с 31 декабря по московскому времени.",
+            "A 48-hour Christmas truce began on 23 December; each side accused the other of "
+            "thousands of violations and strikes resumed once it ended. The next pause starts "
+            "on 31 December Moscow time.",
+            "Euromaidan Press",
+            "https://euromaidanpress.com/2026/12/28/kremlin-claims-christmas-truce-took-place-though-ukraine-counted-7383-russian-violations-in-48-hours-next-pause-starts-30-december/",
+            "RUS",
+            "ukraine_ceasefire",
+            0.5,
+        ),
+        _e(
+            "2026-12-24",
+            "CUB",
+            "rhetoric",
+            "Трамп сказал телеканалу NBC, что в ближайшие недели решит, нужны ли военные "
+            "действия против Кубы.",
+            "Trump told NBC News he would decide in the coming weeks on military action against"
+            " Cuba.",
+            "AFP (via Arab News)",
+            "https://www.arabnews.com/world/us-military-repositions-key-aircraft-near-cuba-afp-analysis-3017870",
+            "USA",
+        ),
+        _e(
+            "2026-12-26",
+            "CUB",
+            "posture",
+            "По данным AFP, США за сутки перебросили во Флориду 19 самолётов-заправщиков; ранее"
+            " на той же неделе американские силы провели учения у берегов Кубы.",
+            "AFP counted 19 US tanker aircraft moved to Florida within 24 hours; earlier that "
+            "week US forces held war games near Cuba.",
+            "AFP (via Arab News)",
+            "https://www.arabnews.com/world/us-military-repositions-key-aircraft-near-cuba-afp-analysis-3017870",
+            "USA",
+        ),
+        _e(
+            "2026-12-28",
+            "CUB",
+            "hybrid",
+            "США нанесли удар по военному объекту и судоверфи в Гаване, заявив, что цель — "
+            "программы дронов и ракет; по словам кубинского президента, ранен один человек. "
+            "Куба разорвала дипломатические отношения.",
+            "The US struck a military facility and a naval shipyard in Havana, saying the "
+            "targets were drone and missile programmes; Cuba's president reported one person "
+            "injured. Cuba severed diplomatic ties.",
+            "Al Jazeera",
+            "https://www.aljazeera.com/news/2026/12/28/trump-says-us-launched-strike-against-cuba",
+            "USA",
+        ),
+        _e(
+            "2026-12-24",
+            "IRQ",
+            "hybrid",
+            "Правительство Ирака оценило ущерб от недавних атак на нефтяное судоходство более "
+            "чем в 700 млн долларов: не менее 13 дронов, поражены танкеры у Басры. Аналитики "
+            "ISW считают вероятным участие Ирана или близких к нему группировок.",
+            "Iraq's government put the damage from recent attacks on oil shipping at over $700 "
+            "million: at least 13 drones, with tankers hit near Basra. ISW analysts see Iran or"
+            " aligned militias as the likely source.",
+            "The National",
+            "https://www.thenationalnews.com/news/mena/2026/12/26/iraq-sends-pro-iran-politician-to-tehran-over-oil-tanker-drone-attacks-that-caused-700-million-in-damage/",
+            "IRN",
+            strength=0.5,  # attribution by analysts
+        ),
+        _e(
+            "2026-12-26",
+            "IRQ",
+            "deescalation",
+            "После атак на танкеры в Тегеран прибыла иракская делегация во главе с Хади "
+            "аль-Амири для переговоров.",
+            "After the tanker attacks an Iraqi delegation led by Hadi al-Amiri arrived in "
+            "Tehran for talks.",
+            "The National",
+            "https://www.thenationalnews.com/news/mena/2026/12/26/iraq-sends-pro-iran-politician-to-tehran-over-oil-tanker-drone-attacks-that-caused-700-million-in-damage/",
+            "IRN",
+            strength=0.3,
+        ),
+        _e(
+            "2026-12-24",
+            "KWT",
+            "hybrid",
+            "Дроны, запущенные с территории Ирака, атаковали Кувейт; ответственность взяла "
+            "«Катаиб Хезболла», заявив, что целью была база США.",
+            "Drones launched from Iraqi territory attacked Kuwait; Kataib Hezbollah claimed "
+            "responsibility, saying the target was a US base.",
+            "Al Arabiya",
+            "https://english.alarabiya.net/News/gulf/2026/12/26/iraq-s-kataib-hezbollah-claims-attack-on-kuwait",
+            scenario="iraq_strikes",
+        ),
+        _e(
+            "2026-12-26",
+            "SAU",
+            "hybrid",
+            "Обломки перехваченной крылатой ракеты хуситов упали в Эр-Рияде: погибли две "
+            "женщины, ранены 24 человека.",
+            "Debris from an intercepted Houthi cruise missile fell in Riyadh, killing two women"
+            " and injuring 24 people.",
+            "Al Arabiya (Saudi Civil Defense)",
+            "https://english.alarabiya.net/News/saudi-arabia/2026/12/26/two-killed-24-injured-after-houthi-missile-intercepted-over-riyadh-saudi-civil-defense-",
+        ),
+        _e(
+            "2026-12-22",
+            "ARE",
+            "hybrid",
+            "UKMTO: у Хор-Факкана неизвестные снаряды попали в танкер с СПГ, вызвав пожар, и в "
+            "ещё одно торговое судно; экипажи целы.",
+            "UKMTO: unknown projectiles hit an LNG tanker off Khor Fakkan, causing a fire, and "
+            "another merchant vessel nearby; the crews are safe.",
+            "Palaemon Maritime (UKMTO)",
+            "https://palaemonmaritime.com/post/maritime-security-report-21st-27th-december-2026",
+            scenario="hormuz_reopening",
+        ),
+        _e(
+            "2026-12-27",
+            "OMN",
+            "hybrid",
+            "UKMTO: танкер, входивший в Ормузский пролив, поражён неизвестным снарядом примерно"
+            " в 18 морских милях к северо-востоку от Хасаба (Оман); с 24 декабря в этом районе "
+            "были атакованы ещё два судна.",
+            "UKMTO: a tanker entering the Strait of Hormuz was hit by an unknown projectile "
+            "about 18 nautical miles north-east of Khasab, Oman; two more vessels had been "
+            "attacked in the area since 24 December.",
+            "Palaemon Maritime (UKMTO)",
+            "https://palaemonmaritime.com/post/maritime-security-report-21st-27th-december-2026",
+            scenario="hormuz_reopening",
+        ),
+        _e(
+            "2026-12-28",
+            "IRN",
+            "rhetoric",
+            "После удара по Кубе Трамп назвал подземный ядерный объект Ирана у горы Пикакс ещё "
+            "одной целью, которую США рассматривают; приказа об ударе он не объявил.",
+            "After the strike on Cuba Trump named Iran's underground Pickaxe Mountain nuclear "
+            "site as another target the US is looking at; he announced no strike order.",
+            "Jewish Insider",
+            "https://jewishinsider.com/2026/12/trump-were-looking-at-doing-strikes-on-pickaxe-mountain/",
+            "USA",
+            "us_iran",
+        ),
+        _e(
+            "2026-12-28",
+            "IRN",
+            "deescalation",
+            "МИД Ирана подтвердил послание США о прямых переговорах, но отказался вести их, "
+            "пока не сняты санкции и морская блокада.",
+            "Iran's foreign ministry confirmed a US message on direct talks but refused to "
+            "negotiate until sanctions and the naval blockade are lifted.",
+            "Reuters (via Arab News)",
+            "https://www.arabnews.com/middle-east/iran-says-received-message-from-us-regarding-direct-negotiations-3017976",
+            "USA",
+            "us_iran",
+            0.3,  # offer not accepted
+        ),
+        _e(
+            "2026-12-26",
+            "LBN",
+            "hybrid",
+            "Израиль убил военного командира «Хезболлы» к югу от Бейрута — это самый близкий к "
+            "столице удар с июньского перемирия; 27 декабря последовала серия ударов по долине "
+            "Бекаа.",
+            "Israel killed a Hezbollah military commander south of Beirut, the closest strike "
+            "to the capital since the June ceasefire; a wave of strikes on the Bekaa followed "
+            "on 27 December.",
+            "Reuters (via Arab News)",
+            "https://www.arabnews.com/middle-east/israel-launches-wave-of-strikes-on-eastern-lebanon-after-killing-hezbollah-military-commander-3017973",
+            "ISR",
+            "israel_hezbollah",
+        ),
+        _e(
+            "2026-12-23",
+            "LBN",
+            "unrest",
+            "Сторонники «Хезболлы» провели за день не менее 31 акции протеста с перекрытием "
+            "дорог и беспорядками; премьер Салам велел силовикам действовать жёстче.",
+            "Hezbollah supporters held at least 31 protests and riots in one day, blocking "
+            "roads; Prime Minister Salam ordered security forces to respond more firmly.",
+            "Critical Threats (AEI) / ISW, Iran Update",
+            "https://www.criticalthreats.org/analysis/iran-update-december-23-2026",
+        ),
+        _e(
+            "2026-12-26",
+            "ISR",
+            "unrest",
+            "Правые демонстранты перекрыли шоссе Аялон в Тель-Авиве и столкнулись с полицией: "
+            "ранен 31 полицейский, задержаны 29 человек.",
+            "Right-wing protesters blocked the Ayalon Highway in Tel Aviv and clashed with "
+            "police: 31 officers were hurt and 29 people arrested.",
+            "The Times of Israel",
+            "https://www.timesofisrael.com/liveblog-december-26-2026/",
+        ),
+        _e(
+            "2026-12-23",
+            "AFG",
+            "hybrid",
+            "Пакистан нанёс удар по округу Бармал в афганской провинции Пактика: миссия ООН "
+            "сообщила не менее чем о восьми погибших мирных жителях, Исламабад заявил об "
+            "уничтожении боевиков.",
+            "Pakistan struck Barmal district in Afghanistan's Paktika province: the UN mission "
+            "reported at least eight civilians killed, while Islamabad said it had killed "
+            "militants.",
+            "FDD's Long War Journal",
+            "https://www.longwarjournal.org/archives/2026/12/pakistan-and-the-taliban-exchange-airstrikes-for-second-time-this-month.php",
+            "PAK",
+        ),
+        _e(
+            "2026-12-23",
+            "PAK",
+            "hybrid",
+            "Талибан заявил об ответном ударе по объекту пакистанской разведки в Северном "
+            "Вазиристане; Пакистан это отрицает.",
+            "The Taliban claimed a retaliatory strike on a Pakistani intelligence facility in "
+            "North Waziristan; Pakistan denies it.",
+            "FDD's Long War Journal",
+            "https://www.longwarjournal.org/archives/2026/12/pakistan-and-the-taliban-exchange-airstrikes-for-second-time-this-month.php",
+            "AFG",
+            strength=0.5,  # Taliban claim, denied by Pakistan
+        ),
+        _e(
+            "2026-12-24",
+            "TWN",
+            "hybrid",
+            "Китай провёл вторую морскую «правоохранительную» операцию к востоку от Тайваня; за"
+            " сутки к утру 24 декабря минобороны острова насчитало 23 китайских военных "
+            "самолёта, 19 пересекли срединную линию.",
+            "China staged a second maritime 'law enforcement' operation east of Taiwan; in the "
+            "24 hours to the morning of 24 December the island's defence ministry counted 23 "
+            "Chinese military aircraft, 19 of which crossed the median line.",
+            "The Defense Post",
+            "https://thedefensepost.com/2026/12/25/china-stages-second-maritime-law-enforcement-operation-east-of-taiwan/",
+            "CHN",
+            "china_taiwan",
+            0.5,
+        ),
+        _e(
+            "2026-12-15",
+            "UGA",
+            "repression",
+            "Военные задержали в Кампале оппозиционного политика и бывшего командующего армией "
+            "Мугишу Мунту по обвинению в подрывной деятельности; по словам его партии, в ночь на "
+            "25 декабря его отпустили.",
+            "Uganda's military detained opposition politician and former army commander Mugisha "
+            "Muntu in Kampala over alleged subversion; his party says he was released overnight "
+            "into 25 December.",
+            "Human Rights Watch; party statement (Afreeque)",
+            "https://www.hrw.org/news/2026/12/18/ugandas-military-detains-another-opposition-leader",
+            strength=0.5,  # released
+        ),
     ]
 )
 
