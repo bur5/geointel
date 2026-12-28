@@ -5,8 +5,8 @@
     "version": "26.1",
     "bytes": 45955,
     "file": "ucdp_acd.bin",
-    "seconds": 1.3,
-    "retrieved_at": "2026-12-27T08:45:57.200100+00:00",
+    "seconds": 1.2,
+    "retrieved_at": "2026-12-28T09:44:59.778129+00:00",
     "errors": []
   },
   "coups": {
@@ -15,8 +15,8 @@
     "version": "Cline Center v2.2.2",
     "bytes": 153830,
     "file": "coups.txt",
-    "seconds": 1.0,
-    "retrieved_at": "2026-12-27T08:45:58.238119+00:00",
+    "seconds": 1.3,
+    "retrieved_at": "2026-12-28T09:45:01.034745+00:00",
     "errors": []
   },
   "ucdp_term": {
@@ -25,8 +25,8 @@
     "version": "4_2024",
     "bytes": 545151,
     "file": "ucdp_term.csv",
-    "seconds": 0.2,
-    "retrieved_at": "2026-12-27T08:45:58.478601+00:00",
+    "seconds": 0.3,
+    "retrieved_at": "2026-12-28T09:45:01.372294+00:00",
     "errors": []
   },
   "usgs": {
@@ -35,18 +35,18 @@
     "version": "live",
     "bytes": 295413,
     "file": "usgs.csv",
-    "seconds": 0.3,
-    "retrieved_at": "2026-12-27T08:45:58.768900+00:00",
+    "seconds": 0.5,
+    "retrieved_at": "2026-12-28T09:45:01.882601+00:00",
     "errors": []
   },
   "gdacs": {
     "status": "ok",
     "url": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH",
-    "version": "1101 features (972 from cache)",
-    "bytes": 1677407,
+    "version": "1102 features (973 from cache)",
+    "bytes": 1678888,
     "file": "gdacs.json",
-    "seconds": 5.3,
-    "retrieved_at": "2026-12-27T08:46:04.051010+00:00",
+    "seconds": 7.6,
+    "retrieved_at": "2026-12-28T09:45:09.444075+00:00",
     "errors": []
   },
   "tsunami": {
@@ -55,8 +55,8 @@
     "version": "606 events",
     "bytes": 289963,
     "file": "tsunami.json",
-    "seconds": 2.7,
-    "retrieved_at": "2026-12-27T08:46:06.748944+00:00",
+    "seconds": 11.2,
+    "retrieved_at": "2026-12-28T09:45:20.686152+00:00",
     "errors": []
   },
   "worldbank": {
@@ -65,8 +65,8 @@
     "version": "WDI",
     "bytes": 4727618,
     "file": "worldbank.json",
-    "seconds": 0.2,
-    "retrieved_at": "2026-12-27T08:46:06.997827+00:00",
+    "seconds": 124.6,
+    "retrieved_at": "2026-12-28T09:47:25.267423+00:00",
     "errors": []
   },
   "fts": {
@@ -75,8 +75,8 @@
     "version": "FTS",
     "bytes": 4373746,
     "file": "fts.json",
-    "seconds": 9.7,
-    "retrieved_at": "2026-12-27T08:46:16.692204+00:00",
+    "seconds": 11.3,
+    "retrieved_at": "2026-12-28T09:47:36.559071+00:00",
     "errors": []
   },
   "advisories": {
@@ -85,8 +85,8 @@
     "version": "218 advisories",
     "bytes": 499560,
     "file": "advisories.json",
-    "seconds": 1.0,
-    "retrieved_at": "2026-12-27T08:46:17.649761+00:00",
+    "seconds": 0.6,
+    "retrieved_at": "2026-12-28T09:47:37.147997+00:00",
     "errors": []
   },
   "exposure": {
@@ -95,8 +95,8 @@
     "version": "WDI structure",
     "bytes": 5775141,
     "file": "exposure.json",
-    "seconds": 2.4,
-    "retrieved_at": "2026-12-27T08:46:20.094782+00:00",
+    "seconds": 168.4,
+    "retrieved_at": "2026-12-28T09:50:25.521242+00:00",
     "errors": []
   },
   "imf": {
@@ -105,8 +105,8 @@
     "version": "WEO",
     "bytes": 401301,
     "file": "imf.json",
-    "seconds": 1.8,
-    "retrieved_at": "2026-12-27T08:46:21.960350+00:00",
+    "seconds": 2.0,
+    "retrieved_at": "2026-12-28T09:50:27.543499+00:00",
     "errors": []
   },
   "vdem": {
@@ -115,8 +115,8 @@
     "version": "electoral-democracy-index",
     "bytes": 1115897,
     "file": "vdem.csv",
-    "seconds": 0.7,
-    "retrieved_at": "2026-12-27T08:46:22.640506+00:00",
+    "seconds": 0.6,
+    "retrieved_at": "2026-12-28T09:50:28.129736+00:00",
     "errors": []
   },
   "gpr": {
@@ -126,7 +126,7 @@
     "bytes": 2720256,
     "file": "gpr.xls",
     "seconds": 0.3,
-    "retrieved_at": "2026-12-27T08:46:22.932595+00:00",
+    "retrieved_at": "2026-12-28T09:50:28.390977+00:00",
     "errors": []
   },
   "regimes": {
@@ -135,8 +135,8 @@
     "version": "political-regime",
     "bytes": 1179482,
     "file": "regimes.csv",
-    "seconds": 0.4,
-    "retrieved_at": "2026-12-27T08:46:23.366707+00:00",
+    "seconds": 0.6,
+    "retrieved_at": "2026-12-28T09:50:28.977564+00:00",
     "errors": []
   },
   "ged": {
@@ -145,8 +145,8 @@
     "version": "35418 annual + 11457 candidate cells",
     "bytes": 4196062,
     "file": "ged.json",
-    "seconds": 2.1,
-    "retrieved_at": "2026-12-27T08:46:25.509416+00:00",
+    "seconds": 2.9,
+    "retrieved_at": "2026-12-28T09:50:31.870591+00:00",
     "errors": []
   },
   "views": {
@@ -155,8 +155,8 @@
     "version": "fatalities003_2026_11_t01",
     "bytes": 99967,
     "file": "views.json",
-    "seconds": 1.4,
-    "retrieved_at": "2026-12-27T08:46:26.878815+00:00",
+    "seconds": 2.2,
+    "retrieved_at": "2026-12-28T09:50:34.070601+00:00",
     "errors": []
   },
   "easa": {
@@ -165,8 +165,8 @@
     "version": "16 active",
     "bytes": 6645,
     "file": "easa.json",
-    "seconds": 0.2,
-    "retrieved_at": "2026-12-27T08:46:27.108734+00:00",
+    "seconds": 0.1,
+    "retrieved_at": "2026-12-28T09:50:34.196774+00:00",
     "errors": []
   },
   "jwc": {
@@ -175,8 +175,8 @@
     "version": "JWLA-035",
     "bytes": 1507,
     "file": "jwc.json",
-    "seconds": 0.4,
-    "retrieved_at": "2026-12-27T08:46:27.550213+00:00",
+    "seconds": 0.7,
+    "retrieved_at": "2026-12-28T09:50:34.865366+00:00",
     "errors": []
   },
   "undesa": {
@@ -185,8 +185,8 @@
     "version": "2024",
     "bytes": 146765,
     "file": "undesa.json",
-    "seconds": 5.4,
-    "retrieved_at": "2026-12-27T08:46:32.998019+00:00",
+    "seconds": 5.6,
+    "retrieved_at": "2026-12-28T09:50:40.425434+00:00",
     "errors": []
   },
   "protests": {
@@ -194,7 +194,7 @@
     "errors": [
       "HTTPStatusError: Client error '403 Forbidden' for url 'https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/HTTWYL'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     ],
-    "seconds": 6.2
+    "seconds": 6.4
   },
   "irregular": {
     "status": "ok",
@@ -202,8 +202,8 @@
     "version": "since 2022",
     "bytes": 5334,
     "file": "irregular.json",
-    "seconds": 0.4,
-    "retrieved_at": "2026-12-27T08:46:39.573414+00:00",
+    "seconds": 0.6,
+    "retrieved_at": "2026-12-28T09:50:47.407345+00:00",
     "errors": []
   },
   "inform_severity": {
@@ -212,38 +212,38 @@
     "version": "202612",
     "bytes": 2091214,
     "file": "inform_severity.xlsx",
-    "seconds": 15.7,
-    "retrieved_at": "2026-12-27T08:46:55.317442+00:00",
+    "seconds": 10.5,
+    "retrieved_at": "2026-12-28T09:50:57.942921+00:00",
     "errors": []
   },
   "advisories_extra": {
     "status": "ok",
     "url": "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json",
     "version": "ca+de",
-    "bytes": 264144,
+    "bytes": 264112,
     "file": "advisories_extra.json",
-    "seconds": 1.1,
-    "retrieved_at": "2026-12-27T08:46:56.440609+00:00",
+    "seconds": 1.9,
+    "retrieved_at": "2026-12-28T09:50:59.811041+00:00",
     "errors": []
   },
   "elections": {
     "status": "ok",
     "url": "https://query.wikidata.org/sparql",
-    "version": "120 of 194 countries refreshed today",
+    "version": "182 of 194 countries refreshed today",
     "bytes": 213649,
     "file": "elections.json",
-    "seconds": 329.2,
-    "retrieved_at": "2026-12-27T08:52:25.652956+00:00",
+    "seconds": 153.4,
+    "retrieved_at": "2026-12-28T09:53:33.211577+00:00",
     "errors": []
   },
   "fcdo": {
     "status": "ok",
     "url": "https://www.gov.uk/api/content/foreign-travel-advice",
     "version": "226 countries",
-    "bytes": 15546368,
+    "bytes": 15546671,
     "file": "fcdo.json",
-    "seconds": 52.2,
-    "retrieved_at": "2026-12-27T08:53:17.853955+00:00",
+    "seconds": 46.0,
+    "retrieved_at": "2026-12-28T09:54:19.202960+00:00",
     "errors": []
   },
   "milex": {
@@ -252,18 +252,18 @@
     "version": "military-expenditure-share-gdp",
     "bytes": 302580,
     "file": "milex.csv",
-    "seconds": 0.7,
-    "retrieved_at": "2026-12-27T08:53:18.561671+00:00",
+    "seconds": 0.9,
+    "retrieved_at": "2026-12-28T09:54:20.164432+00:00",
     "errors": []
   },
   "markets": {
     "status": "ok",
     "url": "https://gamma-api.polymarket.com/public-search",
-    "version": "1692 markets",
-    "bytes": 16656199,
+    "version": "1717 markets",
+    "bytes": 16741368,
     "file": "markets.json",
-    "seconds": 25.4,
-    "retrieved_at": "2026-12-27T08:53:43.952887+00:00",
+    "seconds": 26.2,
+    "retrieved_at": "2026-12-28T09:54:46.415247+00:00",
     "errors": []
   },
   "unhcr": {
@@ -272,8 +272,8 @@
     "version": "2025",
     "bytes": 1976865,
     "file": "unhcr.json",
-    "seconds": 0.9,
-    "retrieved_at": "2026-12-27T08:53:44.834127+00:00",
+    "seconds": 1.5,
+    "retrieved_at": "2026-12-28T09:54:47.866968+00:00",
     "errors": []
   },
   "eurostat": {
@@ -282,8 +282,8 @@
     "version": "since 2023-01",
     "bytes": 22283,
     "file": "eurostat.json",
-    "seconds": 0.5,
-    "retrieved_at": "2026-12-27T08:53:45.339721+00:00",
+    "seconds": 0.7,
+    "retrieved_at": "2026-12-28T09:54:48.547223+00:00",
     "errors": []
   },
   "trade": {
@@ -292,78 +292,75 @@
     "version": "160/203 reporters (key)",
     "bytes": 2620835,
     "file": "trade.json",
-    "seconds": 23.7,
-    "retrieved_at": "2026-12-27T08:54:09.090287+00:00",
+    "seconds": 100.0,
+    "retrieved_at": "2026-12-28T09:56:28.503203+00:00",
     "errors": []
   },
   "gdelt": {
     "status": "ok",
     "url": "http://data.gdeltproject.org/",
-    "version": "1 new days; latest 2026-12-26",
-    "bytes": 13919,
+    "version": "1 new days; latest 2026-12-27",
+    "bytes": 13604,
     "file": "gdelt.json",
-    "seconds": 0.5,
-    "retrieved_at": "2026-12-27T08:54:09.625903+00:00",
+    "seconds": 0.7,
+    "retrieved_at": "2026-12-28T09:56:29.174512+00:00",
     "errors": []
   },
   "gpsjam": {
     "status": "ok",
     "url": "https://gpsjam.org/",
-    "version": "1 new days; latest 2026-12-26",
-    "bytes": 1064770,
+    "version": "1 new days; latest 2026-12-27",
+    "bytes": 1068058,
     "file": "gpsjam.json",
-    "seconds": 0.9,
-    "retrieved_at": "2026-12-27T08:54:10.488889+00:00",
+    "seconds": 1.2,
+    "retrieved_at": "2026-12-28T09:56:30.357276+00:00",
     "errors": []
   },
   "metaculus": {
     "status": "ok",
     "url": "https://www.metaculus.com/api/posts/",
     "version": "0 questions",
-    "bytes": 5194244,
+    "bytes": 5191206,
     "file": "metaculus.json",
-    "seconds": 115.7,
-    "retrieved_at": "2026-12-27T08:56:06.148710+00:00",
+    "seconds": 126.2,
+    "retrieved_at": "2026-12-28T09:58:36.602001+00:00",
     "errors": []
   },
   "sentinel": {
     "status": "ok",
     "url": "https://sh.dataspace.copernicus.eu/api/v1/statistics",
     "version": "13 sites",
-    "bytes": 296884,
+    "bytes": 297615,
     "file": "sentinel.json",
-    "seconds": 37.5,
-    "retrieved_at": "2026-12-27T08:56:43.656748+00:00",
+    "seconds": 41.3,
+    "retrieved_at": "2026-12-28T09:59:17.894638+00:00",
     "errors": []
   },
   "newswire": {
     "status": "ok",
     "url": "https://api.gdeltproject.org/api/v2/doc/doc",
-    "version": "189 headlines (news feeds), 13 signs, 26599 tokens",
-    "bytes": 11535,
+    "version": "400 headlines (GDELT DOC), 47 signs, 51494 tokens",
+    "bytes": 45348,
     "file": "newswire.json",
-    "seconds": 575.7,
-    "retrieved_at": "2026-12-27T09:06:19.399226+00:00",
+    "seconds": 730.7,
+    "retrieved_at": "2026-12-28T10:11:28.636860+00:00",
     "errors": []
   },
   "media": {
-    "status": "ok",
-    "url": "https://api.gdeltproject.org/api/v2/doc/doc",
-    "version": "144 points",
-    "bytes": 2807,
-    "file": "media.json",
-    "seconds": 246.5,
-    "retrieved_at": "2026-12-27T09:10:25.888152+00:00",
-    "errors": []
+    "status": "failed",
+    "errors": [
+      "TimeoutError: no answer within 360 s"
+    ],
+    "seconds": 360.0
   },
   "ioda": {
     "status": "ok",
     "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary",
-    "version": "117 countries",
-    "bytes": 5784,
+    "version": "116 countries",
+    "bytes": 5747,
     "file": "ioda.json",
-    "seconds": 1.4,
-    "retrieved_at": "2026-12-27T09:10:27.254519+00:00",
+    "seconds": 0.8,
+    "retrieved_at": "2026-12-28T10:17:29.461917+00:00",
     "errors": []
   },
   "radar": {
@@ -372,38 +369,38 @@
     "version": "6 outages in 28 days",
     "bytes": 1958,
     "file": "radar.json",
-    "seconds": 0.4,
-    "retrieved_at": "2026-12-27T09:10:27.697985+00:00",
+    "seconds": 0.3,
+    "retrieved_at": "2026-12-28T10:17:29.775611+00:00",
     "errors": []
   },
   "firms": {
     "status": "ok",
     "url": "https://firms.modaps.eosdis.nasa.gov/api/area/ (VIIRS_NOAA20_NRT)",
-    "version": "1 new days; latest 2026-12-26",
-    "bytes": 123915,
+    "version": "1 new days; latest 2026-12-27",
+    "bytes": 124865,
     "file": "firms.json",
-    "seconds": 1.8,
-    "retrieved_at": "2026-12-27T09:10:29.492962+00:00",
+    "seconds": 2.1,
+    "retrieved_at": "2026-12-28T10:17:31.870605+00:00",
     "errors": []
   },
   "military": {
     "status": "ok",
     "url": "https://api.adsb.lol/v2/mil",
-    "version": "152 positions",
-    "bytes": 156,
+    "version": "312 positions",
+    "bytes": 157,
     "file": "military.json",
-    "seconds": 121.2,
-    "retrieved_at": "2026-12-27T09:12:30.665465+00:00",
+    "seconds": 121.6,
+    "retrieved_at": "2026-12-28T10:19:33.435809+00:00",
     "errors": []
   },
   "fx": {
     "status": "ok",
     "url": "https://open.er-api.com/v6/latest/USD",
     "version": "166 currencies",
-    "bytes": 2943,
+    "bytes": 2938,
     "file": "fx.json",
-    "seconds": 0.3,
-    "retrieved_at": "2026-12-27T09:12:30.933974+00:00",
+    "seconds": 0.4,
+    "retrieved_at": "2026-12-28T10:19:33.880650+00:00",
     "errors": []
   },
   "food": {
@@ -412,18 +409,18 @@
     "version": "3170492 bytes",
     "bytes": 3170492,
     "file": "food.csv",
-    "seconds": 1.2,
-    "retrieved_at": "2026-12-27T09:12:32.099558+00:00",
+    "seconds": 1.7,
+    "retrieved_at": "2026-12-28T10:19:35.547692+00:00",
     "errors": []
   },
   "telegram": {
     "status": "ok",
     "url": "https://t.me/s/",
     "version": "12 channels",
-    "bytes": 6982,
+    "bytes": 8006,
     "file": "telegram.json",
-    "seconds": 67.9,
-    "retrieved_at": "2026-12-27T09:13:39.953868+00:00",
+    "seconds": 82.1,
+    "retrieved_at": "2026-12-28T10:20:57.623727+00:00",
     "errors": []
   },
   "regions": {
@@ -432,18 +429,18 @@
     "version": "ne_10m_admin_1",
     "bytes": 40726851,
     "file": "regions.geojson",
-    "seconds": 2.7,
-    "retrieved_at": "2026-12-27T09:13:42.663452+00:00",
+    "seconds": 3.3,
+    "retrieved_at": "2026-12-28T10:21:00.914986+00:00",
     "errors": []
   },
   "geonames": {
     "status": "ok",
     "url": "https://download.geonames.org/export/dump/cities15000.zip",
     "version": "cities15000",
-    "bytes": 3374106,
+    "bytes": 3374501,
     "file": "geonames.zip",
-    "seconds": 1.6,
-    "retrieved_at": "2026-12-27T09:13:44.260424+00:00",
+    "seconds": 2.5,
+    "retrieved_at": "2026-12-28T10:21:03.457100+00:00",
     "errors": []
   },
   "volcanoes": {
@@ -452,8 +449,8 @@
     "version": "1206 volcanoes",
     "bytes": 2431281,
     "file": "volcanoes.json",
-    "seconds": 0.7,
-    "retrieved_at": "2026-12-27T09:13:44.983643+00:00",
+    "seconds": 1.1,
+    "retrieved_at": "2026-12-28T10:21:04.575727+00:00",
     "errors": []
   }
 }
