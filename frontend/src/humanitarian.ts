@@ -70,9 +70,9 @@ export function humanitarianCard(s: Severity | null | undefined, lang: Lang, esc
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => `<li>${t[k]}: <b>${num(v as number)}</b> / 10</li>`).join('');
   const col = (k: keyof typeof t.who) => `<div><h4>${t.who[k]}</h4><p>${esc(t.advice[k][b])}</p></div>`;
-  return `<section class="hum-card hum-${b}" id="humanitarian"><h3>${t.title}: ${t.bands[b]}</h3>
+  return `<section class="section hum-card" id="humanitarian"><div class="section-head"><h2>${t.title}</h2><p class="hum-pill hum-${b}">${t.bands[b]}</p></div>
     <p>${esc(t.lead(crisisName(s.crisis, lang) || '—', num(s.score), s.category || t.bands[b]))}</p><p>${esc(t.meaning[b])}</p>
-    ${dims ? `<h4 class="sub">${t.dims}</h4><ul>${dims}</ul>` : ''}
+    ${dims ? `<div><h3 class="sub">${t.dims}</h3><ul class="hum-dims">${dims}</ul></div>` : ''}
     <div class="alert-grid">${col('residents')}${col('travel')}${col('business')}${col('relocation')}</div>
     <p class="muted-text small">${t.source}</p></section>`;
 }

@@ -17,7 +17,7 @@ export function currentTheme(): Theme {
 export function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'light' ? '#ffffff' : theme === 'dark' ? '#18212b' : '#12223f';
+  if (meta) meta.content = theme === 'light' ? '#ffffff' : theme === 'dark' ? '#101317' : '#0b1730';
 }
 
 /** Remembers an explicit choice; without one the theme follows the system setting. */

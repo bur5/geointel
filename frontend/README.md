@@ -9,6 +9,9 @@ The site reads `data/risk.json` (schema `geointel-risk-snapshot-v1`, see
 `docs/RISK_ENGINE.md`). In production the Risk snapshot workflow copies the latest snapshot
 into the build and deploys to GitHub Pages.
 
+Look and layout: `docs/design/direction-2026-12-24.md` (principles, colours, sizes); every
+colour and size is a token at the top of `src/style.css`.
+
 ## Run locally
 
 ```sh
