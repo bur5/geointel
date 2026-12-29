@@ -93,6 +93,11 @@ class Scenario:
     key_dates: tuple[KeyDate, ...] = ()
     # Ground operations are harder in the spring and autumn mud season (Eastern Europe).
     mud_season: bool = False
+    # The event is complete only after this many days in a row (resolution.py says which day is
+    # its date). ``hold_since``: the first day of a run now under way that nobody has set an
+    # end to within that time; None if there is none.
+    hold_days: int = 0
+    hold_since: str | None = None
 
 
 def _t(codes: str) -> tuple[str, ...]:

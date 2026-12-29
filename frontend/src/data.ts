@@ -168,7 +168,7 @@ export function loadHazards(): Promise<HazardDetails | undefined> {
 }
 
 export interface ScenarioComponent {
-  kind: 'history' | 'expert' | 'market' | 'official' | 'community' | 'panel'; annual: number; low: number; high: number; weight: number;
+  kind: 'history' | 'series' | 'expert' | 'market' | 'official' | 'community' | 'panel'; annual: number; low: number; high: number; weight: number;
   detail_ru: string; detail_en: string; url: string | null;
 }
 export interface ScenarioIndicator {
@@ -210,7 +210,10 @@ export function scenarioWord(p: number, lang: Lang) {
 }
 /** True when a scenario's numbers are shown as words and ranges only. */
 export const scenarioHidesNumber = (s: Scenario | undefined) => !!s?.display && !s.display.number;
-export const roundRange = (low: number, high: number) => `${roundPct(low)}–${roundPct(high)}%`;
+export const roundRange = (low: number, high: number) => {
+  const [a, b] = [roundPct(low), roundPct(high)];
+  return a === b ? `${a}%` : `${a}–${b}%`; // "<1%", not "<1–<1%"
+};
 const roundPct = (v: number) => (v > 0 && v < 0.01 ? '<1' : String(Math.round(v * 100)));
 /** One horizon of a scenario as text: "возможно, 1–18%", or the exact number where it may be shown. */
 export function scenarioText(s: Scenario, h: HorizonKey, lang: Lang): { word: string; range: string; exact: string | null; text: string } {
@@ -221,7 +224,7 @@ export function scenarioText(s: Scenario, h: HorizonKey, lang: Lang): { word: st
     return { word: '', range: `${percent(v.low, lang)}–${percent(v.high, lang)}`, exact, text: exact };
   }
   const word = lang === 'ru' ? d.word_ru : d.word_en;
-  const range = `${roundPct(d.low)}–${roundPct(d.high)}%`;
+  const range = roundRange(d.low, d.high);
   const exact = s.display.number ? percent(v.p, lang) : null;
   return { word, range, exact, text: exact ? `${exact} (${word}, ${range})` : `${word}, ${range}` };
 }

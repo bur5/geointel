@@ -9,6 +9,16 @@ from datetime import date, timedelta
 
 WIRES_RU = "не менее двух из Reuters, AP, AFP"
 WIRES_EN = "at least two of Reuters, AP, AFP"
+# Conditions "30 days in a row" (docs/backtest-rules.md, 2026-12-24): only on the last of these
+# days are all conditions met, so that day is the event's date and must fall inside the window.
+HOLD_RU = (
+    "Датой события считается 30-й день подряд: он должен попасть в окно. Если условие "
+    "нарушено, отсчёт начинается заново."
+)
+HOLD_EN = (
+    "The event's date is the 30th day in a row: it must fall inside the window. If the "
+    "condition is broken, the count starts again."
+)
 
 SOURCES: dict[str, tuple[str, str]] = {
     "russia_nato": (
@@ -21,9 +31,9 @@ SOURCES: dict[str, tuple[str, str]] = {
     ),
     "ukraine_ceasefire": (
         f"Объявление обеих сторон и отсутствие боёв по сводкам UCDP Candidate и {WIRES_RU} "
-        "в течение 30 дней.",
+        f"в течение 30 дней. {HOLD_RU}",
         f"Announcement by both sides and no fighting per UCDP Candidate and {WIRES_EN} for "
-        "30 days.",
+        f"30 days. {HOLD_EN}",
     ),
     "china_taiwan": (
         f"Министерство обороны Тайваня или правительство США, подтверждено {WIRES_RU}.",
@@ -84,8 +94,8 @@ SOURCES: dict[str, tuple[str, str]] = {
         f"The Israel Defense Forces or Lebanon's health ministry, confirmed by {WIRES_EN}.",
     ),
     "hormuz_reopening": (
-        "Данные о проходе судов (UKMTO, Lloyd's List, JMIC) за 30 дней подряд.",
-        "Ship transit data (UKMTO, Lloyd's List, JMIC) for 30 days in a row.",
+        f"Данные о проходе судов (UKMTO, Lloyd's List, JMIC) за 30 дней подряд. {HOLD_RU}",
+        f"Ship transit data (UKMTO, Lloyd's List, JMIC) for 30 days in a row. {HOLD_EN}",
     ),
     "georgia_crisis": (
         f"Официальные решения парламента или правительства Грузии, подтверждено {WIRES_RU}.",
