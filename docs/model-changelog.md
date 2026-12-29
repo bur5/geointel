@@ -3,6 +3,17 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.27.0 (2026-12-24): four more news signs must mean what they say
+Proposed by the site audit of 24 December; merged only with the owner's decision. Report with
+before/after: `docs/sign-words-2026-12-24.md`.
+- "Troops near the border", "repression", "legal groundwork" and "staged incidents" need words of
+  what they claim in the headline or its one-line English summary (`news_rules.MEANING`); applied
+  to new headlines and to the 30-day cache. Of 216 stored headlines 38 were right, 7 arguable.
+- In-sample all 38 stay and 2 wrong ones remain. On 39 headlines about other events the rule kept
+  35 before the last wording fixes: expect about one missed real report in ten.
+- Replay on 24 December: no danger level changes; alert yellow → green in DEU, LTU, MMR; scenario
+  factors fall by up to 0.3 (Belarus front 1.90 → 1.60), the Ukraine ceasefire rises 20.2 → 21.2%.
+
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.

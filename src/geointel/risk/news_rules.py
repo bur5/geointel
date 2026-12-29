@@ -10,6 +10,13 @@ Russia's internal-conflict probability from 22% to 33% (site audit, 2026-12-10).
   in the headline (evacuation, airspace, field hospital ...). A headline about talks, a deal or
   a ceasefire is not a sign of preparation for war unless it also reports violence or a threat
   (strike, attack, warns ...).
+* **Meaning** (1.27.0). Four more signs need words of what they claim: troops ("posture": forces
+  AND a movement, build-up, exercise or readiness), repression (an arrest, ban or dispersal, not
+  a story about war, crime or migration), legal groundwork (annexation, recognition, war powers)
+  and staged incidents. On 23 December 2026 only 14 of 134 stored "troops" headlines were about
+  troop movements (the rest: air strikes, border crossings, a migrant caravan); 1 of 17 "legal"
+  and 0 of 11 "staged" ones were right (docs/sign-words-2026-12-24.md). The words are looked for
+  in the headline and in its one-line English summary, so headlines in any language can pass.
 * **Duplicates.** One story is counted once: links are compared without tracking parameters,
   ports and ``www.``, and near-identical headlines within three days are one story.
 * **Corroboration.** A last-stage sign from the news counts only when at least two independent
@@ -121,12 +128,165 @@ EVIDENCE: dict[str, re.Pattern] = {
     ),
 }
 
+# --------------------------------------------------------------------------------------
+# Meaning of four signs (1.27.0)
+
+_FORCES = (
+    r"(?:troops?|soldiers?|forces|army|military|marines|navy|naval|fleet|warships?|warplanes?|"
+    r"aircraft carriers?|battalions?|brigades?|divisions?|platoons?|regiments?|tanks?|artillery|"
+    r"missiles?|missile systems?|rocket launchers?|air defen[cs]es?|defen[cs]e systems?|"
+    r"fighter jets?|bombers?|reinforcements|heavy weapons|armou?red vehicles|armou?r|convoys?|"
+    r"strike groups?|navies|armies|units)"
+)
+_MOVES = (
+    r"(?:deploy\w*|redeploy\w*|build(?:s|ing)?[- ]?up|built up|buildup|mass(?:es|ed|ing)|amass\w*|"
+    r"reinforc\w*|fortif\w*|concentrat\w*|station(?:s|ed|ing)|transferr\w*|relocat\w*|"
+    r"mov(?:e|es|ed|ing)|sen(?:d|ds|t|ding)|arriv\w*|gather\w*|cross(?:es|ed|ing)? into|"
+    r"to station|order(?:s|ed) (?:\w+ ){0,2}(?:in)?to|"
+    r"head(?:s|ed|ing)? (?:to|for|west|east|north|south)|"
+    r"face[- ]off|calls? up|on (?:the )?(?:high|highest|full) alert)"
+)
+_FORCES_RU = (
+    r"(?:войск\w*|арми\w*|военн\w*|солдат\w*|десант\w*|флот\w*|корабл\w*|бригад\w*|дивизи\w*|"
+    r"батальон\w*|танк\w*|техник\w*|ракетн\w*|авиаци\w*|військ\w*|армі\w*|військов\w*)"
+)
+_MOVES_RU = (
+    r"(?:развер(?:н|т)\w*|развёр\w*|разверты\w*|переброс\w*|перебрас\w*|стягива\w*|стянул\w*|"
+    r"наращива\w*|нарастил\w*|сосредото\w*|размест\w*|размеща\w*|"
+    r"розгорт\w*|розгорн\w*|перекид\w*|стягу\w*|нарощу\w*|зосередж\w*|розміст\w*|розміщ\w*)"
+)
+
+
+def _near(a: str, b: str, gap: int = 60) -> str:
+    """Both expressions within ``gap`` characters of each other, in any order."""
+    return rf"\b{a}\b.{{0,{gap}}}\b{b}\b|\b{b}\b.{{0,{gap}}}\b{a}\b"
+
+
+_POSTURE = re.compile(
+    _near(_FORCES, _MOVES)
+    + "|"
+    + _near(_FORCES_RU, _MOVES_RU)
+    + r"|\breinforc\w* (?:the |its |their )?border\w*|\bусил\w* (?:охран\w* )?границ\w*|"
+    r"\bcombat[- ](?:readiness|ready|patrols?|alert|duty)\b|\bwar footing\b|"
+    r"\bmilitary (?:build[- ]?up|pressure|movements?)\b|\btroop (?:movements?|build[- ]?up)\b|"
+    r"\bбоев\w* (?:дежурств\w*|патрулирован\w*|готовност\w*)|\bбойов\w* (?:чергуван\w*|готовн\w*)|"
+    # exercises: only those of an army or for the case of war, not a civil-defence drill
+    + _near(
+        r"(?:exercises?|drills?|war ?games?|manoeuvres|maneuvers|учени[йяе]\w*|навчанн\w*)",
+        r"(?:army|military|navy|naval|troops|forces|nato|invasion|attack|joint|live[- ]fire|"
+        r"around|near|off|войск\w*|военн\w*|боев\w*|військов\w*|бойов\w*|вторжени\w*)",
+        40,
+    ),
+    _I,
+)
+# Moving away or calling a move off is the opposite of the sign.
+_REVERSAL = re.compile(
+    r"\b(?:suspend\w*|halt(?:s|ed|ing)?|cancel\w*|postpon\w*|withdr[ae]w\w*|pull(?:s|ed|ing)? "
+    r"(?:back|out)|return(?:s|ed|ing)? to (?:\w+ )?bases?|"
+    r"приостанов\w*|отмен[ия]\w*|отложи\w*|отвод\w*|вывод\w* войск|"
+    r"призупин\w*|скасува\w*|відвед\w*)\b",
+    _I,
+)
+# Soldiers against protests, gangs or migrants, and after disasters, say nothing about a border.
+_INSIDE = re.compile(
+    r"\b(?:protest\w*|riots?|on the streets|gangs?|cartels?|migrants?|caravan|floods?|"
+    r"earthquake|wildfires?|hurricane|протест\w*|беспоряд\w*|мигрант\w*|наводнени\w*)\b",
+    _I,
+)
+
+# Repression: the act is enough, because headlines often give only a name ("Navalny jailed"), but
+# the same words about war, crime or migration are another story.
+_REPRESSION = re.compile(
+    r"\b(?:arrest\w*|detain\w*|jail\w*|imprison\w*|sentenc\w*|crackdowns?|"
+    r"crack(?:s|ed|ing)? down|ban(?:s|ned|ning)?|barr(?:s|ed|ing)|bars?|repress\w*|persecut\w*|"
+    r"tear gas|rubber bullets|water cannons?|tortur\w*|flogg\w*|censor\w*|abduct\w*|"
+    r"execut(?:es|ed)|"
+    r"dissolv\w*|outlaw\w*|extremist|treason|exil\w*|dispers\w*|"
+    r"freez\w* (?:the )?assets|strip(?:s|ped)?|political prisoners?|"
+    r"state of emergency|emergency rule|martial law|curfews?|governor'?s? rule|direct rule)\b|"
+    + _near(
+        r"(?:shut(?:s|ting)?|clos(?:es|ed|ure)|destroy\w*|suspend\w*|raid(?:s|ed)?|kill\w*|shot|"
+        r"charg(?:es|ed)|gets \d+ years|silenc\w*)",
+        r"(?:opposition\w*|protest\w*|activists?|dissidents?|critics?|journalists?|media|"
+        r"newspapers?|broadcasters?|tv|human rights|rights groups?|ngos?|internet)",
+        60,
+    )
+    + r"|\b(?:репресси|разгон|разогна|арест|заарешт|задерж|затрим|приговор|засудил|осужд|осудил|"
+    r"запрети|запрещ|заборон|слезоточив|сльозогін|политзаключ|політв)\w*",
+    _I,
+)
+_NOT_REPRESSION = re.compile(
+    r"\b(?:air ?strikes?|air ?raids?|air attacks?|bombings?|strikes? (?:in|on|kills?)|militants?|"
+    r"hamas|hezbollah|terror\w* cells?|cells linked|drug|cartels?|gangs?|heist|fraud|murder|"
+    r"embezzl\w*|enrichment|extradit\w*|acquit\w*|spying|espionage|birthright|"
+    r"ice (?:raids?|arrests?|crackdowns?)|overturn\w*|prison riot)\b",
+    _I,
+)
+_LEGAL = re.compile(
+    r"\bannex\w*|\brecogni[sz]\w*\b.{0,50}\b(?:independen\w*|sovereign\w*|breakaway|"
+    r"separatist)\b|\brecogni[sz]\w* (?:the )?(?:independence|sovereignty|statehood)\b|"
+    r"\b(?:breakaway|unrecogni[sz]ed|self-proclaimed) "
+    r"(?:republics?|regions?|territor\w*|states?)\b|"
+    r"\b(?:authori[sz]|approv|back)\w* (?:the )?"
+    r"(?:military (?:action|operation|force)|strikes|war)\b|"
+    r"\buse of (?:military |armed )?force\b|\bwar powers\b|\bmartial law\b|"
+    r"\b(?:votes?|voted|referendum) (?:to|on|in favou?r of) (?:join|claim|annex|secede)\w*|"
+    r"\breferendum to (?:join|claim|annex)\b|\bappl\w+ sovereignty\b|\basks? \w+ for protection\b|"
+    r"\b(?:law|bill|act|constitution|decree)\b.{0,60}\b(?:secession|hostile state|a (?:new )?state|"
+    r"its (?:own )?territory|a province|reunification)\b|"
+    r"\bdeclar\w* (?:a )?(?:state of )?war\b|\bright to self-defen[cs]e\b|\barticle 51\b|"
+    r"\breferendum on (?:joining|accession|independence)\b|"
+    r"\bаннекси\w*|\bанексі\w*|\bпризна\w* (?:независимост|суверенитет)\w*|"
+    r"\bпризнани\w* (?:ДНР|ЛНР|\w+ республик)\w*|\bприсоединени\w*|\bприєднанн\w*|"
+    r"\bвоенно\w* положени\w*|\bвоєнн\w* стан\w*|"
+    r"\bвизна\w* (?:незалежн|суверен)\w*|\bприменени\w* (?:силы|войск|вооруж)\w*|"
+    r"\bиспользовани\w* (?:войск|вооруж)\w*|\bобъяв\w* войн\w*|\bоголо\w* війн\w*",
+    _I,
+)
+_STAGED = re.compile(
+    r"\bfalse[- ]flag\b|\bprovocations?\b|\bpretext\b|\bfabricat\w*|"
+    r"\b(?:was|were|been) staged\b|\bengineer\w* an? incident\b|"
+    r"\bstag(?:e|es|ed|ing) (?:an? |the )?(?:\w+ )?(?:attack|incident|provocation|assault|video|"
+    r"shelling|explosion)s?\b|\bfake (?:attack|incident|shelling|video)s?\b|"
+    r"\bинсцениров\w*|\bпостановочн\w*|\bпровокаци\w*|\bпод (?:ложным|чужим) флагом\b|"
+    r"\bінсцен\w*|\bпостановочн\w*|\bпровокац\w*|\bпід (?:чужим|фальшивим) прапором\b",
+    _I,
+)
+MEANING: dict[str, re.Pattern] = {
+    "posture": _POSTURE,
+    "repression": _REPRESSION,
+    "legal": _LEGAL,
+    "staged": _STAGED,
+}
+
+
+def _meaning_reject(sign: str, headline: str, summary: str) -> str | None:
+    pattern = MEANING.get(sign)
+    if pattern is None:
+        return None
+    parts = [p for p in (headline, summary) if p]
+    if not any(pattern.search(p) for p in parts):
+        return "no_sign_words"
+    text = " | ".join(parts)
+    if sign == "repression" and _NOT_REPRESSION.search(text):
+        return "another_story"
+    if sign == "posture":
+        if _REVERSAL.search(text):
+            return "opposite"
+        if _INSIDE.search(text):
+            return "inside_the_country"
+    return None
+
+
 # The last stage before an attack (warning_signs.SIGNS group "final").
 FINAL_SIGNS = frozenset({"diplomatic", "airspace", "medical", "masking"})
 
 
-def context_reject(sign: str, headline: str) -> str | None:
-    """Why a classified headline is not the sign it was given, or None if it may stand."""
+def context_reject(sign: str, headline: str, summary: str = "") -> str | None:
+    """Why a classified headline is not the sign it was given, or None if it may stand.
+
+    ``summary``: the one-line English summary, a translation for headlines in other languages.
+    It is used only by the four signs of ``MEANING``; the last-stage signs stay strict."""
     if not headline:
         return None
     evidence = EVIDENCE.get(sign)
@@ -139,7 +299,7 @@ def context_reject(sign: str, headline: str) -> str | None:
         and not ESCALATION_WORDS.search(headline)
     ):
         return "negotiation_context"
-    return None
+    return _meaning_reject(sign, headline, summary)
 
 
 # --------------------------------------------------------------------------------------
