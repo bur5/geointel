@@ -1,0 +1,31 @@
+/* New Year: the same workspace in evening blue, with snow and a garland in the header only. */
+.topbar > .sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky > div { display: none; position: absolute; inset: 0; }
+.garland { display: none; position: absolute; left: 0; right: 0; bottom: -10px; height: 11px; pointer-events: none; }
+.brand-hat { display: none; position: absolute; left: -7px; top: -5px; width: 22px; height: 16px; transform: rotate(-12deg); pointer-events: none; }
+:root[data-theme="newyear"] :is(.sky-stars, .sky-ny, .garland, .brand-hat) { display: block; }
+:root[data-theme="newyear"] .topbar { border-bottom-color: transparent; }
+:root[data-theme="newyear"] .brand > svg:not(.brand-hat) { color: #f2c94c; }
+.sky-stars i { position: absolute; border-radius: 50%; background: #fff; opacity: .28; }
+.flakes i { display: none; position: absolute; top: 0; height: 100%; width: 5px; }
+.flakes i::before { content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 4px; border-radius: 50%; background: #fff; opacity: .7; } .flakes i:nth-child(3n)::before { width: 3px; height: 3px; opacity: .5; }
+.sleigh-path { display: none; position: absolute; left: 0; top: 8px; width: 106px; height: 24px; transform: translateX(-160px); }
+.sleigh { display: block; width: 106px; height: 24px; overflow: visible; }
+.topbar .sleigh :is(path, circle) { stroke: none; } .sleigh .deer path { fill: #cfb089; } .topbar .sleigh .deer :is(.leg, .antler) { fill: none; stroke: #cfb089; stroke-width: 1.3; } .topbar .sleigh .deer .antler { stroke: #eadbc0; }
+.topbar .sleigh .rein { fill: none; stroke: #f2c94c; stroke-width: .8; } .sleigh .santa circle { fill: #f3d7c2; } .sleigh .santa .coat { fill: #d8423a; } .sleigh .santa .pom { fill: #fff; } .sleigh .sled { fill: #c2342c; } .topbar .sleigh .runner { fill: none; stroke: #f2c94c; stroke-width: 1.6; }
+.garland::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: #2f6b47; }
+.garland i { position: absolute; inset: 0; background: radial-gradient(3px 3.8px at 9px 6px, var(--c) 88%, transparent 100%) var(--o) 0 / 72px 11px repeat-x; }
+.garland i:nth-child(1) { --c: #ff5a4e; --o: 0px; } .garland i:nth-child(2) { --c: #f7d04f; --o: 18px; } .garland i:nth-child(3) { --c: #4fd17f; --o: 36px; } .garland i:nth-child(4) { --c: #64a6ff; --o: 54px; }
+.topbar .brand-hat :is(path, rect, circle) { stroke: none; } .brand-hat .hat { fill: #d8423a; } .brand-hat .brim, .brand-hat .pom { fill: #f4f1e6; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-anim="on"] .sky-stars i { animation: twinkle 4.2s ease-in-out infinite alternate; } :root[data-anim="on"] .sky-stars i:nth-child(3n) { animation-duration: 5.6s; }
+  :root[data-anim="on"] .flakes i { display: block; animation: snow 8s linear infinite; }
+  :root[data-anim="on"] .sleigh-path { display: block; animation: sleigh 45s linear infinite; animation-delay: calc(var(--phase) + 6s); will-change: transform; }
+  :root[data-anim="on"] .garland i { animation: bulb 2.8s ease-in-out infinite; } :root[data-anim="on"] .garland i:nth-child(2) { animation-delay: -.7s; } :root[data-anim="on"] .garland i:nth-child(3) { animation-delay: -1.4s; } :root[data-anim="on"] .garland i:nth-child(4) { animation-delay: -2.1s; }
+  :root[data-anim="on"].theme-fade, :root[data-anim="on"].theme-fade body, :root[data-anim="on"].theme-fade *:not(svg *) { transition: background-color .3s ease, color .3s ease, border-color .3s ease !important; }
+  :root[data-paused] :is(.sky *, .garland i) { animation-play-state: paused !important; }
+}
+@keyframes twinkle { from { opacity: .08; } to { opacity: .6; } }
+@keyframes snow { from { transform: translate(0, -6px); } 50% { transform: translate(6px, 50%); } to { transform: translate(-2px, calc(100% + 2px)); } }
+@keyframes sleigh { 0% { transform: translate(-160px, 6px); } 7% { transform: translate(calc(50vw - 53px), 0); } 14%, 100% { transform: translate(calc(100vw + 20px), 4px); } }
+@keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }

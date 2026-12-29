@@ -110,6 +110,8 @@ test('AI chat on a phone: full screen, closes, no sideways scroll', async ({ pag
 test('animations: switch, New Year decorations, reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  const view = page.locator('.view-menu summary');
+  await view.click();
   await page.locator('[data-theme-set="newyear"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-anim', 'on');
   await expect(page.locator('.garland')).toBeVisible();
@@ -123,6 +125,7 @@ test('animations: switch, New Year decorations, reduced motion', async ({ page }
   expect(await running(page)).toBe(0);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-anim', 'off');
+  await view.click();
   await page.getByRole('button', { name: 'Анимации: выкл' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-anim', 'on');
 

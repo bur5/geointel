@@ -6,21 +6,19 @@ const THEMES: Theme[] = ['light', 'dark', 'newyear'];
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
-export const themeSaved = () => { const t = safeGet('geointel.theme') as Theme | null; return !!t && THEMES.includes(t); };
-
+/** Dark is the main theme of the workspace; light and New Year are one click away and remembered. */
 export function currentTheme(): Theme {
   const saved = safeGet('geointel.theme') as Theme | null;
-  if (saved && THEMES.includes(saved)) return saved;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return saved && THEMES.includes(saved) ? saved : 'dark';
 }
 
 export function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'light' ? '#ffffff' : theme === 'dark' ? '#18212b' : '#12223f';
+  if (meta) meta.content = theme === 'light' ? '#fafaf8' : theme === 'dark' ? '#232727' : '#12223f';
 }
 
-/** Remembers an explicit choice; without one the theme follows the system setting. */
+/** Remembers an explicit choice. */
 export function setTheme(theme: Theme): Theme {
   safeSet('geointel.theme', theme);
   return theme;
@@ -36,7 +34,7 @@ const ICON: Record<Theme, string> = {
   newyear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.8 12 6l2.5-2.2M9.5 20.2 12 18l2.5 2.2"/></svg>',
 };
 
-/** Three-way theme switch: light, dark, New Year. Labels hide on narrow screens, icons stay. */
+/** Three-way theme switch: light, dark, New Year. */
 export function themeSwitch(theme: Theme, lang: Lang) {
   const l = THEME_LABEL[lang];
   return `<div class="theme-switch" role="group" aria-label="${l.group}">${THEMES.map((k) =>
@@ -46,7 +44,8 @@ export function themeSwitch(theme: Theme, lang: Lang) {
 /** Zoom buttons of every map, with names a screen reader can say. */
 export function mapControls(lang: Lang) {
   const [zoomIn, zoomOut, reset] = lang === 'ru' ? ['Приблизить', 'Отдалить', 'Показать весь мир'] : ['Zoom in', 'Zoom out', 'Show the whole world'];
-  return `<div class="map-controls"><button type="button" data-map="in" aria-label="${zoomIn}">+</button><button type="button" data-map="out" aria-label="${zoomOut}">−</button><button type="button" data-map="reset" aria-label="${reset}">⟲</button></div>`;
+  const button = (key: string, label: string, path: string) => `<button type="button" data-map="${key}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return `<div class="map-controls">${button('in', zoomIn, 'M12 5v14M5 12h14')}${button('out', zoomOut, 'M5 12h14')}${button('reset', reset, 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}</div>`;
 }
 
 // ------------------------------------------------------------------ country search
@@ -68,46 +67,6 @@ export const searchCountries = (items: SearchItem[], query: string): SearchItem[
   const q = norm(query);
   return q ? items.map((i) => ({ i, r: matchRank(i, q) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r).slice(0, 8).map((x) => x.i) : [];
 };
-
-export function searchBox(lang: Lang) {
-  const ph = lang === 'ru' ? 'Найти страну' : 'Find a country';
-  return `<div class="search">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-    <input id="country-search" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}"
-      role="combobox" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list">
-    <ul id="search-list" class="search-list" role="listbox" hidden></ul></div>`;
-}
-
-export function wireSearch(root: HTMLElement, items: () => SearchItem[], pick: (iso3: string) => void, lang: Lang) {
-  const input = root.querySelector<HTMLInputElement>('#country-search');
-  const list = root.querySelector<HTMLUListElement>('#search-list');
-  if (!input || !list) return;
-  let active = 0;
-  let found: SearchItem[] = [];
-  const show = () => {
-    const q = input.value.trim();
-    found = searchCountries(items(), q);
-    active = 0;
-    list.innerHTML = found.length ? found.map((i, n) => `<li role="option" id="opt-${i.iso3}" data-pick-country="${i.iso3}" aria-selected="${n === active}">
-      <span>${i.name.replace(/[&<>"]/g, '')}</span>${i.level ? `<i class="dot d-${i.level}" aria-hidden="true"></i>` : ''}</li>`).join('')
-      : q ? `<li class="empty">${lang === 'ru' ? 'Ничего не найдено' : 'Nothing found'}</li>` : '';
-    list.hidden = !q;
-    input.setAttribute('aria-expanded', String(!list.hidden));
-  };
-  const mark = () => list.querySelectorAll('[role=option]').forEach((el, n) => el.setAttribute('aria-selected', String(n === active)));
-  input.addEventListener('input', show);
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') { active = Math.min(active + 1, found.length - 1); mark(); e.preventDefault(); }
-    else if (e.key === 'ArrowUp') { active = Math.max(active - 1, 0); mark(); e.preventDefault(); }
-    else if (e.key === 'Enter' && found[active]) { e.preventDefault(); pick(found[active].iso3); }
-    else if (e.key === 'Escape') { input.value = ''; show(); }
-  });
-  list.addEventListener('mousedown', (e) => {
-    const iso = (e.target as HTMLElement).closest<HTMLElement>('[data-pick-country]')?.dataset.pickCountry;
-    if (iso) { e.preventDefault(); pick(iso); }
-  });
-  input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); }, 120));
-}
 
 // ------------------------------------------------------------------ event picker
 export interface PickItem { key: string; label: string; disabled?: boolean; note?: string }

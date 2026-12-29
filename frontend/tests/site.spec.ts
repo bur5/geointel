@@ -192,11 +192,13 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
   await page.reload();
   await expect(page.locator('.level-changes li')).toHaveCount(1);
   await expect(page.locator('.level-changes li')).toContainText('МИДы');
-  // Four sections in the menu; the rest stays reachable under "More".
-  await expect(page.locator('.main-nav > a')).toHaveCount(4);
-  await page.locator('.nav-more summary').click();
-  await expect(page.locator('.nav-more-panel a[href="#scenarios"]')).toBeVisible();
+  // Six sections in the menu; the rest stays reachable under "More".
+  await expect(page.locator('.main-nav > a')).toHaveCount(6);
+  await expect(page.locator('.main-nav > a[href="#scenarios"]')).toBeVisible();
+  await page.locator('.main-nav .nav-more summary').click();
+  for (const key of ['method', 'migration', 'lenses']) await expect(page.locator(`.main-nav .nav-more-panel a[href="#${key}"]`)).toBeVisible();
   // Theme switch: remembered, applied to the page.
+  await page.locator('.view-menu summary').click();
   await page.locator('[data-theme-set="newyear"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'newyear');
   await page.reload();
@@ -205,6 +207,7 @@ test('redesign: menu, themes, two assessments, scenario words, phones', async ({
   // Map colour follows the higher of the two assessments.
   await expect(page.locator('#map path.country.d-4.by-mfa')).toHaveCount(1);
   await shoot(page, 'redesign-home-newyear');
+  await page.locator('.view-menu summary').click();
   await page.locator('[data-theme-set="dark"]').click();
   await page.goto(`/#country/${iso}`);
   await page.reload();
@@ -258,7 +261,8 @@ test('pages load only their own data; regional data per country', async ({ page 
   await page.route('**/data/regional.json', (route) => route.fulfill({ status: 500, body: '' }));
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/');
+  // The map with a country open in the panel over it.
+  await page.goto('/#overview/JPN');
   await expect(page.locator('#map path.country').first()).toBeVisible();
   await expect(page.locator('.brief-verdicts')).toBeVisible();
   await page.waitForTimeout(300);

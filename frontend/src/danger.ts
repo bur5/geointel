@@ -339,9 +339,9 @@ export function levelHero(info: DangerInfo, lang: Lang, pct: (p: number) => stri
 export const assessLabels = (lang: Lang) => ({ model: W[lang].model, visitors: W[lang].visitors, noData: W[lang].noData, of4: W[lang].of4,
   colourByMinistries: lang === 'ru' ? 'цвет — по оценке МИДов' : "colour from the ministries' assessment" });
 
-/** "Why this level": the drivers, most severe first; hazards that only touch some regions apart. */
-export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string,
-  yearRange?: (risk: string, p12: number) => { low: number; high: number; signs: boolean } | undefined) {
+type YearRange = (risk: string, p12: number) => { low: number; high: number; signs: boolean } | undefined;
+/** Reasons behind the level, most severe first; hazards that only touch some regions apart. */
+export function dangerReasons(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string, yearRange?: YearRange) {
   const h = H[lang];
   const w = W[lang];
   // Every probability carries its range (CLAUDE.md); a number moved by warning signs says so.
@@ -364,10 +364,16 @@ export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => st
   const top = Math.max(1, ...info.drivers.filter((d) => !d.regional).map((d) => d.level));
   if (info.level > top && (info.regional?.median ?? 0) >= info.level) main.unshift(`<li>${dangerTile(info.level, lang)}<span>${esc(w.byRegions)}</span></li>`);
   const regional = info.drivers.filter((d) => d.regional).map((d) => esc(lowerFirst(label(d.risk))));
-  return `<section class="card why-card" id="why" aria-labelledby="why-h"><h2 id="why-h">${w.why(info.level)}</h2><p class="muted-text">${w.whyLead}</p>
-    <ul class="why-list">${main.join('') || `<li>${dangerTile(info.level, lang)}<span>${w.calm}</span></li>`}
-    ${regional.length ? `<li><span class="danger-tile tile-pin" aria-hidden="true">${PIN}</span><span><b>${w.regionalOnly}:</b> ${regional.join(', ')} — ${w.regionalTail}</span></li>` : ''}</ul>
-    <p class="muted-text small">${h.scale}</p></section>`;
+  return `${main.join('') || `<li>${dangerTile(info.level, lang)}<span>${w.calm}</span></li>`}
+    ${regional.length ? `<li><span class="danger-tile tile-pin" aria-hidden="true">${PIN}</span><span><b>${w.regionalOnly}:</b> ${regional.join(', ')} — ${w.regionalTail}</span></li>` : ''}`;
+}
+
+/** "Why this level" on the country page: the reasons and the scale they are read against. */
+export function dangerWhy(info: DangerInfo, lang: Lang, label: (k: string) => string, pct: (p: number) => string, esc: (s: string) => string, yearRange?: YearRange) {
+  const w = W[lang];
+  return `<section class="section why-card" id="why" aria-labelledby="why-h"><div class="section-head"><h2 id="why-h">${w.why(info.level)}</h2><p>${w.whyLead}</p></div>
+    <ul class="why-list">${dangerReasons(info, lang, label, pct, esc, yearRange)}</ul>
+    <p class="muted-text small">${H[lang].scale}</p></section>`;
 }
 
 /** Foreign-ministry advice, shown next to the level and never added to it. */
@@ -380,7 +386,7 @@ export function ministriesCard(info: DangerInfo, lang: Lang, esc: (s: string) =>
   }).join('');
   const foreigners = info.foreigners.length
     ? `<p><b>${h.foreigners}:</b> ${info.foreigners.map((f) => esc(lang === 'ru' ? f.ru : f.en)).join(', ')}.</p>` : '';
-  return `<section class="card mfa-card" aria-labelledby="mfa-h"><h2 id="mfa-h">${w.ministriesTitle}</h2>
+  return `<section class="section mfa-card" aria-labelledby="mfa-h"><div class="section-head"><h2 id="mfa-h">${w.ministriesTitle}</h2></div>
     ${tiles ? `<div class="mfa-grid">${tiles}</div><p class="muted-text">${esc(h.ministries(String(info.ministry_median ?? '—'), info.ministries.length))}</p>` : `<p class="muted-text">${w.noMinistries}</p>`}
     ${foreigners}</section>`;
 }

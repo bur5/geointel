@@ -2,18 +2,19 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#232727">
+  <meta name="color-scheme" content="dark light">
   <title>GeoIntel — карта геополитических рисков</title>
   <meta name="description" content="Уровень опасности для каждой страны и её регионов: войны, перевороты, протесты, кризисы и стихийные бедствия — вероятности с диапазоном и честной проверкой точности. RU/EN.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f2a37' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cellipse cx='12' cy='12' rx='4.2' ry='10'/%3E%3Cpath d='M2 12h20'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/SofiaSansSemiCondensed-cyrillic.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/SofiaSansSemiCondensed-latin.woff2">
   <script>
-    // Theme before first paint (no flash): saved choice, otherwise the system setting.
+    // Theme before first paint (no flash): the saved choice, otherwise dark, the main theme of the site.
     try {
       var t = localStorage.getItem('geointel.theme');
-      if (t !== 'light' && t !== 'dark' && t !== 'newyear') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = t;
+      document.documentElement.dataset.theme = t === 'light' || t === 'newyear' ? t : 'dark';
     } catch (e) { /* storage unavailable */ }
   </script>
 </head>
