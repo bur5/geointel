@@ -150,6 +150,8 @@ def current_alerts(features: Iterable[Mapping], today, days: int = 14) -> dict[s
         if age > days:
             continue
         item = {
+            "id": event["id"],
+            "countries": event["countries"],
             "hazard": event["hazard"],
             "name": event["name"],
             "alert": event["alert"],

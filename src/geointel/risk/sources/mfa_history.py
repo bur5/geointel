@@ -199,7 +199,9 @@ def resolve_name(name: str) -> str | None:
 # ---------------------------------------------------------------- US table
 
 
-def parse_us_table(page: str) -> tuple[dict[str, tuple[int, date | None]], list[str]]:
+def parse_us_table(
+    page: str, resolve: Callable[[str], str | None] | None = None
+) -> tuple[dict[str, tuple[int, date | None]], list[str]]:
     """Rows of the State Department summary table: {ISO3: (level, date issued)} and the labels
     that could not be mapped to a country. Works for the 2018, 2019–2025 and late-2025 layouts.
     A row whose level is "Other" (advice by region only, e.g. Mexico 2023–2025) gets OTHER (0).
@@ -224,7 +226,7 @@ def parse_us_table(page: str) -> tuple[dict[str, tuple[int, date | None]], list[
             if issued:
                 break
         name = texts[0]
-        code = resolve_name(name)
+        code = (resolve or resolve_name)(name)
         if code is None:
             unresolved.append(name)
             continue

@@ -67,13 +67,15 @@ def test_one_ministry_missing_is_taken_from_the_copy(tmp_path, monkeypatch):
         {"url": "u", "version": "ca+de", "retrieved_at": yesterday},
     )
 
+    from geointel.risk.sources import advisories_extra as ax
+
+    canada = {"data": {str(i): {} for i in range(ax.MIN_COUNTRIES)}}
+
     class Answer:
         def json(self):
-            return {"new": 1}
+            return canada
 
     def get(_client, url, **_kw):
-        from geointel.risk.sources import advisories_extra as ax
-
         if url == ax.GERMANY_URL:
             raise RuntimeError("503")
         return Answer()
@@ -81,7 +83,7 @@ def test_one_ministry_missing_is_taken_from_the_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch, "_get", get)
     payload, _url, version = fetch._advisories_extra(None, 2026)
     out = json.loads(payload)
-    assert out["payloads"] == {"ca": {"new": 1}, "de": {"Bahrain": 1}}
+    assert out["payloads"] == {"ca": canada, "de": {"Bahrain": 1}}
     assert out["as_of"]["de"] == yesterday and "de (copy of" in version
 
 

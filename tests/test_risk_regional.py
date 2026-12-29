@@ -31,9 +31,9 @@ def test_weighted_median():
 
 
 def test_florida_hurricane_does_not_paint_minnesota():
+    hit = {"USA": {"regions": [("Florida", "Florida", "FL")], "strongest": ["FL"], "zone": 90}}
     events = [
-        {"hazard": "TC", "year": y, "countries": ["USA"], "region_code": "FL"}
-        for y in range(2001, 2025, 2)
+        {"hazard": "TC", "year": y, "countries": ["USA"], "hits": hit} for y in range(2001, 2025, 2)
     ]
     alerts = {"USA": [{"hazard": "TC", "name": "X", "alert": "Red", "lat": 27.0, "lon": -82.0}]}
     cities = {
@@ -178,7 +178,7 @@ def test_ged_cells_dedupe_events_across_files():
 def test_multi_country_event_is_placed_in_each_country():
     events = [
         {
-            "hazard": "TC",
+            "hazard": "FL",
             "source": "gdacs",
             "year": y,
             "countries": ["USA", "MEX"],
@@ -188,8 +188,8 @@ def test_multi_country_event_is_placed_in_each_country():
         for y in range(2001, 2025, 2)
     ]
     regional = build_regional(INDEX, events, {}, {}, [], 2025)["USA"]
-    tc = regional["hazards"]["tropical_cyclone"]["regions"]
-    assert tc[0]["code"] == "FL" and tc[0]["years"] == 12
+    floods = regional["hazards"]["flood"]["regions"]
+    assert floods[0]["code"] == "FL" and floods[0]["years"] == 12
 
 
 def test_window_starts_at_the_source_used():
@@ -248,3 +248,60 @@ def test_country_level_counts_only_people_near_fighting():
     assert regional["level_median"] == 1 and regional["level_max"] == 5
     assert regional["max_population_share"] == round(500_000 / 11_000_000, 3)
     assert "hot_cells" not in fl["reasons"][0]
+
+
+def _province(code, name, kind, outer, holes=(), source=""):
+    shape = [[outer[0], outer[1]], [outer[2], outer[1]], [outer[2], outer[3]], [outer[0], outer[3]]]
+    rings = [shape + shape[:1]]
+    for x0, y0, x1, y1 in holes:
+        rings.append([[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]])
+    return {
+        "type": "Feature",
+        "properties": {
+            "iso_a2": "UA",
+            "name_en": name,
+            "name_ru": name,
+            "adm1_code": code,
+            "type_en": kind,
+            "name": source or name,
+        },
+        "geometry": {"type": "Polygon", "coordinates": rings},
+    }
+
+
+def test_capital_inside_a_province_is_a_region_of_its_own():
+    """Kyiv, Damascus, Sanaa, Bamako, Niamey and Addis Ababa are cut out of the province around
+    them: an event in the city belongs to the city, in whatever order the shapes come."""
+    province = _province("UKR-321", "Kyiv", "Region", (29, 49, 32, 52), [(30, 50, 31, 51)])
+    city = _province("UKR-4826", "Kyiv", "Municipality", (30, 50, 31, 51))
+    for features in ([province, city], [city, province]):
+        index = RegionIndex({"features": features})
+        assert index.locate("UKR", 50.45, 30.52) == ("Kyiv", "Kyiv", "UKR-4826")
+        assert index.locate("UKR", 49.5, 29.5) == ("Kyiv Oblast", "Киевская область", "UKR-321")
+        assert index.country_of(50.45, 30.52) == "UKR"
+        # Drawn last, the city lies on top of the province and can be clicked.
+        drawn = simplified_geojson(index, "UKR")["features"]
+        assert [f["properties"]["code"] for f in drawn] == ["UKR-321", "UKR-4826"]
+    alone = RegionIndex({"features": [province]})
+    assert not alone.contains("UKR", 50.45, 30.52)
+    assert alone.contains("UKR", 49.5, 29.5)
+
+
+def test_regions_of_a_country_never_share_a_name():
+    index = RegionIndex(
+        {
+            "features": [
+                _province("X-1", "Cork", "County", (0, 0, 2, 2), [(0.5, 0.5, 1, 1)]),
+                _province("X-2", "Cork", "City", (0.5, 0.5, 1, 1)),
+                _province("X-3", "Tipperary", "County", (3, 0, 4, 1), source="North Tipperary"),
+                _province("X-4", "Tipperary", "County", (5, 0, 6, 1), source="South Tipperary"),
+            ]
+        }
+    )
+    names = [f["properties"]["ru"] for f in simplified_geojson(index, "UKR")["features"]]
+    assert sorted(names) == [
+        "Cork",
+        "Cork (город)",
+        "Tipperary (North Tipperary)",
+        "Tipperary (South Tipperary)",
+    ]

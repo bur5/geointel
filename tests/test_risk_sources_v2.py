@@ -34,6 +34,32 @@ def test_tsunami_parser_filters_validity():
     assert history.unresolved_labels == 1
 
 
+def test_tsunami_deaths_are_not_mixed_with_the_earthquake():
+    # Real NCEI records (24 December 2026); "deaths" is absent where only the total is known.
+    rows = [
+        (1995, "JAPAN", 0.34, None, 6434),
+        (1998, "PAPUA NEW GUINEA", 15.03, 1636, 1636),
+        (2001, "PERU", 8.8, 26, 103),
+        (2010, "HAITI", 3.21, 7, 316000),
+        (2009, "SAMOA", 22.35, 192, 192),
+    ]
+    events = {}
+    for year, country, height, deaths, total in rows:
+        item = {"id": year, "year": year, "month": 1, "country": country, "eventValidity": 4}
+        item |= {"maxWaterHeight": height, "deathsTotal": total}
+        events[year] = ncei_tsunami.normalize(item | ({"deaths": deaths} if deaths else {}))
+    assert {y: e["alert"] for y, e in events.items()} == {
+        1995: "Orange", 1998: "Red", 2001: "Orange", 2010: "Orange", 2009: "Red",
+    }  # fmt: skip
+    assert events[1995]["deaths"] is None  # unknown, not zero
+    assert events[1995]["severity"] == "0.34 m, tsunami deaths unknown, 6434 deaths in total"
+    assert events[1998]["severity"] == "15.03 m, 1636 tsunami deaths"
+    assert events[2010]["severity"] == "3.21 m, 7 tsunami deaths, 316000 deaths in total"
+    # The event itself still counts: no probability moves.
+    history = ncei_tsunami.history(list(events.values()), reference_year=2026)
+    assert history.years_with_event["JPN"] == {1995}
+
+
 def _wb(rows):
     return [{"page": 1}, [{"countryiso3code": c, "date": str(y), "value": v} for c, y, v in rows]]
 

@@ -3,6 +3,46 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.26.0 (2026-12-24): data errors found by the audit of 24 December
+Before/after with the list of countries: `docs/data-fixes-2026-12-24.md`.
+- **Germany's level is read from the text of its pages** (moves "for visitors" and the map
+  colour). The open data flags mark only a formal warning; without a flag the level was 1, also
+  where the ministry writes "wird dringend abgeraten". Rule and its checks:
+  `docs/germany-advice-rule.md`. Map colour: Bahrain and Kuwait 1 → 3, Eritrea 2 → 3, United Arab
+  Emirates, Qatar, Oman and Morocco 1 → 2. "For visitors" only: Israel, Cuba, DR Congo, Nigeria,
+  Venezuela 2 → 3; Uganda, Guinea, Indonesia, Rwanda, Tajikistan 1 → 2. A page that was not read
+  and has no flag is "no data": it is left out of the median and the country page says so. The
+  same now holds for a UK page without its `alert_status` field.
+- **Ministries' levels that were lost** (moves "for visitors" and the map colour). Country names
+  are matched in more spellings, only for travel advice; the US list is completed from the
+  public summary table. Back: the US level of 7 countries (Mexico, Kyrgyzstan, Bahamas, Monaco,
+  Nauru, San Marino, Sao Tome and Principe) and the UK level of 7 (North Korea, Bahamas, Nauru,
+  St Kitts and Nevis, St Lucia, St Vincent and the Grenadines, Sao Tome and Principe). One map
+  colour changes: North Korea 4 → 3 (US 4, UK 3, Canada 4, Germany 3 by its text; lower median 3).
+- **A ministry that becomes known is not a raised warning.** The sign "travel advice raised in 30
+  days" (`advisory_raised`) read a missing level as 0; from 26 December it would have lit for the
+  Bahamas, Monaco, San Marino, Nauru and Sao Tome. Only ministries known in both periods count.
+- **A capital cut out of its province is a region of its own** (moves regional levels and
+  regional frequencies). Shapes were read without their holes, so every event in Kyiv, Damascus,
+  Sanaa, Bamako, Niamey, Addis Ababa, Moscow and about 50 other cities was counted in the province
+  around, and the city itself showed level 1. On 24 December all 334 located deaths of Kyiv and its
+  oblast stood in the oblast. New regional levels appear with the first run after the merge.
+  Regions of a country no longer share a name ("Kyiv" twice → "Kyiv Oblast" and "Kyiv"); 33
+  countries had twins. Population by region is rebuilt separately (workflow "popgrid-build"):
+  until then Brussels has none. No country probability changes.
+- **Cyclones by region use the whole path** (moves regional frequencies and regional levels):
+  a region is hit when the 90 km/h wind zone of GDACS touches it (60 km/h where the storm had no
+  stronger wind in the country), instead of the region nearest to the storm's last point. Ian
+  2022: Virginia → Florida, South and North Carolina, Georgia. An active alert covers the regions
+  of the storm's strongest wind zone; regions with weaker wind get one level less. Until 95% of a
+  country's storms have a path, its list is withheld. No country probability changes.
+- **A day without the source is not a day without the sign** (moves the strength of automated
+  signs after a failure): the rule "active on 3 of the last 5 days" skips days on which the
+  source did not answer and looks up to ten days back.
+- **Tsunami deaths** are the deaths from the wave; the toll with the earthquake is shown apart.
+  15 of 37 "red" tsunamis stay red. No probability changes: every event still counts.
+- No change of numbers: changes caused by a silent source are marked (`source_gaps.py`).
+
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.

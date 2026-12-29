@@ -69,7 +69,16 @@ export function severityText(severity: string | null | undefined, lang: Lang): s
   // the wind is what matters.
   const wind = /\(maximum wind speed of (\d+) km\/h\)$/.exec(s);
   if (wind) return ru ? `ветер до ${wind[1]} км/ч` : `winds up to ${wind[1]} km/h`;
-  // NOAA counts the deaths of a tsunami together with the earthquake that caused it.
+  // NOAA has two tolls: of the wave itself and together with the earthquake that caused it.
+  const toll = /^(?:([\d.]+) m)?(?:, )?(?:(?:(\d+) tsunami deaths|(tsunami deaths unknown))(?:, )?)?(?:(\d+) deaths in total)?$/.exec(s);
+  if (toll) {
+    const [, height, own, unknown, total] = toll;
+    return [height ? (ru ? `волна ${height.replace('.', ',')} м` : `wave ${height} m`) : '',
+      own ? (ru ? `погибших от волны: ${grouped(own, lang)}` : `killed by the wave: ${grouped(own, lang)}`) : '',
+      unknown ? (ru ? 'число погибших от волны неизвестно' : 'deaths from the wave unknown') : '',
+      total ? (ru ? `вместе с землетрясением: ${grouped(total, lang)}` : `including the earthquake: ${grouped(total, lang)}`) : ''].filter(Boolean).join(', ');
+  }
+  // Data published before 24 December 2026: only the total, written as "deaths".
   const wave = /^(?:([\d.]+) m)?(?:, )?(?:(\d+) deaths)?$/.exec(s);
   if (wave) {
     return [wave[1] ? (ru ? `волна ${wave[1].replace('.', ',')} м` : `wave ${wave[1]} m`) : '',

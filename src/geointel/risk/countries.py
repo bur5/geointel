@@ -5,6 +5,7 @@ identifiers for data matching only; they make no sovereignty claim.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -201,6 +202,58 @@ def resolve_country_name(name: str) -> str | None:
         except LookupError:
             code = None
     return code if code in universe_codes() else None
+
+
+# Labels foreign ministries use that differ from every name above (keys are folded: lower case,
+# no accents, no leading "the"). Kept apart from ``_ALIASES``: other datasets are not touched.
+_MINISTRY_LABELS = {
+    "kyrgyz republic": "KGZ",
+    "naoero": "NRU",  # Nauru's official name since 2026 (US, UK and German pages use it)
+    "korea, dpr": "PRK",
+    "gaza strip": "PSE",
+    "west bank and gaza": "PSE",
+    "occupied palestinian territories": "PSE",
+    "congo-kinshasa": "COD",
+    "congo-brazzaville": "COG",
+}
+
+
+def _fold(name: str) -> str:
+    """Lower case without accents, brackets, a leading "the" or a trailing ", the"."""
+    text = unicodedata.normalize("NFKD", name.replace("’", "'"))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
+    text = re.sub(r"\(.*?\)", " ", text).replace("&", " and ")
+    text = re.sub(r"\s+", " ", text).strip(" .,")
+    text = re.sub(r"^the\s+|,\s*the$", "", text)
+    return re.sub(r"^st\.?\s+", "saint ", text)
+
+
+@lru_cache(maxsize=1)
+def _folded_names() -> dict[str, str]:
+    """Every known name of the countries in the universe, folded. A name that two countries
+    share is left out rather than guessed."""
+    names: dict[str, set[str]] = {}
+    for country in universe():
+        record = pycountry.countries.get(alpha_3=country.iso3)
+        labels = [country.name]
+        for field in ("name", "common_name", "official_name"):
+            labels.append(getattr(record, field, None) or "" if record else "")
+        for label in labels:
+            if label:
+                names.setdefault(_fold(label), set()).add(country.iso3)
+    for alias, code in (*_ALIASES.items(), *_MINISTRY_LABELS.items()):
+        names[_fold(alias)] = {code}
+    return {name: next(iter(codes)) for name, codes in names.items() if len(codes) == 1}
+
+
+@lru_cache(maxsize=4096)
+def resolve_ministry_label(name: str) -> str | None:
+    """ISO3 of a country label on a foreign ministry's page ("The Kyrgyz Republic",
+    "Sao Tome & Príncipe", "St Lucia", "Korea, DPR (North Korea)"), else None.
+
+    Used only for travel advice: a wider match in the shared resolver would silently change
+    the event counts of other datasets. Territories (Aruba, French Polynesia) give None."""
+    return resolve_country_name(name) or _folded_names().get(_fold(name))
 
 
 def resolve_usgs_place(place: str) -> str | None:

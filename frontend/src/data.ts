@@ -51,6 +51,8 @@ export interface SourceEntry {
 export interface Change {
   iso3: string; event_type: string; kind: 'probability_change' | 'state_change';
   horizon?: HorizonKey; from: number | string | null; to: number | string; delta?: number;
+  /** Not an event: a source failed or came back, or the rules changed (source_gaps.py). */
+  cause?: 'source' | 'model'; sources?: string[];
 }
 export interface Snapshot {
   schema: string;
@@ -62,6 +64,7 @@ export interface Snapshot {
   sources: SourceEntry[];
   countries: CountryEntry[];
   changes: Change[];
+  source_gaps?: import('./sourceGaps').SourceGap[];
 }
 
 export async function loadSnapshot(signal?: AbortSignal): Promise<Snapshot> {
@@ -153,6 +156,8 @@ export interface HazardEvent {
 export interface HazardSummary {
   count: number; red: number; first_year: number; last_year: number; months: number[]; events: HazardEvent[];
   regions?: { en: string; ru: string; n: number }[];
+  /** Cyclones: storms whose whole path is known. Absent in data that placed a storm by its last point. */
+  paths?: { known: number; total: number };
 }
 export interface HazardDetails {
   schema: string; generated_at: string;

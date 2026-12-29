@@ -11,6 +11,9 @@ import os
 from collections.abc import Mapping
 from datetime import date, timedelta
 
+from geointel.risk import source_gaps
+from geointel.risk.early_signals import last_known_active
+
 SEND_URL = "https://api.telegram.org/bot{token}/sendMessage"
 SITE_URL = "https://bur5.github.io/geointel/"
 PRIORITY = ("EST", "LVA", "LTU", "POL", "FIN", "BLR", "UKR", "RUS", "MDA", "GEO", "IRN", "IRQ")
@@ -36,7 +39,15 @@ def _pct(p: float) -> str:
     return f"{p * 100:.1f}%".replace(".", ",")
 
 
-def scenario_changes(today: Mapping, previous: Mapping | None) -> list[str]:
+def _cause(today: Mapping, before: Mapping | None, gaps: list[Mapping] | None) -> str:
+    """ " (источник не ответил: …)" when the change comes from a silent source, else ""."""
+    note = source_gaps.scenario_note(today, before, gaps or [])
+    return f" ({note})" if note else ""
+
+
+def scenario_changes(
+    today: Mapping, previous: Mapping | None, gaps: list[Mapping] | None = None
+) -> list[str]:
     before = {s["key"]: s for s in (previous or {}).get("scenarios", [])}
     lines = []
     for s in today.get("scenarios", []):
@@ -44,6 +55,7 @@ def scenario_changes(today: Mapping, previous: Mapping | None) -> list[str]:
         shown = s.get("display") or {}
         if old is None or (shown and not shown.get("shown")):
             continue  # hidden scenarios stay out of the digest as they are off the site
+        note = _cause(s, old, gaps)
         now = s["horizons"]["1y"]["p"]
         was = old["horizons"]["1y"]["p"]
         if shown and not shown.get("number"):
@@ -52,11 +64,11 @@ def scenario_changes(today: Mapping, previous: Mapping | None) -> list[str]:
             w_was = ((old.get("display") or {}).get("horizons") or {}).get("1y", {}).get("word_ru")
             if w_now and w_was and w_now != w_was:
                 arrow = "▲" if now > was else "▼"
-                lines.append(f"{arrow} {s['title_ru']}: в течение года {w_was} → {w_now}")
+                lines.append(f"{arrow} {s['title_ru']}: в течение года {w_was} → {w_now}{note}")
             continue
         if abs(now - was) >= ABS_CHANGE and abs(now - was) >= REL_CHANGE * max(was, 1e-6):
             arrow = "▲" if now > was else "▼"
-            lines.append(f"{arrow} {s['title_ru']}: {_pct(was)} → {_pct(now)} за год")
+            lines.append(f"{arrow} {s['title_ru']}: {_pct(was)} → {_pct(now)} за год{note}")
     return lines
 
 
@@ -64,8 +76,11 @@ LEVEL_RU = {"green": "фон", "yellow": "повышенный", "orange": "вы
 ORDER = ("green", "yellow", "orange", "red")
 
 
-def alert_changes(today: Mapping, previous: Mapping | None) -> list[str]:
-    before = {s["key"]: s.get("alert") for s in (previous or {}).get("scenarios", [])}
+def alert_changes(
+    today: Mapping, previous: Mapping | None, gaps: list[Mapping] | None = None
+) -> list[str]:
+    earlier = {s["key"]: s for s in (previous or {}).get("scenarios", [])}
+    before = {k: s.get("alert") for k, s in earlier.items()}
     lines = []
     for s in today.get("scenarios", []):
         if s.get("display") and not s["display"].get("shown"):
@@ -76,6 +91,7 @@ def alert_changes(today: Mapping, previous: Mapping | None) -> list[str]:
         arrow = "▲" if ORDER.index(now["level"]) > ORDER.index(was["level"]) else "▼"
         lines.append(
             f"{arrow} {s['title_ru']}: {LEVEL_RU[was['level']]} → {LEVEL_RU[now['level']]}"
+            + _cause(s, earlier.get(s["key"]), gaps)
         )
     return lines
 
@@ -156,7 +172,7 @@ def new_items(
         rows = sorted(history.get(code, []), key=lambda r: r[0])
         today_rows = [r for r in rows if r[0] == signals.get("generated_at", "")[:10]]
         earlier = [r for r in rows if r not in today_rows]
-        before = set(earlier[-1][2]) if earlier else None
+        before = last_known_active(earlier) if earlier else None
         if before is None:
             continue
         for sign in entry.get("signs", []):
@@ -233,7 +249,8 @@ def build(
     by the Cloudflare Worker, 2026-12-05). The result's ``sent`` lists the fingerprints of the
     items shown, for the log of reported items."""
     catalogue = {c["key"]: c for c in signals.get("catalogue", [])}
-    changes = alert_changes(scenarios, previous) + scenario_changes(scenarios, previous)
+    gaps = signals.get("source_gaps") or []
+    changes = alert_changes(scenarios, previous, gaps) + scenario_changes(scenarios, previous, gaps)
     items = new_items(signals, history, catalogue, sent, today)
     weekly = today.weekday() == 0 or force
     if not changes and not items and not weekly and not always:
