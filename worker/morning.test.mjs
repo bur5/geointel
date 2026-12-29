@@ -1,4 +1,6 @@
 // Run: node --test worker/morning.test.mjs
+// CI runs only this file (.github/workflows/ci.yml); the assistant's tests come with it.
+import './assistant.test.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DISPATCH_CRON, LAST_SENT_KEY, morningDigest, planMorning, telegramPayload } from './morning.mjs';
