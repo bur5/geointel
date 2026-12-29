@@ -3,6 +3,23 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## No model change, 2026-12-24: level 4 without a yearly record checked, not adopted
+- **The rule** "1,000+ battle deaths at home in 12 months give level 4 also without a yearly UCDP
+  record" (the next rule named in 1.24.0) was written and committed before any code, then run
+  once on the time machine (`docs/backtest-rules.md`, run 51716227086, control period closed).
+- **It did not meet its criterion and is off.** 2000-2015: 30 of 60 alarm months were followed by
+  1,000+ deaths (50%, lower bound 22%), but errors are 149 with and without the rule.
+  2016-2020: 6 of 8 months in three countries, interval 0-100%. Not proven rather than refuted.
+- **Lebanon stays at 3** (4,631 deaths in 12 months, 65 of them in August-October). It is the only
+  country the rule would have changed on 25 December. Its own precedent went the other way: after
+  the war of 2006 the rule would have held it at 4 for eleven months, and two people died in
+  fighting there in the first year of that alarm.
+- **Correction to 1.24.0.** The deaths on Lake Chad and Tanganyika are left out because GED marks
+  them "international waters", not because of the distance to the shore: the map shapes count
+  lakes as land. They change no level in this check.
+- Calibration report of the yearly internal-conflict probability, 2016-2020:
+  `docs/calibration-internal-conflict.md`. Nothing is changed by it.
+
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.

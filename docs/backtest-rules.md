@@ -323,6 +323,89 @@ months, while its Asir region was at level 4.
   violence. The check is repeated once with this definition and the same decision rule; the
   distance is a legal limit and is not tuned.
 
+## War at home without a yearly record (written 2026-12-24, before any code or run)
+
+Since 1.24.0 a country with 25+ battle deaths at home that the yearly UCDP release does not list
+gets level 3, whatever the number. On 24 December 2026 Lebanon has about 4,600 such deaths in 12
+months and stands at 3, while a listed war (1,000+ a year) gives 4. A listed *minor* conflict is
+already raised to 4 when GED shows 1,000+ in 12 months (1.20.2); that step was never checked.
+
+- **Hypothesis.** 1,000+ deaths in state-based fighting at home in the last 12 known months mean
+  war now and in the next 12 months, also when no yearly record exists: such countries are
+  closer to listed wars (level 4) than to the countries at level 3.
+- **Proposed rule.** 1,000 or more deaths in state-based fighting (UCDP type 1) on the country's
+  own territory in the last 12 known months (GED and Candidate, events at sea left out) give the
+  country at least level 4, also without a yearly record. It never gives 5 and never lowers a
+  level. The limit is the UCDP definition of a war and **is not tuned**.
+- **Rows.** Country-months issued at the start of month *m* with GED months up to *m* - 2 and
+  the yearly release (UCDP/PRIO ACD) known then: year *Y* - 1 from July, *Y* - 2 before.
+  "Listed" is what the live model calls active: a conflict located in the country, or the
+  country as a side of an interstate one.
+- **Periods.** Tuning: issue months January 2000 - January 2015. Validation: January 2016 -
+  January 2020. The 12-month outcome then ends inside the period, and no death after
+  December 2020 is read. **The control period 2021-2025 stays closed.**
+- **Groups.** Not listed: *quiet* (under 25 in 12 months), *fresh minor* (25-999), **fresh war
+  (1,000+): the rows the rule changes**. Listed: *minor*, *raised* (minor in the yearly
+  release, 1,000+ in 12 months), *war*, *abroad* (interstate only, under 25 deaths at home).
+  Level 3 without the rule's rows is fresh minor + listed minor.
+- **Outcome.** 1,000+ deaths in state-based fighting at home in months *m* .. *m* + 11. Also
+  reported, not used to decide: 25+ such deaths; 1,000+ deaths of any UCDP type.
+- **Errors**, over the not-listed rows. False alarm: level 4 and the outcome does not follow.
+  Miss: the outcome follows and the level is below 4. Compared: the rule now (never 4), the
+  proposed rule, and the **simple alternative** without a new limit: any fresh fighting (25+)
+  gives 4.
+- **Intervals.** 95%, two ways: resampling whole countries (1,000 draws), and Wilson over
+  episodes (a run of consecutive fresh-war months in a country counts once, by its first
+  month). The lower of the two lower bounds decides, because a few long episodes make the
+  first one too narrow.
+- **Decision (one run).** Adopted only if all four hold in **both** periods:
+  1. *enough cases*: fresh-war rows from at least 5 countries on tuning and 3 on validation;
+  2. *the band*: the lower bound of the share followed by the outcome is at or above 20%, where
+     the site's level-4 band starts (it is also the project's limit for alerts, at most four
+     false alarms for each one that comes true);
+  3. *the order*: that lower bound is above the share in the level-3 rows;
+  4. *fewer errors*: false alarms + misses are fewer than under the rule now and under the
+     simple alternative.
+  If 1 fails in a period, the outcome is "not confirmed: too few cases" and the rule stays off.
+  Nothing is relaxed after the run; any other ground for level 4 is the owner's decision.
+- **Expected weakness, stated in advance.** Almost every war of 2016-2020 was in the yearly
+  lists already, so validation may hold fewer than three countries. Two extra sets are
+  therefore reported **for information; they cannot adopt the rule**: the *raised* group in the
+  same periods, and fresh-war rows of the years before tuning (January 1992 - January 1999).
+- **Sensitivity (reported, never used to choose).** Limits of 500 and 2,000. Listed by GED (25+
+  in the known year) instead of ACD. Pace: the rule only while 250+ died in the last three
+  known months, because a 12-month sum stays high for a year after a war has ended.
+- **Separate cases (reported).** (a) Large lakes: 1.24.0 counts events far from the shore of
+  Lake Chad or Tanganyika as sea; the groups are rebuilt with Natural Earth lakes as the
+  country's territory. (b) Events at sea counted at home. (c) One-sided killings and fighting
+  between non-state groups: country-months not listed with 1,000+ deaths of all types but under
+  1,000 state-based. They stay outside the rule (rule (a) stops them at level 3). (d) Every
+  fresh-war episode by name, with its months, deaths and outcome.
+- **Current data.** The countries that meet the rule on today's GED and Candidate files are
+  listed whatever the decision; this uses no outcomes.
+- **Known weaknesses.** Final GED and today's ACD stand in for Candidate and the old releases;
+  final GED is cleaner than Candidate. Rows of one country overlap, hence the episode interval.
+- **How many looks.** The rules allow three model experiments a month. December already has the
+  monthly model, experiment D with rule (a), and fresh fighting. This is the fourth, run on
+  request at the end of the month; the extra look is noted here and in the pull request, and the
+  criterion above is stricter than that of 1.24.0 (two intervals, a minimum of cases, errors).
+
+## Calibration of the yearly internal-conflict probability (written 2026-12-24, before the run)
+A report, not an experiment: **no change to the model may follow from it directly**.
+
+- **Forecasts.** The live yearly model in the site-like setup (data up to year *Y* - 1), for
+  every country and *Y* = 2016-2020; 2000-2015 is shown beside it. Event: an internal conflict
+  (25+ battle deaths, UCDP/PRIO) in the country in year *Y*. Countries at peace (onset) and at
+  war (continuation) are shown apart and together.
+- **Reported.** Brier score and log loss with 95% intervals (countries and years resampled
+  together, 1,000 draws), the same for the primary reference and the differences; events
+  observed / expected with an interval; reliability by fixed bands (0-1, 1-2, 2-5, 5-10, 10-20,
+  20-50, 50-80, 80-95, 95-100%) with Wilson intervals; the same by calendar year and, for
+  countries at peace, by time since the last conflict (none since 1990; 1-5 years; longer).
+- **Reading.** The model "overestimates" in a band or group when its mean forecast is above
+  the upper end of the interval of the observed share, and "underestimates" when it is below
+  the lower end. Some 20 cells are read, so about one may cross by chance.
+
 ## Log
 - 2026-11-27: rules written; no run yet.
 - 2026-11-27, run 1 (model 1.10.0, tuning and validation only; holdout not opened). Validation
@@ -519,3 +602,71 @@ months, while its Asir region was at level 4.
   **fresh 62% (46–79%)**, known minor 80%, known war 98%. The rule stands: **adopted** (1.24.0).
   The geometry did not catch the Sri Lankan case (GED places it next to the coast); it is
   corrected by hand with a source (`AT_SEA_BY_SOURCE`), and the rule itself was not changed.
+- 2026-12-24, **war at home without a yearly record: not adopted** (model 1.24.0 on branch
+  model/war-at-home-2026-12-24, run 51716227086 on commit 079c975; the rule was committed before
+  any code as 7a56966; no death after December 2020 was read, control period closed). Share of
+  country-months followed by 1,000+ battle deaths at home within 12 months, 95% intervals over
+  countries and over episodes:
+
+  | Group | Tuning 2000-2015 | Validation 2016-2020 |
+  |---|---|---|
+  | quiet | 0.2% | 0.05% |
+  | level 3 now (fresh minor + listed minor) | 6.9% (4.3-10.5%) | 4.0% (0.3-9.5%) |
+  | **fresh war, not listed (the rule)** | **50%** (30 of 60 months, 8 countries); countries 23-82%, episodes 4 of 8, 22-78% | **75%** (6 of 8 months, 3 countries); countries 0-100%, episodes 2 of 3, 21-94% |
+  | raised: listed minor, 1,000+ (level 4 since 1.20.2) | 55% (37-71%), episodes 19 of 39 | 23% (6-46%), episodes 4 of 7 |
+  | listed war (level 4) | 56% (41-68%) | 68% (41-84%) |
+
+  | Errors, not-listed rows | False alarms | Misses | Sum | False alarms | Misses | Sum |
+  |---|---|---|---|---|---|---|
+  | rule now (never 4) | 0 | 149 | 149 | 0 | 23 | 23 |
+  | proposed (1,000+ gives 4) | 30 | 119 | 149 | 2 | 17 | 19 |
+  | simple alternative (25+ gives 4) | 695 | 60 | 755 | 219 | 4 | 223 |
+
+  (first three columns tuning, last three validation). Proposed minus now: 0 (-34 to +37) and
+  -4 (-12 to +2), countries resampled.
+  - **By the criterion.** Tuning: cases, band and order hold (lower bound 21.5%), errors do not:
+    149 against 149, not fewer. Validation: cases and errors hold, band and order do not (the
+    lower bound over three countries is 0). The rule stays off and the model does not change.
+  - **How to read it: not proven, rather than refuted.** The point estimates sit next to listed
+    wars and far above level 3, but half of the alarms were false. They went out for short wars
+    whose dead stay in the 12-month sum for a year: Lebanon 2006-07 (0 of 11 months followed),
+    Gaza 2014 (0 of 5, GED files it under Israel), Libya 2011-12 (4 of 14), Cameroon 2016 (0 of
+    1). They were right for Iraq 2003-04 (10 of 12), Russia 2000 (5 of 6), Syria 2012 (5 of 5),
+    Ukraine 2014-15 (5 of 5), the DR Congo 2017 (3 of 3), Turkey 2016 (3 of 4); Somalia 2007
+    was even (1 of 2).
+  - **A flaw of the criterion, seen only now.** With three countries, one that does not go on
+    puts the country interval at 0, so validation could pass only with three out of three. It is
+    not relaxed after the run; tuning fails without it.
+  - **Sensitivity (not used to choose).** Errors on tuning / validation with a limit of 500: 170 /
+    13; 1,000: 149 / 19; 2,000: 143 / 20; 1,000 with 250+ in the last three known months: 144 /
+    18 (share 56% and 86%, but two countries on validation). "Listed" by GED: 142 against 124
+    under the rule now on tuning, 9 against 11 on validation. Years before tuning
+    (1992-1999, for information): 46% of 61 months, episodes 4 of 8, errors 128 against 123.
+  - **Lakes and sea.** Counting every event at sea at home changes no fresh-war row in either
+    period (only Sri Lanka, 10 quiet months become fresh minor). That covers the lakes: Chad has
+    79 deaths "at sea" since 1989, the DR Congo 75, Burundi 13, and none of them moves a group.
+    The separate lake version read nothing, because the map shapes count lakes as land; the
+    explanation in 1.24.0 ("far from the shore") is wrong, those events can only carry GED's
+    own "international waters" mark. The lake version is removed from the code as redundant.
+  - **One-sided killings and fighting between non-state groups.** Not listed, 1,000+ deaths of
+    all types, under 1,000 state-based: 209 country-months on tuning (mostly Mexico and Nigeria),
+    105 on validation (mostly Mexico and Brazil). State-based war followed in 11 and 7 of them, 1,000+ deaths of any type
+    in 124 (59%) and 93 (89%). The proposed rule would not have caught them; whether level 3 is
+    enough for Mexico is a separate question about rule (a).
+  - **Raised step (1.20.2), checked for the first time.** On validation 23% (6-46%): above level 3,
+    but its lower bound is under the 20% band. It stays as it is until a rule for it is written.
+  - **Today's data (25 December, no outcomes).** Only Lebanon meets the rule: 4,631 deaths in 12
+    months. It would have gone from 3 to 4. The published monthly model counts 65 of them in
+    August-October, so with the pace condition Lebanon would stay at 3.
+  - **Next, if wanted.** The pace condition is a hypothesis for a new rule. Both periods have now
+    been seen with it, so it needs new material (the next UCDP year), not another run on these.
+- 2026-12-24, **calibration of the yearly internal-conflict probability** (same run; a report,
+  nothing changed). 2016-2020, 980 country-years, 174 events against 155.8 expected (ratio 1.12,
+  1.00-1.24). Brier 0.0385 (0.0224-0.0586), 0.0031 better than the primary reference
+  (0.0003-0.0064); log loss 0.143 (0.096-0.203), 0.030 better (0.010-0.055). The gain is all in
+  onset; for continuation the model is no better than the reference (Brier +0.001, -0.009 to
+  +0.010). It overestimates in one band only, 1-2% for countries at peace (mean 1.4%, observed
+  0.4%, 2 of 510), and underestimates ongoing conflicts (77% against 86%, 84% against 94%) and
+  countries whose conflict ended 1-5 years ago (12% against 32%, 16 of 50). Only the 80-95% band
+  of ongoing conflicts is off in both periods. Report and chart:
+  `docs/calibration-internal-conflict.md`.

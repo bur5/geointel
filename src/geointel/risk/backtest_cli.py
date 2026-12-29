@@ -69,11 +69,10 @@ def _regional(cells: list, periods: dict) -> tuple[dict, dict]:
         return {}, {}
 
 
-def _fresh_fighting(cells: list, first_years: dict) -> dict | None:
-    """Fresh fighting at home on tuning and validation, events at sea left out."""
+def _home_cells(cells: list) -> tuple[list, object] | None:
+    """GED cells with events at sea marked, and the map shapes; None if either is missing."""
     import httpx
 
-    from geointel.risk import backtest_base, backtest_danger
     from geointel.risk.regions import URL, RegionIndex
     from geointel.risk.sources import ucdp_ged
 
@@ -83,7 +82,7 @@ def _fresh_fighting(cells: list, first_years: dict) -> dict | None:
         with httpx.Client(timeout=180, follow_redirects=True) as client:
             index = RegionIndex.from_bytes(client.get(URL).content)
     except Exception as exc:  # noqa: BLE001
-        print(f"[backtest] fresh fighting failed: {type(exc).__name__} {exc}")
+        print(f"[backtest] map shapes failed: {type(exc).__name__} {exc}")
         return None
     rows = ucdp_ged.mark_sea(cells, index.at_sea)
     sea: dict[str, float] = {}
@@ -92,11 +91,113 @@ def _fresh_fighting(cells: list, first_years: dict) -> dict | None:
             sea[r["iso3"]] = sea.get(r["iso3"], 0.0) + r["deaths"]
     top = dict(sorted(sea.items(), key=lambda x: -x[1])[:15])
     print(f"[backtest] deaths at sea since 1989 (not at home): {top}")
+    return rows, index
+
+
+def _fresh_fighting(home: tuple[list, object] | None, first_years: dict) -> dict | None:
+    """Fresh fighting at home on tuning and validation, events at sea left out."""
+    from geointel.risk import backtest_base, backtest_danger
+    from geointel.risk.sources import ucdp_ged
+
+    if home is None:
+        return None
     periods = {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
     result = backtest_danger.check_fresh_fighting(
-        ucdp_ged.home_state_months(rows), first_years, periods
+        ucdp_ged.home_state_months(home[0]), first_years, periods
     )
     print(f"[backtest] fresh fighting: {result}")
+    return result
+
+
+def _war_at_home(
+    home: tuple[list, object] | None, raw_dir: Path, manifest: dict, first_years: dict
+) -> dict | None:
+    """War at home without a yearly record (docs/backtest-rules.md, written 2026-12-24)."""
+    from geointel.risk import backtest_war_home
+    from geointel.risk.sources import ucdp_acd
+
+    info = manifest.get("ucdp_acd") or {}
+    if home is None or info.get("status") != "ok":
+        return None
+    listed = ucdp_acd.intensity_by_year(
+        ucdp_acd.read_csv_bytes((raw_dir / info["file"]).read_bytes())
+    )
+    rows, index = home
+    # Deaths on large lakes are in this variant too: the map shapes count lakes as land, so
+    # those of Chad and Burundi can only carry GED's own "international waters" mark.
+    variants = {"sea_at_home": [{k: v for k, v in r.items() if k != "sea"} for r in rows]}
+    result = backtest_war_home.check(rows, listed, first_years, variants)
+    for name, part in (
+        *result["periods"].items(),
+        ("earlier (information only)", result["earlier_for_information"]),
+    ):
+        for key, value in part.items():
+            print(f"[backtest] war at home {name} {key}: {json.dumps(value)}")
+    print(
+        f"[backtest] war at home adopted={result['adopted']} "
+        f"too few cases={result['too_few_cases']}"
+    )
+    try:
+        result["current"] = _war_at_home_now(rows, index, listed)
+        print(
+            f"[backtest] war at home, today's data (no outcomes): {json.dumps(result['current'])}"
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"[backtest] today's data failed: {type(exc).__name__} {exc}")
+    return result
+
+
+def _war_at_home_now(rows: list, index, listed: dict) -> dict:
+    """Countries that would meet the rule today, from GED and the current Candidate files."""
+    import httpx
+
+    from geointel.risk import backtest_war_home
+    from geointel.risk.sources import ucdp_ged
+
+    today = datetime.now(UTC).date()
+    recent = [r for r in rows if int(r["month"][:4]) >= today.year - ucdp_ged.YEARS_KEPT]
+    seen: set = set()
+    with httpx.Client(timeout=120, follow_redirects=True) as client:
+        urls = ucdp_ged.links(client.get(ucdp_ged.DOWNLOADS).text)
+        for key in ("candidate_latest", "candidate_cumulative"):
+            if urls[key]:
+                text = client.get(urls[key]).text
+                recent += ucdp_ged.mark_sea(
+                    ucdp_ged.cells(text, today.year - ucdp_ged.YEARS_KEPT, seen), index.at_sea
+                )
+    last = max(y for years in listed.values() for y in years)
+    active = [iso3 for iso3, years in listed.items() if last in years]
+    return {
+        "date": today.isoformat(),
+        "last_month": max(r["month"] for r in recent),
+        "yearly_release": last,
+        "countries": backtest_war_home.current(ucdp_ged.country_totals(recent, today), active),
+    }
+
+
+def _calibration(histories: dict, first_years: dict) -> dict | None:
+    """Calibration report of the yearly internal-conflict probability (no model change)."""
+    from geointel.risk import backtest_base, backtest_calibration
+    from geointel.risk.taxonomy import EventType
+
+    internal = histories.get(EventType.INTERNAL_ARMED_CONFLICT)
+    if internal is None:
+        return None
+    periods = {k: v for k, v in backtest_base.PERIODS.items() if k != "holdout"}
+    years = [y for lo, hi in periods.values() for y in range(lo, hi + 1)]
+    records = backtest_base.run_type(
+        EventType.INTERNAL_ARMED_CONFLICT,
+        internal,
+        first_years,
+        True,
+        years,
+        None,
+        {"lag": backtest_base.SITE_LAG},
+    )
+    result = backtest_calibration.check(records, internal.years_with_event, periods)
+    for name, part in result.items():
+        for key, value in part.items():
+            print(f"[backtest] calibration internal {name} {key}: {json.dumps(value)}")
     return result
 
 
@@ -329,7 +430,10 @@ def run(out: Path, raw_dir: Path) -> int:
         commit = ""
     result["monthly_model"] = _monthly_model(ged_monthly, wanted, first_years)
     result["danger_broad"] = _danger_broad(violence, wanted, first_years)
-    result["fresh_fighting"] = _fresh_fighting(ged_cells, first_years)
+    home = _home_cells(ged_cells)
+    result["fresh_fighting"] = _fresh_fighting(home, first_years)
+    result["war_at_home"] = _war_at_home(home, raw_dir, manifest, first_years)
+    result["internal_calibration"] = _calibration(wanted, first_years)
     result["group_labels"] = _group_labels(wanted, first_years, regime_series)
     if holdout:
         result["views_comparison"] = _views_comparison(ged_monthly, first_years)
