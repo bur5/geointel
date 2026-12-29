@@ -17,7 +17,7 @@ export function currentTheme(): Theme {
 export function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'light' ? '#ffffff' : theme === 'dark' ? '#18212b' : '#12223f';
+  if (meta) meta.content = theme === 'light' ? '#ffffff' : theme === 'dark' ? '#0c151a' : '#0b1730';
 }
 
 /** Remembers an explicit choice; without one the theme follows the system setting. */
@@ -46,7 +46,29 @@ export function themeSwitch(theme: Theme, lang: Lang) {
 /** Zoom buttons of every map, with names a screen reader can say. */
 export function mapControls(lang: Lang) {
   const [zoomIn, zoomOut, reset] = lang === 'ru' ? ['Приблизить', 'Отдалить', 'Показать весь мир'] : ['Zoom in', 'Zoom out', 'Show the whole world'];
-  return `<div class="map-controls"><button type="button" data-map="in" aria-label="${zoomIn}">+</button><button type="button" data-map="out" aria-label="${zoomOut}">−</button><button type="button" data-map="reset" aria-label="${reset}">⟲</button></div>`;
+  return `<div class="map-controls"><button type="button" data-map="in" aria-label="${zoomIn}">+</button><button type="button" data-map="out" aria-label="${zoomOut}">−</button><button type="button" data-map="reset" aria-label="${reset}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5V3.5h4M16 7.5V3.5h-4M4 12.5v4h4M16 12.5v4h-4"/></svg></button></div>`;
+}
+
+// ------------------------------------------------------------------ phone menu
+/** On phones the sections, the search and the settings live in one full-screen sheet. */
+export const menuOpen = () => document.documentElement.classList.contains('menu-open');
+export function setMenu(root: HTMLElement, open: boolean, focusSearch = false) {
+  const button = root.querySelector<HTMLElement>('[data-menu-toggle]');
+  if (!button) return;
+  const was = menuOpen();
+  document.documentElement.classList.toggle('menu-open', open);
+  button.setAttribute('aria-expanded', String(open));
+  // The second group of sections needs no extra tap inside the sheet.
+  root.querySelector<HTMLDetailsElement>('.nav-more')?.toggleAttribute('open', open);
+  if (open) (focusSearch ? root.querySelector<HTMLElement>('#country-search') : root.querySelector<HTMLElement>('.main-nav > a'))?.focus();
+  else if (was) button.focus();
+}
+/** Keeps Tab inside the open sheet. */
+export function menuTab(root: HTMLElement, event: KeyboardEvent) {
+  const items = [root.querySelector<HTMLElement>('[data-menu-toggle]')!, ...root.querySelectorAll<HTMLElement>('.site-menu a[href], .site-menu button, .site-menu input')].filter((el) => el.offsetParent !== null);
+  const first = items[0], last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }
 
 // ------------------------------------------------------------------ country search
@@ -89,7 +111,7 @@ export function wireSearch(root: HTMLElement, items: () => SearchItem[], pick: (
     found = searchCountries(items(), q);
     active = 0;
     list.innerHTML = found.length ? found.map((i, n) => `<li role="option" id="opt-${i.iso3}" data-pick-country="${i.iso3}" aria-selected="${n === active}">
-      <span>${i.name.replace(/[&<>"]/g, '')}</span>${i.level ? `<i class="dot d-${i.level}" aria-hidden="true"></i>` : ''}</li>`).join('')
+      <span>${i.name.replace(/[&<>"]/g, '')}</span>${i.level ? `<b class="danger-tile danger-${i.level}" aria-hidden="true">${i.level}</b>` : ''}</li>`).join('')
       : q ? `<li class="empty">${lang === 'ru' ? 'Ничего не найдено' : 'Nothing found'}</li>` : '';
     list.hidden = !q;
     input.setAttribute('aria-expanded', String(!list.hidden));
@@ -119,7 +141,7 @@ export function picker(caption: string, current: string, groups: PickGroup[]) {
   return `<div class="picker">
     <span class="picker-caption">${caption}</span>
     <button type="button" class="picker-button" data-picker-toggle aria-haspopup="true" aria-expanded="false">
-      <span>${selected?.label ?? ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="picker-value">${selected?.label ?? ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="picker-panel" hidden>${groups.map((g) => `<div class="picker-group"><p>${g.label}</p><div class="picker-items">${g.items.map((i) =>
       `<button type="button" data-pick="${i.key}"${i.key === current ? ' aria-current="true"' : ''}${i.disabled ? ' disabled' : ''}>${i.label}${i.note ? `<small>${i.note}</small>` : ''}</button>`).join('')}</div></div>`).join('')}</div>
   </div>`;

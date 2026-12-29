@@ -30,6 +30,8 @@ const ru = {
   pageLead: 'Признаки подготовки к войне, кризисам и беспорядкам по всем странам: события в новостях, глушение GPS, изменения рекомендаций МИД, выборы, экономика, проверенный журнал событий, разбор новостей языковой моделью (ИИ) и спутниковые снимки.',
   mapLegend: 'Во сколько раз признаки повышают шансы (наибольший из рисков)',
   top: 'Где признаков больше всего',
+  answer: (name: string, x: string) => `Сильнее всего признаки: ${name}, шансы выше в ${x} ${/^\d+$/.test(x) ? plural(Number(x), 'раз', 'раза', 'раз') : 'раза'}`,
+  more: (n: number) => `и ещё ${n}`,
   activeSigns: (n: number) => `${n} ${plural(n, 'признак', 'признака', 'признаков')}`,
   catalogueTitle: 'Признаки и их сила',
   catalogueLead: 'Коэффициенты заданы заранее и одинаковы для всех стран. Автоматические сигналы вместе ограничены диапазоном × 1/3…3, проверенные признаки — до × 500. Коэффициенты — экспертная оценка GeoIntel, не подобраны под конкретный случай.',
@@ -93,6 +95,8 @@ const en: Dict = {
   pageLead: 'Signs of preparation for war, crises and unrest in every country: events in the news, GPS interference, travel-advice changes, elections, the economy, a verified event journal, news classified by a language model (AI) and satellite imagery.',
   mapLegend: 'How many times signs raise the odds (largest across risks)',
   top: 'Where signs are strongest',
+  answer: (name: string, x: string) => `Signs are strongest in ${name}: odds ${x} times higher`,
+  more: (n: number) => `and ${n} more`,
   activeSigns: (n: number) => `${n} sign${n === 1 ? '' : 's'}`,
   catalogueTitle: 'Signs and their strength',
   catalogueLead: 'Factors are fixed in advance and the same for every country. Automated signals together are limited to × 1/3–3, verified signs to × 500. Factors are GeoIntel judgements, not fitted to any case.',
@@ -140,10 +144,13 @@ type CountrySignalsEx = SignalsFile['countries'][string] & { trend?: { series?: 
 function trendLine(values: number[]) {
   const max = Math.max(...values, 1.5), min = Math.min(...values, 1);
   const pts = values.map((v, i) => `${((i / (values.length - 1)) * 240).toFixed(1)},${(38 - ((v - min) / (max - min || 1)) * 34).toFixed(1)}`).join(' ');
-  return `<svg class="spark" viewBox="0 0 240 40" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+  return `<svg class="spark" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
 }
 
 const num = (v: number, lang: Lang, d = 1) => v.toFixed(d).replace('.', lang === 'ru' ? ',' : '.');
+/** The factor a sign is shown with: its own one, damped by how certain the report is. */
+const shownFactor = (s: Sign) => Math.pow(s.lr, s.strength ?? 1);
+const byStrength = (a: Sign, b: Sign) => Math.abs(Math.log(shownFactor(b))) - Math.abs(Math.log(shownFactor(a)));
 const fx = (v: number, lang: Lang) => (v >= 10 ? v.toFixed(0) : num(v, lang, v >= 2 ? 1 : 2));
 export const factorClass = (f: number | undefined) =>
   f === undefined ? '' : f >= 10 ? 'critical' : f >= 3 ? 'high' : f >= 1.5 ? 'elevated' : f > 1.05 ? 'low' : 'minimal';
@@ -151,13 +158,25 @@ export const factorClass = (f: number | undefined) =>
 function signRow(ctx: ViewContext, sign: Sign, spec: SignSpec | undefined, groups: SignalsFile['groups']) {
   const d = st(ctx.lang);
   const label = spec ? (ctx.lang === 'ru' ? spec.label_ru : spec.label_en) : sign.key;
-  const lr = Math.pow(sign.lr, sign.strength ?? 1);
+  const lr = shownFactor(sign);
   const group = groups[sign.group]?.[ctx.lang] ?? sign.group;
   const weak = sign.curated === false && (sign.strength ?? 1) < 1;
   return `<li class="sig ${lr >= 1 ? 'up' : 'down'}"><span class="sig-lr">×${fx(lr, ctx.lang)}</span>
     <div><strong>${ctx.esc(label)}</strong> <span class="muted-text small">${ctx.esc(group)}</span>
     <p>${ctx.esc(signValue(ctx.lang === 'ru' ? sign.value_ru : sign.value_en, ctx.lang))}</p>
     <p class="muted-text small">${sign.date ? ctx.esc(dayText(sign.date, ctx.lang)) + ' · ' : ''}${ctx.esc(sourceText(sign.source, ctx.lang))}${sign.reports ? ' · ' + d.reports(sign.reports) : ''}${(sign as Sign & { persistent?: boolean }).persistent ? ' · ' + d.persistent : ''}${weak ? ' · ' + d.weak : ''}${sign.url ? ` · <a href="${ctx.esc(sign.url)}" rel="noreferrer">${d.source}</a>` : ''}</p></div></li>`;
+}
+
+/** The strongest active signs of a country in one line each, for the summary at the top of its report. */
+export function strongestSigns(ctx: ViewContext, data: SignalsFile | undefined, iso3: string, limit: number) {
+  const entry = data?.countries[iso3];
+  if (!data || !entry) return '';
+  const specs = new Map(data.catalogue.map((s) => [s.key, s]));
+  return entry.signs.filter((s) => s.status === 'active').sort(byStrength).slice(0, limit).map((s) => {
+    const spec = specs.get(s.key);
+    const lr = shownFactor(s);
+    return `<li class="${lr >= 1 ? 'up' : 'down'}"><b>×${fx(lr, ctx.lang)}</b> <span>${ctx.esc(spec ? (ctx.lang === 'ru' ? spec.label_ru : spec.label_en) : s.key)}</span></li>`;
+  }).join('');
 }
 
 export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, country: CountryEntry | undefined) {
@@ -184,7 +203,7 @@ export function countrySignals(ctx: ViewContext, data: SignalsFile | undefined, 
     const spec = specs.get(s.key);
     return `<li>${ctx.esc(spec ? (ctx.lang === 'ru' ? spec.label_ru : spec.label_en) : s.key)}: <span class="muted-text">${ctx.esc(signValue(ctx.lang === 'ru' ? s.value_ru : s.value_en, ctx.lang))}</span></li>`;
   }).join('')}</ul>`;
-  const signRows = active.sort((a, b) => Math.abs(Math.log(b.lr)) - Math.abs(Math.log(a.lr))).map((s) => signRow(ctx, s, specs.get(s.key), data.groups));
+  const signRows = active.sort(byStrength).map((s) => signRow(ctx, s, specs.get(s.key), data.groups));
   const combo = Object.values(entry.adjusted).some((a) => a.combo);
   const series = (entry as CountrySignalsEx).trend?.series ?? [];
   const trend = series.length >= 3 ? `<h3 class="sub">${d.trendTitle}</h3>${trendLine(series.map((p) => p[1]))}` : '';
@@ -208,15 +227,19 @@ export function signalsPage(ctx: ViewContext, data: SignalsFile | undefined) {
     <td class="small">${s.applies.map((r) => ctx.esc(d.risk[r] ?? r)).join(', ')}</td><td class="small">${s.automated ? d.auto : d.curated}</td></tr>`).join('');
   const sources = Object.keys(d.sourceNames).filter((k) => k in data.status).map((k) =>
     `<li><span class="status ${data.status[k] === 'ok' ? 'ok' : 'failed'}">${data.status[k] === 'ok' ? d.ok : d.failed}</span> ${ctx.esc(d.sourceNames[k])}${freshnessNote(data.freshness?.[k], ctx.lang)}</li>`).join('');
-  return head + `<div class="explorer"><section class="map-card">
+  // The conclusion is the first line of the list next to the map.
+  const first = top[0];
+  const answer = first ? `<p class="page-answer">${ctx.esc(d.answer(ctx.name(first[0]), fx(first[1].max_factor, ctx.lang)))}</p>` : '';
+  return head.replace('</h1>', `</h1>${answer}`) + `<div class="explorer"><section class="map-card">
       <div class="map-stage" id="signals-map"><svg viewBox="0 0 900 440" role="img" tabindex="0" aria-label="${ctx.esc(d.pageTitle)}"><g></g></svg>
         <div class="tooltip" hidden></div>
         ${mapControls(ctx.lang)}</div>
       <div class="legend"><div class="legend-scale"><span class="legend-title">${d.mapLegend}</span>
         <div class="ramp">${steps.map(([cls, label]) => `<span class="${cls}"><i></i><small>×${label.replace(',', ctx.lang === 'ru' ? ',' : '.')}</small></span>`).join('')}</div></div></div></section>
-    <aside class="brief"><h2 class="aside-title">${d.top}</h2><ul class="mig-list">${top.map(([code, c]) =>
-      `<li><button type="button" class="link" data-select="${code}">${ctx.esc(ctx.name(code))}</button><span><b class="${factorClass(c.max_factor)}-text">×${fx(c.max_factor, ctx.lang)}</b> · ${d.activeSigns(c.active)}</span></li>`).join('')}</ul>
-      <h2 class="aside-title">${d.sourcesTitle}</h2><ul class="plain small src-status">${sources}</ul><p class="muted-text small">${d.fxCredit}</p></aside></div>
+    <aside class="side-lists"><div><h2 class="aside-title">${d.top}</h2><ul class="mig-list">${top.slice(0, 12).map(([code, c]) =>
+      `<li><button type="button" class="link" data-select="${code}">${ctx.esc(ctx.name(code))}</button><span><b class="${factorClass(c.max_factor)}-text">×${fx(c.max_factor, ctx.lang)}</b> ${d.activeSigns(c.active)}</span></li>`).join('')}</ul>
+      ${top.length > 12 ? `<p class="table-more">${d.more(top.length - 12)}: ${top.slice(12).map(([code, c]) => `<button type="button" class="link" data-select="${code}">${ctx.esc(ctx.name(code))}</button> ×${fx(c.max_factor, ctx.lang)}`).join(', ')}</p>` : ''}</div></aside></div>
+    <section class="section" id="sign-sources"><div class="section-head"><h2>${d.sourcesTitle}</h2><p>${d.fxCredit}</p></div><ul class="src-status">${sources}</ul></section>
     <section class="section" id="sign-catalogue"><div class="section-head"><h2>${d.catalogueTitle}</h2><p>${d.catalogueLead}</p></div>
       <div class="table-wrap"><table class="table stack"><thead><tr><th>${d.colSign}</th><th>${d.colGroup}</th><th>${d.colLr}</th><th>${d.colApplies}</th><th>${d.colKind}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
