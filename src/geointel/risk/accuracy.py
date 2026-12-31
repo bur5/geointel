@@ -26,6 +26,13 @@ RESOLUTIONS: dict[str, list[tuple[str, str]]] = {
             "2026-12-14",
             "https://aljazeera.com/news/2026/12/14/iran-claims-drone-attack-on-kuwaiti-airbase",
         ),
+        # The IRGC claimed missiles at a US Patriot site at the same base; Kuwait's foreign
+        # ministry condemned Iran by name.
+        (
+            "2026-12-22",
+            "https://www.aljazeera.com/news/2026/12/22/"
+            "irans-irgc-says-it-hits-us-patriot-missile-site-at-kuwait-military",
+        ),
     ],
     # Four people killed in a car in Dhi Qar; a US official said US forces did it, Iraq's
     # government condemned it (Al Arabiya, AFP).

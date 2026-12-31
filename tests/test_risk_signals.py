@@ -255,3 +255,18 @@ def test_dyad_trend_unknown_baseline_is_not_zero():
     assert "RUS-UKR" not in trend
     assert trend["CHN-TWN"]["expected"] == 90.0
     assert trend["ARM-AZE"] == {"recent": 0, "expected": 0.0, "ratio": 1.0}
+
+
+def test_dyad_trend_waits_for_a_full_baseline_after_a_pair_is_added():
+    # Added 45 days ago: 15 baseline days with events, the older days hold no record of the
+    # pair. Averaging them in as zeros would fake a rise; the pair stays unpublished.
+    def trend(added: int) -> dict:
+        days = {}
+        for i in range(1, 180):
+            day = (TODAY - timedelta(days=i)).isoformat()
+            days[day] = {"countries": {}, "dyads": {"RUS>UKR": 50} if i <= added else {}}
+        return gdelt.dyad_trend(days, [("RUS", "UKR")], TODAY)
+
+    assert trend(45) == {}
+    ready = trend(30 + gdelt.MIN_BASELINE)["RUS-UKR"]
+    assert ready["expected"] == 1500.0 and ready["ratio"] == 1.0

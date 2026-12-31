@@ -829,15 +829,19 @@ US_IRAN = Scenario(
     expert=(0.45, 0.2, 0.75),
     expert_basis_ru=(
         "США вели войну с Ираном с 28 февраля 2026 года, после перемирия снова нанесли удары в "
-        "конце июля; морская блокада иранских портов продолжается, нападения на суда в "
-        "Ормузском проливе не прекращаются и в ноябре. Удар Израиля по Ирану с высокой "
-        "вероятностью втянет и США. Оценка GeoIntel: около 45% в год."
+        "конце июля и 1 сентября. По данным New York Times (конец декабря), самолёты США за "
+        "последний месяц почти через день били по ракетным позициям на берегу Ормузского "
+        "пролива; военные называют это оборонительными ударами. Блокада иранских портов и "
+        "нападения на суда продолжаются. Удар Израиля по Ирану с высокой вероятностью втянет и "
+        "США. Оценка GeoIntel: около 45% в год."
     ),
     expert_basis_en=(
-        "The US fought Iran from 28 February 2026 and struck again in late July after a truce; "
-        "the naval blockade of Iranian ports continues and attacks on ships in the Strait of "
-        "Hormuz went on in November. An Israeli strike on Iran is likely to draw in the US too. "
-        "GeoIntel judgement: about 45% a year."
+        "The US fought Iran from 28 February 2026 and struck again in late July after a truce "
+        "and on 1 September. The New York Times reported in late December that US aircraft had "
+        "hit missile sites on the Strait of Hormuz coast almost every other day for a month; "
+        "the military calls the strikes defensive. The blockade of Iranian ports and attacks on "
+        "ships continue. An Israeli strike on Iran is likely to draw in the US too. GeoIntel "
+        "judgement: about 45% a year."
     ),
     side_a=_t("USA"),
     side_b=_t("IRN"),
