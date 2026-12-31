@@ -3,6 +3,19 @@
 Every change that can move a published probability gets a new `MODEL_VERSION`
 (`src/geointel/risk/__init__.py`), an entry here, and a before/after report.
 
+## 1.24.1 (2026-12-31): pairs of countries added later no longer fake a rise
+- The GDELT count of hostile events between two countries compares the last 30 days with the
+  days before. Pairs added to the watch list around 25 November have no record in older cached
+  days, and those days were averaged in as zeros. The fix of 10 December covered only a normal
+  of exactly 0, so from 26 December the false rises came back (Russia–Ukraine 3,049 events
+  against a "normal" of 108; Israel–Lebanon 387 against 3.8).
+- The baseline of a pair now starts on its first day with an event and needs 60 days; until then
+  no trend is published. 24 of 66 pairs are withdrawn until about late February 2027.
+- Before/after on the snapshot of 31 December (1 month, sign factor recomputed): iran_strikes
+  10.5% → 9.7% (orange → yellow), us_iran 9.9% → 9.2%, iraq_strikes 15.4% → 14.3%,
+  israel_hezbollah 8.6% → 8.1%, hormuz_reopening 1.45% → 1.50%, armenia_azerbaijan
+  0.46% → 0.44%, turkey_greece unchanged at 0.13%. Country levels do not use this count.
+
 ## 1.24.0 (2026-12-23): fresh fighting on the country's territory
 - 25+ deaths in state-based fighting at home in 12 months (GED + Candidate) give at least level
   3, also before the yearly UCDP release lists the conflict. Never level 4, never lowers a level.

@@ -301,6 +301,8 @@ def test_resolutions_name_real_scenarios_with_sources():
     # the Dhi Qar strike of 21 December falls in the window of a forecast made on 25 November
     assert accuracy._happened("iraq_strikes", date(2026, 11, 25), date(2026, 12, 25)) == 1
     assert accuracy._happened("iraq_strikes", date(2026, 12, 21), date(2027, 1, 20)) == 0
+    # the second attack on Ali Al Salem counts for forecasts made after the first one
+    assert accuracy._happened("iran_strikes", date(2026, 12, 15), date(2027, 1, 14)) == 1
 
 
 def test_accuracy_does_not_score_a_window_nobody_checked():

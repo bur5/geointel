@@ -166,22 +166,20 @@ def dyad_trend(days: Mapping[str, dict], pairs: Iterable[tuple[str, str]], today
     result = {}
     for a, b in pairs:
         key, back = f"{a}>{b}", f"{b}>{a}"
-        recent = base = 0
-        base_days = 0
+        counts = {}
         for day, data in days.items():
-            n = (data.get("dyads") or {}).get(key, 0) + (data.get("dyads") or {}).get(back, 0)
-            if day >= recent_from:
-                recent += n
-            else:
-                base += n
-                base_days += 1
-        # Days store only non-zero dyad counts, so a pair added to the watch list later has no
-        # record in the older cached days. Zero events in the whole baseline but events now is
-        # read as "baseline unknown", not as a norm of 0 (RUS-UKR showed 1,548 vs "0.0").
-        if base == 0 and recent > 0:
-            continue
-        if base_days >= MIN_BASELINE:
-            expected = base / base_days * 30
+            found = data.get("dyads") or {}
+            counts[day] = found.get(key, 0) + found.get(back, 0)
+        # Days store only non-zero counts, so a pair added to the watch list later looks like
+        # zeros in the older cached days. Its baseline therefore starts on the first day with
+        # an event; with fewer than MIN_BASELINE days since then the normal is unknown and no
+        # trend is published (RUS-UKR showed 3,049 events against a "normal" of 108). A pair
+        # with no events at all keeps a normal of 0 and a ratio of 1.
+        first = min((day for day, n in counts.items() if n), default="")
+        recent = sum(n for day, n in counts.items() if day >= recent_from)
+        base = [n for day, n in counts.items() if first <= day < recent_from]
+        if len(base) >= MIN_BASELINE:
+            expected = sum(base) / len(base) * 30
             result[f"{a}-{b}"] = {
                 "recent": recent,
                 "expected": round(expected, 1),
